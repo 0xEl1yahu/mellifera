@@ -422,14 +422,15 @@ Mellifera, by a crash, by hand, or read while agents are still writing.
   | `contradictory` | An event after `landed`; `landed` twice; `landed` with no claim | The first `landed`; later events are ignored for status |
   | `out-of-order` | A record whose timestamp is earlier than the one before it | Order is the chain's, never the timestamps'; the duration shows as unknown |
   | `unreadable` | A record that isn't JSON, or a reference that isn't a record | Skipped for status; shown raw |
-  | `unknown-value` | An `error.type`, result or field this spec doesn't list, or a newer schema version | Kept as written; treated as `error` for status |
+  | `unknown-value` | An `error.type`, result or field this spec doesn't list, or a newer schema version | Kept as written; treated as an `error` that uses up the attempt, so a run can't retry forever |
   | `incomplete` | A required field missing, such as the agent or the attempt | Kept; missing values shown as unknown |
   | `orphaned` | A record for a task the plan doesn't have, or a worktree that no longer exists | Kept; not counted in the run's totals |
   | `old-build` | Claims, but no resource record: the run was driven by a build that records no version, and may not have recorded its refusals | Nothing; it says the records may be incomplete |
   | `mixed-builds` | Resource records from more than one build | Nothing; it names the builds. An older build used partway through a newer run can't be told apart |
 
 - **Partial runs are normal.** A task with no records hasn't started. An
-  attempt with no end is still running, and shows how long ago it started.
+  attempt with no end is still running, and `log --text` shows how long ago it
+  started: the one place Mellifera reads the clock, for display only.
   Reading while agents write sees each record whole: every record is one
   git commit, and each chain is read from a single tip.
 - **Noise is contained.** A body keeps its last 64 KiB and says it was cut.
@@ -493,12 +494,6 @@ should be patched as development goes on:
   its area; each time `land` refused it, correctly. Candidates: `plan` warns
   when an area lists `x.go` but not `x_test.go`, and the instructions say to
   include the tests of everything whose behaviour changes.
-- **Unlisted values use up an attempt.** `log` treats an unlisted state,
-  result or `error.type` as an error that uses the attempt, so a run can't
-  retry forever. The rules above only say "treated as error"; confirm.
-- **`log --text` reads the clock** to say how long a running attempt has been
-  going. It decides nothing, but R7 says nothing depends on the clock;
-  confirm.
 - **A bad run name is caught after the plan is read,** so with an invalid
   plan too the exit code is 1, not 2.
 - **"Not a repo" by exit code** also catches other refusals of the same
