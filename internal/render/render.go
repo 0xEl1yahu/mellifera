@@ -107,8 +107,11 @@ func list(s []string) []string {
 // Text writes a valid plan as a table of its waves, for showing to Eli.
 func Text(w io.Writer, p *graph.Plan) error {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s\n%s in %s. Critical path: %s\n\n", line(p.Graph.Plan),
+	fmt.Fprintf(&b, "%s\n%s in %s. Critical path: %s\n", line(p.Graph.Plan),
 		count(len(p.Tasks), "task"), count(len(p.Waves), "wave"), strings.Join(p.CriticalPath, " → "))
+	// The run doesn't wait for whole waves (mellifera next), so say so where
+	// the waves are approved.
+	fmt.Fprint(&b, "Waves show what can run side by side. During the run, each task starts as soon\nas what it needs has passed, so some may start earlier.\n\n")
 
 	byID := map[string]graph.Planned{}
 	for _, t := range p.Tasks {
