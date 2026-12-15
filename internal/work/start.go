@@ -461,3 +461,12 @@ func ignoreWorktrees(repo string) error {
 	}
 	return os.WriteFile(ignore, []byte("# Mellifera's worktrees: not part of the repo.\n*\n"), 0o644)
 }
+
+// CheckHarness says whether h can name a harness: one word of letters,
+// digits, '.', '_' and '-'. A bad name is ErrBadEvent.
+func CheckHarness(h string) error {
+	if !refSafe(h) {
+		return fmt.Errorf("%w: harness %q (use letters, digits, '.', '_' and '-')", ErrBadEvent, h)
+	}
+	return nil
+}

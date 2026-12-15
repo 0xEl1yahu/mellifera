@@ -249,10 +249,15 @@ on, survives the run.
 ### Commands
 
 ```
-mellifera start FILE ID --agent NAME     claim a task and create its worktree
-mellifera land FILE ID --agent NAME      check it, merge it, remove its worktree
-mellifera release FILE ID --agent NAME --reason REASON [--error TEXT] [--force]
-mellifera clean FILE [--force]           remove what crashed runs left behind
+mellifera start FILE ID --run NAME --agent ID --harness NAME --provider NAME --model NAME [--worker NAME]
+                                         claim a task and create its worktree
+mellifera land FILE ID --run NAME --agent ID --harness NAME
+                                         check it, merge it, remove its worktree
+mellifera release FILE ID --run NAME --agent ID --harness NAME --reason TYPE
+          [--error TEXT] [--worker NAME] [--provider NAME] [--model NAME] [--force]
+                                         give a claim up
+mellifera clean FILE --run NAME [--force] remove what finished and crashed work left behind
+mellifera log FILE --run NAME [--text]   read the run's records back
 ```
 
 - **`start`** refuses if the task is claimed by another agent, if any task it
@@ -494,8 +499,6 @@ should be patched as development goes on:
   its area; each time `land` refused it, correctly. Candidates: `plan` warns
   when an area lists `x.go` but not `x_test.go`, and the instructions say to
   include the tests of everything whose behaviour changes.
-- **Flags are uneven:** `land` requires `--harness` but doesn't validate it,
-  and `release` takes no `--worker`, `--provider` or `--model`.
 - **The area check across runs skips claims made before claims recorded
   their area.**
 - **Totals count `cleanup-failed` as a refusal,** since every WARN record is

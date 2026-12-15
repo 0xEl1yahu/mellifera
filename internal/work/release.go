@@ -68,6 +68,17 @@ func Release(repo, run string, p *graph.Plan, id string, who Who, reason ErrorTy
 
 	e := claim
 	e.Agent, e.State = who.Agent, StateReleased
+	// Who released, and with what: for out-of-credits, whose credits ran out.
+	for _, f := range []struct {
+		to   *string
+		from string
+	}{
+		{&e.Worker, who.Worker}, {&e.Provider, who.Provider}, {&e.Model, who.Model},
+	} {
+		if f.from != "" {
+			*f.to = f.from
+		}
+	}
 	e.Reason, e.ErrorType, e.Result, e.Error = string(reason), reason, result, errText
 	if err := appendAfter(repo, run, claim, e); err != nil {
 		return err

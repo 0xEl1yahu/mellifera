@@ -373,3 +373,26 @@ func TestReleaseThenStartFails(t *testing.T) {
 		t.Fatalf("history = %+v, %v", h, err)
 	}
 }
+
+// A release records who released and with what, so "out of credits" says
+// whose provider and model ran out.
+func TestReleaseRecordsProvider(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+	if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
+		t.Fatal(err)
+	}
+	w := Who{Agent: "A", Harness: "claude-code", Worker: "w2", Provider: "openai", Model: "gpt-6"}
+	if err := Release(repo, testRun, p, "a", w, ErrorTypeOutOfCredits, "quota", false); err != nil {
+		t.Fatal(err)
+	}
+	h, err := History(repo, testRun, "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := h[len(h)-1]
+	if e.Provider != "openai" || e.Model != "gpt-6" || e.Worker != "w2" {
+		t.Errorf("release event = %+v, want provider openai, model gpt-6, worker w2", e)
+	}
+}

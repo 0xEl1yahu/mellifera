@@ -41,7 +41,8 @@ const usage = `Mellifera turns a plan's tasks into a task DAG.
                       check the task, merge it into the run's branch and
                       remove its worktree
   mellifera release FILE ID --run NAME --agent ID --harness NAME --reason TYPE
-                      [--error TEXT] [--force]
+                      [--error TEXT] [--worker NAME] [--provider NAME]
+                      [--model NAME] [--force]
                       give a claim up; TYPE is agent-failed, out-of-credits,
                       blocked-by or released; --force releases another
                       session's claim
@@ -313,7 +314,7 @@ var specs = map[string]cmdSpec{
 	"start": {2, []string{"--run", "--agent", "--harness", "--worker", "--provider", "--model"}, nil,
 		[]string{"--run", "--agent", "--harness", "--provider", "--model"}},
 	"land": {2, []string{"--run", "--agent", "--harness", "--worker", "--provider", "--model"}, nil, identity},
-	"release": {2, []string{"--run", "--agent", "--harness", "--reason", "--error"}, []string{"--force"},
+	"release": {2, []string{"--run", "--agent", "--harness", "--reason", "--error", "--worker", "--provider", "--model"}, []string{"--force"},
 		[]string{"--run", "--agent", "--harness", "--reason"}},
 	"clean": {1, []string{"--run"}, []string{"--force"}, []string{"--run"}},
 	"log":   {1, []string{"--run"}, []string{"--text"}, []string{"--run"}},
@@ -386,9 +387,14 @@ func workArgs(cmd string, args []string) (cmdArgs, error) {
 			return a, fmt.Errorf("%s needs %s NAME", cmd, f)
 		}
 	}
-	// A bad run name is a usage error before the plan is even read.
+	// A bad run name or harness is a usage error before the plan is even read.
 	if r, ok := a.flags["--run"]; ok {
 		if err := work.CheckRun(r); err != nil {
+			return a, err
+		}
+	}
+	if h, ok := a.flags["--harness"]; ok {
+		if err := work.CheckHarness(h); err != nil {
 			return a, err
 		}
 	}
