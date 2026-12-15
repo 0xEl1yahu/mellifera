@@ -1,0 +1,231 @@
+package work
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/0xEl1yahu/mellifera/internal/graph"
+)
+
+var (
+	// ErrPlanChanged means the task's fingerprint isn't the one it was
+	// claimed with: the task changed since.
+	ErrPlanChanged = errors.New("task changed since it was claimed")
+	// ErrOutsideArea means the task changed files outside its area. The
+	// error is an *OutsideAreaError listing them.
+	ErrOutsideArea = errors.New("changed files outside the task's area")
+	// ErrConflict means the task doesn't merge cleanly into the run's
+	// branch. The error is a *ConflictError listing the files.
+	ErrConflict = errors.New("conflict merging into the run's branch")
+	// ErrCheckFailed means a done_when command failed on the merge. The
+	// error is a *CheckFailedError.
+	ErrCheckFailed = errors.New("check failed")
+)
+
+// OutsideAreaError lists the changed files outside the task's area.
+type OutsideAreaError struct{ Files []string }
+
+func (e *OutsideAreaError) Error() string {
+	return ErrOutsideArea.Error() + ": " + strings.Join(e.Files, ", ")
+}
+
+func (e *OutsideAreaError) Is(target error) bool { return target == ErrOutsideArea }
+
+// ConflictError lists the files that conflicted in the merge.
+type ConflictError struct{ Files []string }
+
+func (e *ConflictError) Error() string {
+	return ErrConflict.Error() + ": " + strings.Join(e.Files, ", ")
+}
+
+func (e *ConflictError) Is(target error) bool { return target == ErrConflict }
+
+// CheckFailedError is the first done_when command that failed on the merge.
+type CheckFailedError struct{ *CheckFailure }
+
+func (e *CheckFailedError) Error() string {
+	return fmt.Sprintf("%s\nexit %d\n%s", e.Command, e.ExitCode, e.Output)
+}
+
+func (e *CheckFailedError) Is(target error) bool { return target == ErrCheckFailed }
+
+// Land checks the task's work and merges it into the run's branch, as the
+// agent holding its claim (docs/SPEC.md, Commands: land). nil means landed.
+// A refusal records failed, keeps the worktree and never moves the run's
+// branch. The refusals before step 1 record nothing.
+func Land(repo string, p *graph.Plan, id, agent string) error {
+	var task *graph.Planned
+	for i := range p.Tasks {
+		if p.Tasks[i].ID == id {
+			task = &p.Tasks[i]
+		}
+	}
+	if task == nil {
+		return fmt.Errorf("%w: %q", ErrUnknownTask, id)
+	}
+	h, err := History(repo, p.ID, id)
+	if err != nil {
+		return err
+	}
+	if len(h) == 0 || h[len(h)-1].State != StateClaimed {
+		return fmt.Errorf("%w: %q", ErrNotClaimed, id)
+	}
+	claim := h[len(h)-1]
+	if claim.Agent != agent {
+		return fmt.Errorf("%w: %q is held by %s, not %s", ErrNotHolder, id, claim.Agent, agent)
+	}
+	if claim.Fingerprint != task.Fingerprint {
+		return fmt.Errorf("%w: %q was %s, is now %s", ErrPlanChanged, id, claim.Fingerprint, task.Fingerprint)
+	}
+	if files, err := dirtyInArea(repo, task.Area); err != nil {
+		return err
+	} else if len(files) > 0 {
+		return &DirtyAreaError{Task: id, Files: files}
+	}
+
+	// refuse records failed with the refusal, and returns it.
+	refuse := func(reason string, refusal error) error {
+		e := claim
+		e.State, e.Reason, e.Error = StateFailed, reason, refusal.Error()
+		if err := Record(repo, p.ID, agent, e); err != nil {
+			return errors.Join(refusal, fmt.Errorf("recording the failure: %w", err))
+		}
+		return refusal
+	}
+
+	wt := claim.Worktree
+	branch := "refs/heads/" + claim.Branch
+	runRef := "refs/heads/mellifera-work/" + p.ID + "/run"
+
+	// 1. Commit anything uncommitted in the worktree.
+	if _, err := Git(wt, "add", "-A"); err != nil {
+		return err
+	}
+	staged, err := Git(wt, "diff", "--cached", "--name-only")
+	if err != nil {
+		return err
+	}
+	if staged != "" {
+		msg := fmt.Sprintf("%s: %s", id, task.Title)
+		if _, err := GitWith(wt, identity, "", "commit", "-q", "-m", msg); err != nil {
+			return err
+		}
+	}
+
+	// 2. Every changed file must be inside the area. --no-renames lists both
+	// sides of a rename, so moving a file in from outside counts.
+	base, err := Git(repo, "merge-base", runRef, branch)
+	if err != nil {
+		return err
+	}
+	out, err := Git(repo, "diff", "--name-only", "--no-renames", "-z", base, branch)
+	if err != nil {
+		return err
+	}
+	var outside []string
+	for _, f := range strings.Split(out, "\x00") {
+		if f != "" && !graph.InArea(f, task.Area) {
+			outside = append(outside, f)
+		}
+	}
+	if len(outside) > 0 {
+		return refuse("outside area", &OutsideAreaError{Files: outside})
+	}
+
+	// 3 to 5, again from 3 whenever another land moved the run's branch.
+	for stuck := 0; ; {
+		merge, tip, refusal, err := mergeAndCheck(repo, wt+"-land", runRef, branch, task)
+		if err != nil {
+			return err
+		}
+		var ce *ConflictError
+		switch {
+		case errors.As(refusal, &ce):
+			return refuse("conflict", refusal)
+		case refusal != nil:
+			return refuse("check failed", refusal)
+		}
+		// 5. Move the run's branch, only if it's still where step 3 found it.
+		_, err = Git(repo, "update-ref", runRef, merge, tip)
+		if err == nil {
+			break
+		}
+		now, rerr := Git(repo, "rev-parse", "--verify", runRef)
+		if rerr != nil {
+			return errors.Join(err, rerr)
+		}
+		if now != tip {
+			stuck = 0 // another land got in first: merge onto it
+			continue
+		}
+		// Unmoved, so a lock race or a real failure: a few tries, then give up.
+		if stuck++; stuck == 5 {
+			return err
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	// 6. Record landed, then remove the worktree and the task's branch.
+	e := claim
+	e.State = StateLanded
+	if err := Record(repo, p.ID, agent, e); err != nil {
+		return err
+	}
+	if _, err := Git(repo, "worktree", "remove", "--force", wt); err != nil {
+		return err
+	}
+	_, err = Git(repo, "update-ref", "-d", branch)
+	return err
+}
+
+// mergeAndCheck does steps 3 and 4 of land in a temporary worktree at tmp,
+// removed again before it returns. It returns the merge commit and the run
+// tip it was made on, or a *ConflictError or *CheckFailedError as refusal.
+func mergeAndCheck(repo, tmp, runRef, branch string, task *graph.Planned) (merge, tip string, refusal, err error) {
+	tip, err = Git(repo, "rev-parse", "--verify", runRef)
+	if err != nil {
+		return "", "", nil, err
+	}
+	// A crashed land may have left one behind.
+	_, _ = Git(repo, "worktree", "remove", "--force", tmp)
+	if _, err := Git(repo, "worktree", "add", "--detach", tmp, tip); err != nil {
+		return "", "", nil, err
+	}
+	defer func() { _, _ = Git(repo, "worktree", "remove", "--force", tmp) }()
+
+	// 3. Merge the task into the copy of the run's branch.
+	msg := fmt.Sprintf("Land %s: %s", task.ID, task.Title)
+	if _, merr := GitWith(tmp, identity, "", "merge", "--no-ff", "--no-edit", "-m", msg, branch); merr != nil {
+		out, err := Git(tmp, "diff", "--name-only", "--diff-filter=U", "-z")
+		if err != nil {
+			return "", "", nil, errors.Join(merr, err)
+		}
+		var files []string
+		for _, f := range strings.Split(out, "\x00") {
+			if f != "" {
+				files = append(files, f)
+			}
+		}
+		if len(files) == 0 {
+			return "", "", nil, merr
+		}
+		_, _ = Git(tmp, "merge", "--abort")
+		return "", "", &ConflictError{Files: files}, nil
+	}
+
+	// 4. Run every done_when on the merge.
+	failure, err := RunChecks(tmp, task.DoneWhen)
+	if err != nil {
+		return "", "", nil, err
+	}
+	if failure != nil {
+		return "", "", &CheckFailedError{failure}, nil
+	}
+	merge, err = Git(tmp, "rev-parse", "--verify", "HEAD")
+	if err != nil {
+		return "", "", nil, err
+	}
+	return merge, tip, nil, nil
+}
