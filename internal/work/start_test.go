@@ -411,7 +411,7 @@ func TestStartSeparateGitDir(t *testing.T) {
 		t.Fatalf("start: %v", err)
 	}
 	write(t, wt, "src/new.txt", "new\n")
-	if err := Land(wt, testRun, p, "a", "A"); err != nil {
+	if err := Land(wt, testRun, p, "a", who("A")); err != nil {
 		t.Fatalf("land: %v", err)
 	}
 }
@@ -477,11 +477,11 @@ func TestLandBySessionNotWorker(t *testing.T) {
 	if _, err := Start(repo, testRun, p, "a", Who{Agent: "s1", Harness: "h", Worker: "w1", Provider: "p", Model: "m"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := Land(repo, testRun, p, "a", "s2"); !errors.Is(err, ErrNotHolder) {
+	if err := Land(repo, testRun, p, "a", who("s2")); !errors.Is(err, ErrNotHolder) {
 		t.Fatalf("other session: err = %v, want ErrNotHolder", err)
 	}
 	// Land takes only the session, so the worker can't matter.
-	if err := Land(repo, testRun, p, "a", "s1"); err != nil {
+	if err := Land(repo, testRun, p, "a", who("s1")); err != nil {
 		t.Fatalf("same session: %v", err)
 	}
 }

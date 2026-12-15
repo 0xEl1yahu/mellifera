@@ -31,7 +31,7 @@ func startA(t *testing.T, repo string, p *graph.Plan, name string) {
 func landDep(t *testing.T, repo string, p *graph.Plan, name string) {
 	t.Helper()
 	startA(t, repo, p, name)
-	_ = Land(repo, testRun, p, "a", "A")
+	_ = Land(repo, testRun, p, "a", who("A"))
 }
 
 // releaseA starts a and releases it with reason.

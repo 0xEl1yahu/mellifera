@@ -26,7 +26,7 @@ func landHeld(t *testing.T) (repo string, p *graph.Plan, let func(), done <-chan
 	}
 	write(t, wt, "src/new.txt", "new\n")
 	ch := make(chan error, 1)
-	go func() { ch <- Land(repo, testRun, p, "a", "A") }()
+	go func() { ch <- Land(repo, testRun, p, "a", who("A")) }()
 	for i := 0; ; i++ {
 		if _, err := os.Stat(started); err == nil {
 			break
@@ -100,7 +100,7 @@ func TestLandMovesBranchOnlyWithRecord(t *testing.T) {
 	}
 	defer func() { beforeLandCommit = nil }()
 
-	err = Land(repo, testRun, p, "a", "A")
+	err = Land(repo, testRun, p, "a", who("A"))
 	if !errors.Is(err, ErrClaimMoved) {
 		t.Errorf("land = %v, want ErrClaimMoved", err)
 	}

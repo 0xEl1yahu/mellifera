@@ -57,7 +57,7 @@ func TestBuildRecordedOncePerBuild(t *testing.T) {
 
 	Build = "other-build"
 	defer func() { Build = "test-build" }()
-	if err := Land(repo, testRun, p, "a", "A"); err != nil {
+	if err := Land(repo, testRun, p, "a", who("A")); err != nil {
 		t.Fatal(err)
 	}
 	if got := resources(t, repo); len(got) != 2 || got[1] != "other-build" {

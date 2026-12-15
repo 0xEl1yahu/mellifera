@@ -56,7 +56,6 @@ refused with not-approved.
                       the brief to hand a claimed task's subagent, as JSON
                       (or --text as a plain prompt)
   mellifera land ID --run NAME --agent ID --harness NAME
-                      [--worker NAME] [--provider NAME] [--model NAME]
                       check the task, merge it into the run's branch and
                       remove its worktree
   mellifera release ID --run NAME --agent ID --harness NAME --reason TYPE
@@ -407,7 +406,7 @@ var specs = map[string]cmdSpec{
 	"start": {1, []string{"--run", "--agent", "--harness", "--worker", "--provider", "--model"}, nil,
 		[]string{"--run", "--agent", "--harness", "--provider", "--model"}},
 	"brief": {1, []string{"--run"}, []string{"--text"}, []string{"--run"}},
-	"land":  {1, []string{"--run", "--agent", "--harness", "--worker", "--provider", "--model"}, nil, identity},
+	"land":  {1, []string{"--run", "--agent", "--harness"}, nil, identity},
 	"release": {1, []string{"--run", "--agent", "--harness", "--reason", "--error", "--worker", "--provider", "--model"}, []string{"--force"},
 		[]string{"--run", "--agent", "--harness", "--reason"}},
 	"clean":  {0, []string{"--run"}, []string{"--force"}, []string{"--run"}},
@@ -600,7 +599,7 @@ func workCommand(cmd string, a cmdArgs, stdin io.Reader, stdout io.Writer) (int,
 			}
 		}
 	case "land":
-		if err = work.Land(repo, run, p, id, who.Agent); err == nil {
+		if err = work.Land(repo, run, p, id, who); err == nil {
 			err = render.Landed(stdout, id)
 		}
 	case "release":

@@ -17,7 +17,7 @@ func TestLandRecordsSteps(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(t, wt, "src/new.txt", "new\n")
-	if err := Land(repo, testRun, p, "a", "A"); err != nil {
+	if err := Land(repo, testRun, p, "a", who("A")); err != nil {
 		t.Fatal(err)
 	}
 	recs, err := logEvents(repo, testRun)
@@ -60,7 +60,7 @@ func TestLandRecordsFailedStep(t *testing.T) {
 	if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
 		t.Fatal(err)
 	}
-	if err := Land(repo, testRun, p, "a", "A"); err == nil {
+	if err := Land(repo, testRun, p, "a", who("A")); err == nil {
 		t.Fatal("land passed a failing check")
 	}
 	l, err := RunLog(repo, testRun, p)

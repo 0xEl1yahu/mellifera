@@ -348,6 +348,9 @@ A flag left out is taken from the environment, so a harness can set who it
 is once per session: `MELLIFERA_RUN`, `MELLIFERA_AGENT`, `MELLIFERA_HARNESS`,
 `MELLIFERA_WORKER`, `MELLIFERA_PROVIDER`, `MELLIFERA_MODEL`. A flag given
 wins. `start` refuses (exit 2) without a provider and a model from either.
+`start` and `release` take all five; `land` takes `--agent` and `--harness`
+only (the attempt's worker, provider and model are the claim's), and its
+refusal and cleanup records name both, as `start`'s do.
 
 **The records form a tree**, like a trace:
 

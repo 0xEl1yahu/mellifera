@@ -24,7 +24,7 @@ func TestUnreadableClaim(t *testing.T) {
 
 	for name, act := range map[string]func() error{
 		"start again": func() error { _, err := Start(repo, testRun, p, "a", who("A")); return err },
-		"land":        func() error { return Land(repo, testRun, p, "a", "A") },
+		"land":        func() error { return Land(repo, testRun, p, "a", who("A")) },
 		"release":     func() error { return Release(repo, testRun, p, "a", who("A"), ErrorTypeReleased, "", false) },
 	} {
 		err := act()

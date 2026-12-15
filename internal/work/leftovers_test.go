@@ -41,7 +41,7 @@ func TestLandCleanupFailed(t *testing.T) {
 	}
 	defer func() { beforeCleanup = nil }()
 
-	if err := Land(repo, testRun, p, "a", "A"); err != nil {
+	if err := Land(repo, testRun, p, "a", who("A")); err != nil {
 		t.Fatalf("land: %v", err)
 	}
 	if got := lastEvent(t, repo, p, "a"); got.State != StateLanded {
@@ -75,7 +75,7 @@ func TestLandRunBranchCheckedOut(t *testing.T) {
 	}
 	before := revParse(t, repo, testRunRef)
 
-	err = Land(repo, testRun, p, "a", "A")
+	err = Land(repo, testRun, p, "a", who("A"))
 	if !errors.Is(err, ErrRunBranchCheckedOut) {
 		t.Fatalf("err = %v, want ErrRunBranchCheckedOut", err)
 	}

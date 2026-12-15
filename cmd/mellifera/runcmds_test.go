@@ -49,8 +49,13 @@ type logOut struct {
 
 func TestRetryAndLog(t *testing.T) {
 	newOnePlan(t)
-	id := []string{"--run", "r1", "--agent", "s1", "--harness", "codex", "--model", "m1"}
-	with := func(args ...string) []string { return append(args, id...) }
+	id := []string{"--run", "r1", "--agent", "s1", "--harness", "codex"}
+	with := func(args ...string) []string {
+		if args[0] == "start" {
+			args = append(args, "--model", "m1")
+		}
+		return append(args, id...)
+	}
 
 	code, start1, stderr := runWork(t, with("start", "T1")...)
 	if code != 0 {

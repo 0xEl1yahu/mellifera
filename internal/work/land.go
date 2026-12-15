@@ -79,7 +79,8 @@ func (e *CheckFailedError) Is(target error) bool { return target == ErrCheckFail
 // A refusal after step 1 records failed with its result and error type, keeps
 // the worktree and never moves the run's branch. Every refusal before it
 // writes a WARN log record and nothing else.
-func Land(repo, run string, p *graph.Plan, id, agent string) error {
+func Land(repo, run string, p *graph.Plan, id string, who Who) error {
+	agent := who.Agent
 	if err := checkRun(run); err != nil {
 		return err
 	}
@@ -99,7 +100,7 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 	if task == nil {
 		return fmt.Errorf("%w: %q", ErrUnknownTask, id)
 	}
-	refuse := func(err error) error { return logRefusal(repo, run, id, agent, "", err) }
+	refuse := func(err error) error { return logRefusal(repo, run, id, agent, who.Harness, err) }
 	unlock, err := takeLandingLock(repo, run, id)
 	if errors.Is(err, ErrLandRunning) {
 		return refuse(err)
@@ -171,11 +172,8 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 		rec := LogRecord{
 			SeverityNumber: SeverityWarn, SeverityText: "WARN",
 			TraceID: TraceID(run), SpanID: TaskSpanID(id),
-			Attributes: map[string]string{
-				"error.type":      string(ErrorTypeRunBranchCheckedOut),
-				"gen_ai.agent.id": agent,
-			},
-			Body: refusal.Error(),
+			Attributes: agentAttrs(ErrorTypeRunBranchCheckedOut, who),
+			Body:       refusal.Error(),
 		}
 		if err := AppendLog(repo, run, rec); err != nil {
 			return errors.Join(refusal, fmt.Errorf("recording the refusal: %w", err))
@@ -303,11 +301,8 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 	return AppendLog(repo, run, LogRecord{
 		SeverityNumber: SeverityWarn, SeverityText: "WARN",
 		TraceID: TraceID(run), SpanID: TaskSpanID(id),
-		Attributes: map[string]string{
-			"error.type":      string(ErrorTypeCleanupFailed),
-			"gen_ai.agent.id": agent,
-		},
-		Body: errors.Join(problems...).Error(),
+		Attributes: agentAttrs(ErrorTypeCleanupFailed, who),
+		Body:       errors.Join(problems...).Error(),
 	})
 }
 
@@ -403,4 +398,14 @@ func takeLandingLock(repo, run, id string) (unlock func(), err error) {
 		return nil, err
 	}
 	return func() { _, _ = Git(repo, "update-ref", "-d", lock) }, nil
+}
+
+// agentAttrs are a land record's attributes: its error.type and who landed,
+// with the harness when it's known.
+func agentAttrs(typ ErrorType, who Who) map[string]string {
+	attrs := map[string]string{"error.type": string(typ), "gen_ai.agent.id": who.Agent}
+	if who.Harness != "" {
+		attrs["gen_ai.agent.name"] = who.Harness
+	}
+	return attrs
 }
