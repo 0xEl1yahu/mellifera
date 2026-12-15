@@ -1,0 +1,83 @@
+package work
+
+import (
+	"errors"
+	"io/fs"
+	"strings"
+	"testing"
+)
+
+func TestRunChecks(t *testing.T) {
+	tests := []struct {
+		name     string
+		commands []string
+		want     *CheckFailure // nil when every command passes
+	}{
+		{name: "no commands", commands: nil},
+		{name: "all pass", commands: []string{"true", "echo ok"}},
+		{
+			name:     "second fails",
+			commands: []string{"echo first", "echo boom; exit 3", "echo never > ran.txt"},
+			want:     &CheckFailure{Command: "echo boom; exit 3", ExitCode: 3, Output: "boom\n"},
+		},
+		{
+			name:     "stderr is kept with stdout",
+			commands: []string{"echo out; echo err >&2; exit 1"},
+			want:     &CheckFailure{Command: "echo out; echo err >&2; exit 1", ExitCode: 1, Output: "out\nerr\n"},
+		},
+		{
+			name:     "long output is cut from the front",
+			commands: []string{"head -c 1000 /dev/zero | tr '\\0' a; head -c 65536 /dev/zero | tr '\\0' b; exit 1"},
+			want: &CheckFailure{
+				Command:  "head -c 1000 /dev/zero | tr '\\0' a; head -c 65536 /dev/zero | tr '\\0' b; exit 1",
+				ExitCode: 1,
+				Output:   strings.Repeat("b", MaxCheckOutput),
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			got, err := RunChecks(dir, tt.commands)
+			if err != nil {
+				t.Fatalf("RunChecks error: %v", err)
+			}
+			if (got == nil) != (tt.want == nil) {
+				t.Fatalf("got %+v, want %+v", got, tt.want)
+			}
+			if got != nil && *got != *tt.want {
+				t.Errorf("got %q exit %d output len %d, want %q exit %d output len %d",
+					got.Command, got.ExitCode, len(got.Output), tt.want.Command, tt.want.ExitCode, len(tt.want.Output))
+			}
+		})
+	}
+}
+
+func TestRunChecksRunsInDir(t *testing.T) {
+	dir := t.TempDir()
+	got, err := RunChecks(dir, []string{"pwd -P; exit 1"})
+	if err != nil || got == nil {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	if !strings.HasSuffix(strings.TrimSpace(got.Output), strings.TrimPrefix(dir, "/private")) {
+		t.Errorf("ran in %q, want %q", got.Output, dir)
+	}
+}
+
+func TestRunChecksStopsAtFirstFailure(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := RunChecks(dir, []string{"exit 1", "touch ran.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := RunChecks(dir, []string{"test ! -e ran.txt"})
+	if err != nil || got != nil {
+		t.Errorf("a command after the failure ran: %+v, %v", got, err)
+	}
+}
+
+func TestRunChecksCannotRun(t *testing.T) {
+	_, err := RunChecks("/no/such/dir/for/mellifera", []string{"true"})
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("got %v, want an error wrapping fs.ErrNotExist", err)
+	}
+}
