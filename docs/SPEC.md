@@ -504,8 +504,6 @@ should be patched as development goes on:
   and `release` takes no `--worker`, `--provider` or `--model`.
 - **The area check across runs skips claims made before claims recorded
   their area.**
-- **`work.Start`** still exists for tests and older callers; it records the
-  harness as `unknown`.
 - **Totals count `cleanup-failed` as a refusal,** since every WARN record is
   counted; it isn't one.
 

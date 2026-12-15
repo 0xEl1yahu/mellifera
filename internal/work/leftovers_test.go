@@ -28,7 +28,7 @@ func TestLandCleanupFailed(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	wt, err := Start(repo, testRun, p, "a", "A")
+	wt, err := Start(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestLandRunBranchCheckedOut(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	wt, err := Start(repo, testRun, p, "a", "A")
+	wt, err := Start(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatal(err)
 	}

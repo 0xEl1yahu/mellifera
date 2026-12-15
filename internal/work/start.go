@@ -135,14 +135,14 @@ func logRefusal(repo, run, task, agent, harness string, refusal error) error {
 	return refusal
 }
 
-// StartAs claims the task for who.Agent in the named run and makes its worktree,
+// Start claims the task for who.Agent in the named run and makes its worktree,
 // returning the worktree's path (docs/SPEC.md, Commands: start). Claims,
 // branches and worktrees are keyed by the run, not the plan, so editing the
 // plan mid-run keeps them. repo is any folder inside
 // the main working tree. Every refusal comes before anything is created, and
 // a worktree that can't be made takes its claim with it. The same session
 // (whatever its worker) starting the same task again gets the same worktree back.
-func StartAs(repo, run string, p *graph.Plan, id string, who Who) (worktree string, err error) {
+func Start(repo, run string, p *graph.Plan, id string, who Who) (worktree string, err error) {
 	if err := checkRun(run); err != nil {
 		return "", err
 	}
@@ -272,12 +272,6 @@ func StartAs(repo, run string, p *graph.Plan, id string, who Who) (worktree stri
 		return "", dropClaim(repo, run, id, err)
 	}
 	return worktree, nil
-}
-
-// Start is StartAs for callers that don't name a harness: it records the
-// harness "unknown".
-func Start(repo, run string, p *graph.Plan, id, agent string) (string, error) {
-	return StartAs(repo, run, p, id, Who{Agent: agent, Harness: "unknown"})
 }
 
 // otherRunHolding looks at the claims of the repo's other runs (never the

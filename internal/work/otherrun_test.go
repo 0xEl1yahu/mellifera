@@ -33,7 +33,7 @@ func TestOtherRun(t *testing.T) {
 			if tt.sameRun {
 				run = testRun
 			}
-			if _, err := StartAs(repo, run, startPlan(t, graph.Task{ID: "x", Area: tt.theirs}), "x", who("B")); err != nil {
+			if _, err := Start(repo, run, startPlan(t, graph.Task{ID: "x", Area: tt.theirs}), "x", who("B")); err != nil {
 				t.Fatal(err)
 			}
 			if tt.end != "" {
@@ -41,7 +41,7 @@ func TestOtherRun(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			_, err := StartAs(repo, testRun, startPlan(t, graph.Task{ID: "y", Area: tt.mine}), "y", who("A"))
+			_, err := Start(repo, testRun, startPlan(t, graph.Task{ID: "y", Area: tt.mine}), "y", who("A"))
 			recs, rerr := ReadLog(repo, testRun)
 			if rerr != nil {
 				t.Fatal(rerr)

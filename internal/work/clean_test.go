@@ -72,7 +72,7 @@ func TestCleanLandedAndReleased(t *testing.T) {
 		t.Run(string(state), func(t *testing.T) {
 			repo := commitRepo(t)
 			p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-			wt, err := Start(repo, testRun, p, "a", "A")
+			wt, err := Start(repo, testRun, p, "a", who("A"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -103,7 +103,7 @@ func TestCleanRunning(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	wt, err := Start(repo, testRun, p, "a", "A")
+	wt, err := Start(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestCleanLandWorktree(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	wt, err := Start(repo, testRun, p, "a", "A")
+	wt, err := Start(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestCleanLandingLock(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	if _, err := Start(repo, testRun, p, "a", "A"); err != nil {
+	if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
 		t.Fatal(err)
 	}
 	lock := plantLock(t, repo, testRun, "a")
@@ -221,11 +221,11 @@ func TestCleanLeavesOtherRuns(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}}, graph.Task{ID: "b", Area: []string{"docs"}})
-	wt, err := Start(repo, testRun, p, "a", "A")
+	wt, err := Start(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := Start(repo, "r2", p, "b", "B")
+	other, err := Start(repo, "r2", p, "b", who("B"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +254,7 @@ func TestCleanTwice(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	wt, err := Start(repo, testRun, p, "a", "A")
+	wt, err := Start(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatal(err)
 	}

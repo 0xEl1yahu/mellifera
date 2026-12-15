@@ -28,7 +28,7 @@ func TestStatuses(t *testing.T) {
 			name: "claimed",
 			steps: func(t *testing.T, repo string, p *graph.Plan) {
 				w := Who{Agent: "A", Harness: "claude-code", Worker: "w1"}
-				if _, err := StartAs(repo, testRun, p, "a", w); err != nil {
+				if _, err := Start(repo, testRun, p, "a", w); err != nil {
 					t.Fatal(err)
 				}
 			},
@@ -38,7 +38,7 @@ func TestStatuses(t *testing.T) {
 		{
 			name: "landed",
 			steps: func(t *testing.T, repo string, p *graph.Plan) {
-				wt, err := StartAs(repo, testRun, p, "a", who("A"))
+				wt, err := Start(repo, testRun, p, "a", who("A"))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -52,7 +52,7 @@ func TestStatuses(t *testing.T) {
 		{
 			name: "failed with attempts left",
 			steps: func(t *testing.T, repo string, p *graph.Plan) {
-				if _, err := StartAs(repo, testRun, p, "a", who("A")); err != nil {
+				if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
 					t.Fatal(err)
 				}
 				failLand(t, repo, p, "A")
@@ -63,7 +63,7 @@ func TestStatuses(t *testing.T) {
 			name: "failed twice",
 			steps: func(t *testing.T, repo string, p *graph.Plan) {
 				for _, a := range []string{"A", "B"} {
-					if _, err := StartAs(repo, testRun, p, "a", who(a)); err != nil {
+					if _, err := Start(repo, testRun, p, "a", who(a)); err != nil {
 						t.Fatal(err)
 					}
 					failLand(t, repo, p, a)
@@ -75,7 +75,7 @@ func TestStatuses(t *testing.T) {
 			name: "released out of credits, twice",
 			steps: func(t *testing.T, repo string, p *graph.Plan) {
 				for i := 0; i < 3; i++ {
-					if _, err := StartAs(repo, testRun, p, "a", who("A")); err != nil {
+					if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
 						t.Fatal(err)
 					}
 					err := Release(repo, testRun, p, "a", who("A"), ErrorTypeOutOfCredits, "429", false)
@@ -90,7 +90,7 @@ func TestStatuses(t *testing.T) {
 			name: "agent failed twice",
 			steps: func(t *testing.T, repo string, p *graph.Plan) {
 				for _, a := range []string{"A", "B"} {
-					if _, err := StartAs(repo, testRun, p, "a", who(a)); err != nil {
+					if _, err := Start(repo, testRun, p, "a", who(a)); err != nil {
 						t.Fatal(err)
 					}
 					if err := Release(repo, testRun, p, "a", who(a), ErrorTypeAgentFailed, "stopped", false); err != nil {
@@ -150,14 +150,14 @@ func TestRunLog(t *testing.T) {
 
 	// Attempt 1 runs out of credits, is claimed again as the same attempt,
 	// and fails its check. Attempt 2 lands.
-	wt1, err := StartAs(repo, testRun, p, "a", first)
+	wt1, err := Start(repo, testRun, p, "a", first)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := Release(repo, testRun, p, "a", first, ErrorTypeOutOfCredits, "429", false); err != nil {
 		t.Fatal(err)
 	}
-	wt1b, err := StartAs(repo, testRun, p, "a", first)
+	wt1b, err := Start(repo, testRun, p, "a", first)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,10 +165,10 @@ func TestRunLog(t *testing.T) {
 		t.Fatalf("land: err = %v, want ErrCheckFailed", err)
 	}
 	// A refusal: b can't start before a has landed. start logs it.
-	if _, err := StartAs(repo, testRun, p, "b", second); !errors.Is(err, ErrNotReady) {
+	if _, err := Start(repo, testRun, p, "b", second); !errors.Is(err, ErrNotReady) {
 		t.Fatalf("start b: err = %v, want ErrNotReady", err)
 	}
-	wt2, err := StartAs(repo, testRun, p, "a", second)
+	wt2, err := Start(repo, testRun, p, "a", second)
 	if err != nil {
 		t.Fatal(err)
 	}

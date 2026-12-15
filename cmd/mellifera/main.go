@@ -444,7 +444,7 @@ func workCommand(cmd string, a cmdArgs, stdin io.Reader, stdout io.Writer) (int,
 	switch cmd {
 	case "start":
 		var worktree, branch string
-		worktree, err = work.StartAs(repo, run, p, id, who)
+		worktree, err = work.Start(repo, run, p, id, who)
 		if err == nil {
 			branch, err = claimBranch(repo, run, id)
 		}
