@@ -51,15 +51,36 @@ func (e *DirtyAreaError) Is(target error) bool { return target == ErrDirtyArea }
 // hexID encodes a task ID for use in a ref, branch or folder name.
 func hexID(id string) string { return hex.EncodeToString([]byte(id)) }
 
-// Start claims the task for agent in the named run and makes its worktree,
+// Who names the agent starting a task, as OpenTelemetry does. Agent is the
+// session ID (gen_ai.agent.id) and the claim's holder; Harness is
+// gen_ai.agent.name. Worker, Provider and Model are optional.
+type Who struct {
+	Agent, Harness, Worker, Provider, Model string
+}
+
+// check says what Start needs of who: a session and a ref-safe harness.
+func (w Who) check() error {
+	if w.Agent == "" || w.Harness == "" {
+		return fmt.Errorf("%w: start needs an agent and a harness", ErrBadEvent)
+	}
+	if !refSafe(w.Harness) {
+		return fmt.Errorf("%w: harness %q (use letters, digits, '.', '_' and '-')", ErrBadEvent, w.Harness)
+	}
+	return nil
+}
+
+// StartAs claims the task for who.Agent in the named run and makes its worktree,
 // returning the worktree's path (docs/SPEC.md, Commands: start). Claims,
 // branches and worktrees are keyed by the run, not the plan, so editing the
 // plan mid-run keeps them. repo is any folder inside
 // the main working tree. Every refusal comes before anything is created, and
-// a worktree that can't be made takes its claim with it. The same agent
-// starting the same task again gets the same worktree back.
-func Start(repo, run string, p *graph.Plan, id, agent string) (worktree string, err error) {
+// a worktree that can't be made takes its claim with it. The same session
+// (whatever its worker) starting the same task again gets the same worktree back.
+func StartAs(repo, run string, p *graph.Plan, id string, who Who) (worktree string, err error) {
 	if err := checkRun(run); err != nil {
+		return "", err
+	}
+	if err := who.check(); err != nil {
 		return "", err
 	}
 	if repo, err = mainFolder(repo); err != nil {
@@ -89,7 +110,7 @@ func Start(repo, run string, p *graph.Plan, id, agent string) (worktree string, 
 	if err != nil {
 		return "", err
 	}
-	if n := len(h); n > 0 && h[n-1].Agent == agent && h[n-1].State == StateClaimed {
+	if n := len(h); n > 0 && h[n-1].Agent == who.Agent && h[n-1].State == StateClaimed {
 		return h[n-1].Worktree, nil
 	}
 
@@ -117,7 +138,8 @@ func Start(repo, run string, p *graph.Plan, id, agent string) (worktree string, 
 	branch := "mellifera-work/" + run + "/" + key
 
 	err = Claim(repo, run, Event{
-		Task: id, Fingerprint: task.Fingerprint, Agent: agent,
+		Task: id, Fingerprint: task.Fingerprint, Agent: who.Agent,
+		Harness: who.Harness, Worker: who.Worker, Provider: who.Provider, Model: who.Model,
 		Worktree: worktree, Branch: branch, Attempt: 1, State: StateClaimed,
 	})
 	if errors.Is(err, ErrAlreadyHeld) {
@@ -150,6 +172,12 @@ func Start(repo, run string, p *graph.Plan, id, agent string) (worktree string, 
 		return "", dropClaim(repo, run, id, err)
 	}
 	return worktree, nil
+}
+
+// Start is StartAs for callers that don't name a harness: it records the
+// harness "unknown".
+func Start(repo, run string, p *graph.Plan, id, agent string) (string, error) {
+	return StartAs(repo, run, p, id, Who{Agent: agent, Harness: "unknown"})
 }
 
 // dropClaim deletes the task's claim after a failed start, and returns cause
