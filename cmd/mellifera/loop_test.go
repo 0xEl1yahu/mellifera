@@ -175,6 +175,16 @@ func TestRunLoop(t *testing.T) {
 		t.Errorf("report --text: exit %d\n%s", code, out)
 	}
 
+	// A clean run has no anomalies in the log or the report.
+	for _, cmd := range []string{"log", "report"} {
+		code, out, stderr := runRaw(cmd)
+		var got struct{ Anomalies []json.RawMessage }
+		mustJSON(t, out, &got)
+		if code != 0 || len(got.Anomalies) != 0 {
+			t.Errorf("%s: exit %d, anomalies %s, %s", cmd, code, got.Anomalies, stderr)
+		}
+	}
+
 	// log lists the approved version.
 	code, out, _ = runRaw("log", "--text")
 	if code != 0 || !strings.Contains(out, "Plan versions") || !strings.Contains(out, "approved by Eli") {
