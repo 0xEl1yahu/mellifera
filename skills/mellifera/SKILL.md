@@ -3,23 +3,24 @@ name: mellifera
 description: Use when Eli asks for work that splits into several parts, such as a feature with a few pieces, a multi-step change or a small project. Turns your task list into a checked order of waves, gets one approval, then runs it through to a report. Skip it for a single fix, a question or a one-part change.
 ---
 
-# Mellifera: plan in waves, then run the tasks
+# Mellifera: plan in waves, then run the loop
 
-`mellifera` is a command that takes your list of tasks and returns the order to
-run them in: waves that can run side by side, what matters most, and what each
-task leads to. You do the thinking and the work. It runs nothing, remembers
-nothing, and never decides that a task is done.
+`mellifera` takes your list of tasks, checks it, and at every step prints the
+exact commands to run next. You draft the tasks, launch the subagents and
+choose their models. Mellifera runs no agents and never judges the work: a
+task passes only when `land` runs its own `done_when`.
 
 Eli asks once, approves once and reads one report. **Never show Eli the JSON,
-and never ask him to write or edit it.**
+and never ask Eli to write it.** Eli may edit the draft if they want to.
 
 If the `mellifera` command isn't found, stop and tell Eli it needs installing.
-Don't work the graph out by hand instead.
+Don't work the order out by hand instead. `mellifera help` lists every
+command; `mellifera version` prints the version.
 
 ## 1. Draft the tasks
 
-Read enough of the repo to name real paths and real commands. Then write the
-plan as JSON, in a temporary file outside the repo:
+Read enough of the repo to name real paths and real commands. Write the plan
+as JSON in a temporary file outside the repo:
 
 ```json
 {
@@ -84,138 +85,115 @@ plan as JSON, in a temporary file outside the repo:
 | `area` | every path it will touch |
 | `done_when` | commands that prove it worked |
 
-Four things make a plan good. `mellifera` can't check any of them:
+Four things make a plan good. `mellifera` can't check them:
 
 - **Small tasks.** One task is one clear result. Split an `L` if you can,
   above all in the first milestone.
 - **The thin slice first.** The first milestone is the smallest version that
-  works from end to end and can be used. Everything else comes after it.
-- **Honest areas.** Two tasks whose areas overlap never run side by side. So
-  list every path a task will change, shared files such as lock files, routes
-  and generated code included. Name folders or files, not patterns like `*`.
-  Split the work so that tasks which could run together don't share files.
-- **A `done_when` that really proves it.** It must fail if the work wasn't done
-  and pass if it was. "It builds" rarely proves anything. Watch for commands
-  that pass when no test ran. If the check needs a new test, say so in
-  `instructions`.
+  works end to end.
+- **Honest areas.** Tasks whose areas overlap never run side by side, and
+  `land` refuses any change outside the area. List every path a task will
+  change: the tests of everything whose behaviour it changes, and shared files
+  such as lock files, routes and generated code. Name folders or files, not
+  patterns.
+- **A `done_when` that really proves it.** It must fail if the work wasn't
+  done. Watch for commands that pass when no test ran. If it needs a new test,
+  say so in `instructions`.
 
-## 2. Check the plan
+Two tasks that can run side by side in the same Go package must not both add
+test helpers with the same name: `land` catches it only on the merged result,
+and that costs an attempt. Tell each task to give its helpers task-specific
+names.
 
-```
-mellifera plan - < FILE
-```
-
-If the answer has `"ok": false`, fix **every** entry in `errors` and run it
-again, until it says `"ok": true`. Don't bring Eli into this. If the command
-exits with code 2, it couldn't run at all: read its message on stderr.
-
-Then read `warnings`. They don't block the plan, but each is worth a look:
-
-- A task moved to a later wave shares an area with another. If they don't
-  really touch the same files, make the areas more exact.
-- A large task in the first milestone usually means the thin slice isn't thin.
-  Try splitting it.
-
-## 3. Show Eli the plan, and get one approval
+## 2. Make the run and check the draft
 
 ```
-mellifera plan - --text < FILE
+mellifera run new - --harness NAME --provider NAME --model NAME < FILE
 ```
 
-Show Eli that table exactly as printed, with a sentence or two on what he'll
-have at the end. Then ask once whether to go ahead, and wait for his yes.
+`--harness` is your harness's name; `--provider` and `--model` are the ones
+you are running on. If it answers `"ok": false`, fix **every** entry in
+`errors` and run it again. Exit code 2 means it couldn't run: read stderr.
 
-If he wants changes ("drop T3", "split T2"), edit the tasks yourself, go back to
-step 2 and show the new table. Nothing starts before he approves.
-
-## 4. Run the tasks, without stopping
-
-His yes covers the whole plan. Don't pause between tasks or milestones, and
-don't wait for a whole wave to finish: `mellifera next` says what can start as
-soon as it can. It reads the same FILE, so don't change that now.
-
-First note where the repo stands (the current commit, and any uncommitted
-changes), so that the report can show what this run changed.
-
-`next` remembers nothing. Keep a note of every task you've started, by `id`,
-with one status each:
-
-- **running:** from its start until it has passed or failed. That includes
-  waiting for its check and being retried, so nothing else starts in its area.
-- **passed:** you ran its `done_when` and every command exited with 0.
-- **failed:** it failed again after its retry.
-
-Repeat these steps until `done` is true:
-
-1. **Ask what to start,** leaving out any list that's empty:
-
-   ```
-   mellifera next FILE --passed T1 --running T2,T3 --failed T4
-   ```
-
-   Start what is in `run`. Never start what is in `skip`: something it depends
-   on failed. If there's nothing to start, go to 5.
-2. **Give each task to its own subagent, all at the same time.** If you can only
-   run a few at once, start them in the order listed: most important first. Only
-   the ones you start are running; `next` will list the rest again. If you have
-   no subagents, do the first task yourself.
-3. **Match the model to `intelligence`:** your fastest model for `low`, your
-   everyday one for `standard`, your strongest for `high`. If you can't choose,
-   use the one you have.
-4. **Tell each subagent** its `instructions`, its `area` and its `done_when`, and
-   what the tasks it depends on created. It must stay inside its area, and must
-   not commit or switch branches, because others are working in the same folder.
-   If it can't finish without touching something else, it should stop and say so.
-5. **As soon as any one task finishes, run its `done_when` yourself,** if the
-   rule below lets you. A subagent saying it's done isn't proof. A task passes
-   only if every command exits with 0. Never weaken a check to make it pass.
-   If it fails, start its retry (see "When a task fails"). Then go back to 1.
-
-**When a check can run.** A neighbour's half-finished edit can break a check
-that reaches beyond its own task.
-
-- **It covers only the task's own area,** and things no running task may change,
-  counting all it builds or imports: run it straight away.
-- **It reaches further, or you aren't sure:** wait until no subagent is working.
-  Until it has run, start nothing from `run`, only retries. Otherwise new tasks
-  could keep it waiting for ever.
-
-With the three tasks above, if T3 finishes before T2:
+On `"ok": true` it names the run and saves your file as the draft, at
+`.mellifera/<run>/plan.json`. Set every line it prints (`MELLIFERA_RUN`,
+`MELLIFERA_AGENT`, `MELLIFERA_HARNESS`, `MELLIFERA_PROVIDER`,
+`MELLIFERA_MODEL`) in every shell you run `mellifera` from; `--text` prints
+only those lines. From now on, edit the draft there, never the temporary file.
+Then check it:
 
 ```
-mellifera next FILE                               start T1
-mellifera next FILE --passed T1                   start T2 and T3
-mellifera next FILE --passed T1,T3 --running T2   nothing to start: wait for T2
-mellifera next FILE --passed T1,T2,T3             done
+mellifera plan --run RUN
 ```
 
-T3's check covers only its own area, so it didn't wait. Had it been
-`go test ./...`, T3 would have stayed in `--running` until T2's subagent
-finished and the check could run.
+Fix every error, and heed every warning: a task pushed to a later wave by a
+shared area (make the areas exact if they don't really share files), a large
+task in the first milestone (split it), an area that lists a Go file but not
+its tests (add them). Don't bring Eli into this.
 
-## 5. When a task fails
+## 3. Get one approval
 
-- **Retry it once.** Give a subagent the same task plus exactly what the failed
-  check printed, then run its `done_when` again.
-- **If it fails again, mark it failed.** `next` will put every task in its
-  `leads_to` in `skip`. Don't try a third time.
-- **Carry on with everything else.** Tasks that don't depend on it still run.
-- **Leave its changes in place**, unless they break another task's check. Then
-  undo only the failed task's changes. Say which you did in the report. If a
-  later task shares its area, tell that subagent what was left there.
-- **Blame the right task.** If a check fails only because of another task that
-  is failing, that isn't a try. Run it again once the other task has passed or
-  its changes are undone.
+Show Eli `mellifera plan --run RUN --text` exactly as printed, with a sentence
+or two on what Eli will have at the end. Ask once whether to go ahead, and wait.
 
-## 6. Report
+If Eli wants changes, edit the draft (Eli may too), go back to `plan --run` and
+show the new table. When Eli says yes:
 
-Finish with one short report, in plain words:
+```
+mellifera approve --run RUN --by NAME
+```
 
-- **Built:** what now exists and works, and how to try it.
-- **Checks:** each task, with the commands that passed.
-- **The diff:** the files changed since the start, and where to see it in full.
-- **Failed:** each task that failed twice, with what its check printed.
-- **Skipped:** each task that was skipped, and the failed task that caused it.
+`NAME` is Eli's name, given only after Eli says yes. **Never approve on your own.**
+`approve` freezes the draft; every other command reads only the frozen plan.
+To change the plan after that, edit the draft and approve again, only with
+Eli's yes.
 
-If something wasn't checked, say so. Don't call the plan done if any task failed
+## 4. Run the loop, without stopping
+
+That one yes covers the whole plan. Don't pause between tasks or waves. Repeat
+until `done` is true:
+
+1. Run `mellifera next --run RUN`.
+2. For each entry in `actions`, in order, run its `commands`. When `why` has a
+   step after a colon that isn't a `mellifera` command, you do that step at
+   the point it says: editing the draft to widen an area, setting
+   `MELLIFERA_PROVIDER` and `MELLIFERA_MODEL`, or waiting for the subagent to
+   finish before `land`.
+3. For each task you start (`mellifera start` claims it and makes its
+   worktree), give a subagent of its own the output of
+   `mellifera brief ID --run RUN --text`, all at once if you can. Choose its
+   model from the task's `intelligence`: your fastest for `low`, your
+   everyday one for `standard`, your strongest for `high`. If you have no
+   subagents, do the task yourself in its worktree.
+4. When a subagent says it's finished, run `mellifera land ID --run RUN`.
+   That runs the checks and merges the task; its word alone proves nothing.
+
+Subagents work only in their worktree and run no `mellifera` commands; you run
+`land`. Never weaken a check to make it pass.
+
+`do` names each action. `start`, `retry` and `land` are plain: run the
+commands. `skip` and `give-up` need nothing. `widen-area` needs Eli's yes
+before `approve`. `switch-provider` is the one choice left to you: the last
+attempt ran out of credits, so set `MELLIFERA_PROVIDER` and `MELLIFERA_MODEL`
+to another provider you have, with its model, then run the commands. If you
+have no other provider, stop and tell Eli.
+
+Other commands, when you need them:
+
+- `mellifera release ID --run RUN --reason TYPE` gives up a claim (`TYPE` is
+  `agent-failed`, `out-of-credits`, `blocked-by` or `released`), for example
+  when a subagent fails or runs out of credits.
+- `mellifera log --run RUN --text` shows every attempt, if you need to see what
+  happened.
+- `MELLIFERA_WORKER` (or `--worker`) names the machine or worker, if you use
+  more than one.
+- `mellifera next FILE` and `mellifera plan FILE` still work on a plain file,
+  without a run.
+
+## 5. Finish
+
+When `done` is true, run `mellifera clean --run RUN`, then show Eli
+`mellifera report --run RUN --text` as printed: what was built, which checks
+passed, and what failed or was skipped. Add how to try what was built. If
+something wasn't checked, say so. Don't call the plan done if any task failed
 or was skipped.
