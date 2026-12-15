@@ -77,3 +77,23 @@ func TestRunCannotWrite(t *testing.T) {
 		t.Errorf("exit code %d, stderr %q", code, stderr.String())
 	}
 }
+
+// The example in the instructions must be a plan mellifera accepts as it is.
+func TestInstructionsExample(t *testing.T) {
+	skill, err := os.ReadFile("../../skills/mellifera/SKILL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, _ := strings.Cut(string(skill), "```json\n")
+	example, _, ok := strings.Cut(rest, "```")
+	if !ok {
+		t.Fatal("SKILL.md has no JSON example")
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"plan", "-"}, strings.NewReader(example), &stdout, &stderr); code != 0 {
+		t.Errorf("exit code %d\n%s%s", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), `"warnings": []`) {
+		t.Errorf("the example gets warnings:\n%s", stdout.String())
+	}
+}
