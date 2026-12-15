@@ -118,6 +118,10 @@ func Compute(g *Graph) (*Plan, error) {
 		if text := moved[t.ID]; text != "" {
 			p.Warnings = append(p.Warnings, Warning{t.ID, "area", text})
 		}
+		for _, f := range untested(t.Area) {
+			p.Warnings = append(p.Warnings, Warning{t.ID, "area",
+				fmt.Sprintf("lists %s but not %s: changing a file usually changes its tests", f, strings.TrimSuffix(f, ".go")+"_test.go")})
+		}
 		if t.Effort == "L" && t.Milestone == g.Milestones[0].ID {
 			p.Warnings = append(p.Warnings, Warning{t.ID, "effort",
 				fmt.Sprintf("large task in the first milestone (%s): the thin slice should be small", t.Milestone)})
@@ -359,4 +363,21 @@ func checkFingerprints(tasks []Task, prints map[string]string) error {
 		first[fp] = t.ID
 	}
 	return errors.Join(errs...)
+}
+
+// untested lists the Go files in an area whose test file isn't in it, by
+// name only (a folder covers its tests): a task that changes a file usually
+// has to change its tests, and leaving them out of the area gets the land
+// refused.
+func untested(area []string) []string {
+	var out []string
+	for _, a := range area {
+		if !strings.HasSuffix(a, ".go") || strings.HasSuffix(a, "_test.go") {
+			continue
+		}
+		if test := strings.TrimSuffix(a, ".go") + "_test.go"; !InArea(test, area) {
+			out = append(out, a)
+		}
+	}
+	return out
 }

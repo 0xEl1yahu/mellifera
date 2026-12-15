@@ -128,7 +128,7 @@ backwards. Storing both would let them disagree.
 | `critical_path` | The longest chain through the graph, weighted by effort (S = 1, M = 2, L = 4). A link is a dependency, or a wait for a shared area: a task moved to a later wave by its `area` waits for the tasks that kept it out. |
 | `priority` | A rank from 1. Sort by: milestone order, taking each task's milestone as the earliest among it and everything it leads to (what the thin slice needs is part of the thin slice, so a task never ranks below one that needs it), then the weighted chain from this task to the end (longest first), then how many tasks it leads to (most first), then file order. |
 | `waves` | A task's level is 1 + the highest level among its dependencies. Within a level, if two tasks share an `area` (one path equal to, or a prefix of, the other, folder by folder and ignoring case), the lower-priority one moves to the next level. Repeat until no wave has a clash. |
-| `warnings` | A task pushed to a later wave by a shared area; a large (`L`) task in the first milestone. Warnings never fail the plan. |
+| `warnings` | A task pushed to a later wave by a shared area; a large (`L`) task in the first milestone; an area that lists a Go file `x.go` but not its `x_test.go` (a folder covers both). Warnings never fail the plan. |
 
 "Canonical" means: decode, then re-encode with sorted keys and no extra
 whitespace, so formatting changes never change a fingerprint.
@@ -494,11 +494,10 @@ can be opened in a trace viewer.
 Found while slice 6 ran through Mellifera's own worktrees. Each is small and
 should be patched as development goes on:
 
-- **Areas miss a predictable kind of file.** Four times, a task that changed
-  a shared type or signature also had to change another file's tests, outside
-  its area; each time `land` refused it, correctly. Candidates: `plan` warns
-  when an area lists `x.go` but not `x_test.go`, and the instructions say to
-  include the tests of everything whose behaviour changes.
+- **Areas miss the tests of other files.** `plan` now warns when an area lists
+  `x.go` but not `x_test.go`. A change to a shared type can still need a test
+  file elsewhere; slice 7's instructions should say to include the tests of
+  everything whose behaviour changes.
 
 ## Architecture
 
