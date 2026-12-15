@@ -286,14 +286,17 @@ From slice 7, FILE is dropped from these: the run's approved plan is the plan
      conflict (`conflict`);
   4. runs every `done_when` command there, in order, and refuses on the first
      that exits with anything but 0 (`check failed`);
-  5. moves the run's branch to the merge, only if it hasn't moved since step 3;
-     if it has, starts again from step 3;
-  6. records `landed`, and removes the worktree and the task's branch.
+  5. moves the run's branch to the merge, only if it hasn't moved since step 3
+     (if it has, starts again from step 3), and records `landed`, only if the
+     claim hasn't changed since it was read: one git transaction, so the
+     branch never moves without the record, nor the record without the branch;
+  6. removes the worktree and the task's branch.
   A refusal records `failed` with its reason and error, leaves the run's branch
   untouched, and keeps the worktree for inspection. The branch only moves in
-  step 5, in one step, so an interrupted `land` changes nothing.
+  step 5, so an interrupted `land` changes nothing.
 - **`release`** gives a claim up, by its holder, or by anyone with `--force`;
-  the record says who forced it. `agent failed` uses up the attempt.
+  the record says who forced it. It holds the same landing lock as `land`, so
+  it is refused (`land-running`) while the task is landing. `agent failed` uses up the attempt.
   `out of credits` and `blocked by` don't: the task can be claimed again as the
   same attempt.
 - **`clean`** removes the worktrees of landed and released tasks. It keeps one

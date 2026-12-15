@@ -51,6 +51,13 @@ func Release(repo, run string, p *graph.Plan, id string, who Who, reason ErrorTy
 		return fmt.Errorf("%w: %q", ErrUnknownTask, id)
 	}
 
+	// A claim mustn't end under a land: hold the landing lock while releasing.
+	unlock, err := takeLandingLock(repo, run, id)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
 	h, err := History(repo, run, id)
 	if err != nil {
 		return err
