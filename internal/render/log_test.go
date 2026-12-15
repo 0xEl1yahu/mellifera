@@ -1,0 +1,105 @@
+package render
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/0xEl1yahu/mellifera/internal/work"
+)
+
+// sampleLog is a run with a task landed on its second attempt, one still
+// running, one not started, and two refusals. The times are fixed.
+func sampleLog() *work.Log {
+	t0 := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+	return &work.Log{
+		Run: "rate-limits",
+		Tasks: []work.TaskLog{
+			{Task: "T1", Attempts: []work.Attempt{
+				{
+					Number: 1, Agent: "claude-code-7f3a", Harness: "claude-code", Worker: "T1-haiku",
+					Provider: "anthropic", Model: "claude-haiku", Worktree: "/repo/.mellifera/rate-limits/5431",
+					Branch: "mellifera-work/rate-limits/5431", Start: t0, End: t0.Add(95 * time.Second),
+					Result: work.ResultFailure, ErrorType: work.ErrorTypeCheckFailed, Error: "go test ./...\nFAIL",
+				},
+				{
+					Number: 2, Agent: "codex-91", Harness: "codex", Provider: "openai", Model: "gpt-6",
+					Worktree: "/repo/.mellifera/rate-limits/5431-2", Branch: "mellifera-work/rate-limits/5431-2",
+					PreviousBranch: "mellifera-work/rate-limits/5431",
+					Start:          t0.Add(2 * time.Minute), End: t0.Add(7 * time.Minute), Result: work.ResultSuccess,
+				},
+			}},
+			{Task: "T2", Attempts: []work.Attempt{
+				{
+					Number: 1, Agent: "codex-91", Harness: "codex", Worktree: "/repo/.mellifera/rate-limits/5432",
+					Branch: "mellifera-work/rate-limits/5432", Start: t0.Add(8 * time.Minute),
+				},
+			}},
+			{Task: "T3"},
+		},
+		Records: []work.TimedRecord{
+			{
+				LogRecord: work.LogRecord{
+					SeverityNumber: work.SeverityWarn, SeverityText: "WARN", TraceID: "run:rate-limits",
+					SpanID: "T2#1", Attributes: map[string]string{"error.type": "not-ready"}, Body: "T1 hasn't landed",
+				},
+				Time: t0.Add(time.Minute),
+			},
+			{
+				LogRecord: work.LogRecord{
+					SeverityNumber: work.SeverityWarn, SeverityText: "WARN", TraceID: "run:rate-limits",
+					SpanID: "T3#1", Attributes: map[string]string{"error.type": "not-ready"}, Body: "T2 hasn't landed",
+				},
+				Time: t0.Add(9 * time.Minute),
+			},
+		},
+		Totals: work.Totals{
+			Landed: 1, Running: 1, NotStarted: 1, Attempts: 3,
+			Refusals: map[work.ErrorType]int{work.ErrorTypeNotReady: 2},
+		},
+	}
+}
+
+func TestLog(t *testing.T) {
+	tests := []struct {
+		name   string
+		render func(*bytes.Buffer, *work.Log) error
+		log    *work.Log
+		golden string
+	}{
+		{"json", func(b *bytes.Buffer, l *work.Log) error { return Log(b, l) }, sampleLog(), "testdata/log.json"},
+		{"text", func(b *bytes.Buffer, l *work.Log) error { return LogText(b, l) }, sampleLog(), "testdata/log.txt"},
+		{"json, empty run", func(b *bytes.Buffer, l *work.Log) error { return Log(b, l) }, &work.Log{Run: "r"}, "testdata/log_empty.json"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var b bytes.Buffer
+			if err := tt.render(&b, tt.log); err != nil {
+				t.Fatal(err)
+			}
+			if want := read(t, tt.golden); b.String() != want {
+				t.Errorf("got:\n%s\nwant:\n%s", b.String(), want)
+			}
+		})
+	}
+}
+
+// Control codes and line breaks in what an agent wrote stay out of the text.
+func TestLogTextKeepsControlCodesOut(t *testing.T) {
+	l := sampleLog()
+	l.Tasks[0].Attempts[0].Agent = "evil\x1b[31m\nagent"
+	l.Tasks[0].Attempts[0].Worktree = "/tmp/a\tb\r"
+	var b bytes.Buffer
+	if err := LogText(&b, l); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range b.String() {
+		if r < ' ' && r != '\n' {
+			t.Fatalf("control code %q in:\n%s", r, b.String())
+		}
+	}
+	if !strings.Contains(b.String(), "evil[31m agent") {
+		t.Errorf("text = %s", b.String())
+	}
+}

@@ -39,7 +39,8 @@ func landPlan(t *testing.T, tasks ...graph.Task) *graph.Plan {
 	return p
 }
 
-func runRefOf(p *graph.Plan) string { return "refs/heads/mellifera-work/" + p.ID + "/run" }
+// testRunRef is the run's branch for testRun.
+const testRunRef = "refs/heads/mellifera-work/" + testRun + "/run"
 
 func revParse(t *testing.T, repo, ref string) string {
 	t.Helper()
@@ -55,7 +56,7 @@ func revParse(t *testing.T, repo, ref string) string {
 func commitToRun(t *testing.T, repo string, p *graph.Plan, name, text string) {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "side")
-	if _, err := Git(repo, "worktree", "add", "--detach", dir, runRefOf(p)); err != nil {
+	if _, err := Git(repo, "worktree", "add", "--detach", dir, testRunRef); err != nil {
 		t.Fatal(err)
 	}
 	write(t, dir, name, text)
@@ -65,7 +66,7 @@ func commitToRun(t *testing.T, repo string, p *graph.Plan, name, text string) {
 	if _, err := GitWith(dir, testIdentity, "", "commit", "-q", "-m", "side"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Git(repo, "update-ref", runRefOf(p), revParse(t, dir, "HEAD")); err != nil {
+	if _, err := Git(repo, "update-ref", testRunRef, revParse(t, dir, "HEAD")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Git(repo, "worktree", "remove", "--force", dir); err != nil {
@@ -75,7 +76,7 @@ func commitToRun(t *testing.T, repo string, p *graph.Plan, name, text string) {
 
 func lastEvent(t *testing.T, repo string, p *graph.Plan, id string) Event {
 	t.Helper()
-	h, err := History(repo, p.ID, id)
+	h, err := History(repo, testRun, id)
 	if err != nil || len(h) == 0 {
 		t.Fatalf("history = %+v, %v", h, err)
 	}
@@ -86,17 +87,17 @@ func TestLandClean(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"test -f src/new.txt"}})
-	wt, err := Start(repo, p, "a", "A")
+	wt, err := Start(repo, testRun, p, "a", "A")
 	if err != nil {
 		t.Fatal(err)
 	}
 	claim := lastEvent(t, repo, p, "a")
 	write(t, wt, "src/new.txt", "new\n")
 
-	if err := Land(repo, p, "a", "A"); err != nil {
+	if err := Land(repo, testRun, p, "a", "A"); err != nil {
 		t.Fatalf("land: %v", err)
 	}
-	if got, err := Git(repo, "show", runRefOf(p)+":src/new.txt"); err != nil || got != "new" {
+	if got, err := Git(repo, "show", testRunRef+":src/new.txt"); err != nil || got != "new" {
 		t.Fatalf("run branch src/new.txt = %q, %v", got, err)
 	}
 	want := claim
@@ -131,7 +132,7 @@ func TestLandRefusals(t *testing.T) {
 				write(t, wt, "src/ok.txt", "ok\n")
 				write(t, wt, "docs/x.txt", "x\n")
 			},
-			want: ErrOutsideArea, reason: "outside area",
+			want: ErrOutsideArea, reason: "outside-area",
 			check: func(t *testing.T, err error, e Event) {
 				var oe *OutsideAreaError
 				if !errors.As(err, &oe) || len(oe.Files) != 1 || oe.Files[0] != "docs/x.txt" {
@@ -165,7 +166,7 @@ func TestLandRefusals(t *testing.T) {
 			setup: func(t *testing.T, repo, wt string, p *graph.Plan) {
 				write(t, wt, "src/new.txt", "new\n")
 			},
-			want: ErrCheckFailed, reason: "check failed",
+			want: ErrCheckFailed, reason: "check-failed",
 			check: func(t *testing.T, err error, e Event) {
 				var fe *CheckFailedError
 				if !errors.As(err, &fe) || fe.Command != "echo boom; exit 3" || fe.ExitCode != 3 || fe.Output != "boom\n" {
@@ -198,23 +199,23 @@ func TestLandRefusals(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := commitRepo(t)
 			p := landPlan(t, tt.task)
-			wt, err := Start(repo, p, "a", "A")
+			wt, err := Start(repo, testRun, p, "a", "A")
 			if err != nil {
 				t.Fatal(err)
 			}
 			claim := lastEvent(t, repo, p, "a")
 			tt.setup(t, repo, wt, p)
-			before := revParse(t, repo, runRefOf(p))
+			before := revParse(t, repo, testRunRef)
 
 			agent := "A"
 			if tt.want == ErrNotHolder {
 				agent = "B"
 			}
-			err = Land(repo, p, "a", agent)
+			err = Land(repo, testRun, p, "a", agent)
 			if !errors.Is(err, tt.want) {
 				t.Fatalf("err = %v, want %v", err, tt.want)
 			}
-			if after := revParse(t, repo, runRefOf(p)); after != before {
+			if after := revParse(t, repo, testRunRef); after != before {
 				t.Fatal("a refusal moved the run branch")
 			}
 			if _, err := os.Stat(wt); err != nil {
@@ -235,6 +236,7 @@ func TestLandRefusals(t *testing.T) {
 			}
 			want := claim
 			want.State, want.Reason, want.Error = StateFailed, tt.reason, e.Error
+			want.Result, want.ErrorType = ResultFailure, ErrorType(tt.reason)
 			if e != want || e.Error == "" {
 				t.Fatalf("last event = %+v, want %+v with an error", e, want)
 			}
@@ -249,10 +251,10 @@ func TestLandNotClaimed(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	if err := Land(repo, p, "a", "A"); !errors.Is(err, ErrNotClaimed) {
+	if err := Land(repo, testRun, p, "a", "A"); !errors.Is(err, ErrNotClaimed) {
 		t.Fatalf("err = %v, want ErrNotClaimed", err)
 	}
-	if err := Land(repo, p, "zzz", "A"); !errors.Is(err, ErrUnknownTask) {
+	if err := Land(repo, testRun, p, "zzz", "A"); !errors.Is(err, ErrUnknownTask) {
 		t.Fatalf("err = %v, want ErrUnknownTask", err)
 	}
 }
@@ -261,26 +263,26 @@ func TestLandPlanChanged(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	wt, err := Start(repo, p, "a", "A")
+	wt, err := Start(repo, testRun, p, "a", "A")
 	if err != nil {
 		t.Fatal(err)
 	}
 	write(t, wt, "src/new.txt", "new\n")
 	claim := lastEvent(t, repo, p, "a")
-	before := revParse(t, repo, runRefOf(p))
+	before := revParse(t, repo, testRunRef)
 
 	// A changed task also changes the plan's ID, so mimic the plan still
 	// naming the same run but the task's fingerprint having moved on.
 	changed := *p
 	changed.Tasks = append([]graph.Planned(nil), p.Tasks...)
 	changed.Tasks[0].Fingerprint = "tk_000000000000"
-	if err := Land(repo, &changed, "a", "A"); !errors.Is(err, ErrPlanChanged) {
+	if err := Land(repo, testRun, &changed, "a", "A"); !errors.Is(err, ErrPlanChanged) {
 		t.Fatalf("err = %v, want ErrPlanChanged", err)
 	}
 	if e := lastEvent(t, repo, p, "a"); e != claim {
 		t.Fatalf("recorded %+v, want nothing new", e)
 	}
-	if after := revParse(t, repo, runRefOf(p)); after != before {
+	if after := revParse(t, repo, testRunRef); after != before {
 		t.Fatal("the run branch moved")
 	}
 }
@@ -293,7 +295,7 @@ func TestLandRace(t *testing.T) {
 		graph.Task{ID: "b", Area: []string{"lib"}, DoneWhen: []string{"test -f lib/new.txt"}},
 	)
 	for _, id := range []string{"a", "b"} {
-		wt, err := Start(repo, p, id, "agent-"+id)
+		wt, err := Start(repo, testRun, p, id, "agent-"+id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -307,7 +309,7 @@ func TestLandRace(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			errs[i] = Land(repo, p, id, "agent-"+id)
+			errs[i] = Land(repo, testRun, p, id, "agent-"+id)
 		}()
 	}
 	wg.Wait()
@@ -317,7 +319,7 @@ func TestLandRace(t *testing.T) {
 		}
 	}
 	for _, f := range []string{"src/new.txt", "lib/new.txt"} {
-		if _, err := Git(repo, "cat-file", "-e", runRefOf(p)+":"+f); err != nil {
+		if _, err := Git(repo, "cat-file", "-e", testRunRef+":"+f); err != nil {
 			t.Fatalf("run branch is missing %s: %v", f, err)
 		}
 	}
@@ -343,20 +345,20 @@ func TestLandWrongBranch(t *testing.T) {
 			needGit(t)
 			repo := commitRepo(t)
 			p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-			wt, err := Start(repo, p, "a", "A")
+			wt, err := Start(repo, testRun, p, "a", "A")
 			if err != nil {
 				t.Fatal(err)
 			}
-			before := revParse(t, repo, runRefOf(p))
+			before := revParse(t, repo, testRunRef)
 			if _, err := Git(wt, tt.leave...); err != nil {
 				t.Fatal(err)
 			}
 			write(t, wt, "src/new.txt", "new\n")
 
-			if err := Land(repo, p, "a", "A"); !errors.Is(err, ErrWrongBranch) {
+			if err := Land(repo, testRun, p, "a", "A"); !errors.Is(err, ErrWrongBranch) {
 				t.Fatalf("err = %v, want ErrWrongBranch", err)
 			}
-			if got := revParse(t, repo, runRefOf(p)); got != before {
+			if got := revParse(t, repo, testRunRef); got != before {
 				t.Fatal("the run branch moved")
 			}
 			if got := lastEvent(t, repo, p, "a"); got.State != StateClaimed {
@@ -377,7 +379,7 @@ func TestFromInsideAWorktree(t *testing.T) {
 	p := landPlan(t,
 		graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"test -f src/new.txt"}},
 		graph.Task{ID: "b", Area: []string{"docs"}})
-	wt, err := Start(repo, p, "a", "A")
+	wt, err := Start(repo, testRun, p, "a", "A")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -386,17 +388,17 @@ func TestFromInsideAWorktree(t *testing.T) {
 
 	// Starting another task from inside a's worktree gets b's own worktree,
 	// branched from the run branch, not from a's.
-	wtB, err := Start(wt, p, "b", "B")
+	wtB, err := Start(wt, testRun, p, "b", "B")
 	if err != nil {
 		t.Fatalf("start from inside a worktree: %v", err)
 	}
-	if base, _ := Git(wtB, "rev-parse", "HEAD"); base != revParse(t, repo, runRefOf(p)) {
+	if base, _ := Git(wtB, "rev-parse", "HEAD"); base != revParse(t, repo, testRunRef) {
 		t.Fatalf("b starts at %s, not the run branch", base)
 	}
-	if err := Land(wt, p, "a", "A"); err != nil {
+	if err := Land(wt, testRun, p, "a", "A"); err != nil {
 		t.Fatalf("land from inside its worktree: %v", err)
 	}
-	if got, err := Git(repo, "show", runRefOf(p)+":src/new.txt"); err != nil || got != "new" {
+	if got, err := Git(repo, "show", testRunRef+":src/new.txt"); err != nil || got != "new" {
 		t.Fatalf("run branch src/new.txt = %q, %v", got, err)
 	}
 }
@@ -419,12 +421,12 @@ func TestLandIgnoresHooksAndSigning(t *testing.T) {
 		}
 	}
 	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"test -f src/new.txt"}})
-	wt, err := Start(repo, p, "a", "A")
+	wt, err := Start(repo, testRun, p, "a", "A")
 	if err != nil {
 		t.Fatalf("start: %v", err)
 	}
 	write(t, wt, "src/new.txt", "new\n")
-	if err := Land(repo, p, "a", "A"); err != nil {
+	if err := Land(repo, testRun, p, "a", "A"); err != nil {
 		t.Fatalf("land: %v", err)
 	}
 }
@@ -437,12 +439,12 @@ func TestLandTwiceAtOnce(t *testing.T) {
 	for range 3 {
 		repo := commitRepo(t)
 		p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"sleep 0.2", "test -f src/new.txt"}})
-		wt, err := Start(repo, p, "a", "A")
+		wt, err := Start(repo, testRun, p, "a", "A")
 		if err != nil {
 			t.Fatal(err)
 		}
 		write(t, wt, "src/new.txt", "new\n")
-		before := revParse(t, repo, runRefOf(p))
+		before := revParse(t, repo, testRunRef)
 
 		const n = 5
 		errs := make([]error, n)
@@ -453,7 +455,7 @@ func TestLandTwiceAtOnce(t *testing.T) {
 			go func() {
 				defer wg.Done()
 				<-begin
-				errs[i] = Land(repo, p, "a", "A")
+				errs[i] = Land(repo, testRun, p, "a", "A")
 			}()
 		}
 		close(begin)
@@ -464,7 +466,7 @@ func TestLandTwiceAtOnce(t *testing.T) {
 				t.Fatalf("land %d: %v", i, err)
 			}
 		}
-		h, err := History(repo, p.ID, "a")
+		h, err := History(repo, testRun, "a")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -478,11 +480,58 @@ func TestLandTwiceAtOnce(t *testing.T) {
 			t.Fatalf("history = %+v; want exactly one landed, last", h)
 		}
 		// One merge on top of where the run branch was.
-		if parent, _ := Git(repo, "rev-parse", runRefOf(p)+"^1"); parent != before {
+		if parent, _ := Git(repo, "rev-parse", testRunRef+"^1"); parent != before {
 			t.Fatalf("run branch isn't one merge on top of %s", before)
 		}
 		if out, _ := Git(repo, "worktree", "list", "--porcelain"); strings.Contains(out, "-land") {
 			t.Fatalf("temporary worktree left behind:\n%s", out)
 		}
+	}
+}
+
+// TestLandAfterPlanEdit edits one task mid-run: the unchanged task still
+// lands, and the changed one is refused.
+func TestLandAfterPlanEdit(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	tasks := []graph.Task{{ID: "a", Area: []string{"src"}}, {ID: "b", Area: []string{"docs"}}}
+	p := landPlan(t, tasks...)
+	for _, id := range []string{"a", "b"} {
+		if _, err := Start(repo, testRun, p, id, "A"); err != nil {
+			t.Fatalf("start %s: %v", id, err)
+		}
+	}
+
+	// Edit b's instructions: a new plan, with a new plan_id.
+	g := graph.Graph{Version: 1, Plan: "Test", Milestones: []graph.Milestone{{ID: "M1", Name: "Thin slice"}}}
+	for _, task := range tasks {
+		task.Title, task.Instructions, task.Milestone = task.ID, "Do it", "M1"
+		task.Effort, task.Intelligence, task.DoneWhen = "S", "low", []string{"true"}
+		if task.ID == "b" {
+			task.Instructions = "Do it differently"
+		}
+		g.Tasks = append(g.Tasks, task)
+	}
+	raw, err := json.Marshal(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := graph.Load(strings.NewReader(string(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited, err := graph.Compute(loaded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if edited.ID == p.ID {
+		t.Fatal("editing a task kept the plan_id")
+	}
+
+	if err := Land(repo, testRun, edited, "a", "A"); err != nil {
+		t.Fatalf("land a: %v", err)
+	}
+	if err := Land(repo, testRun, edited, "b", "A"); !errors.Is(err, ErrPlanChanged) {
+		t.Fatalf("land b: err = %v, want ErrPlanChanged", err)
 	}
 }

@@ -1,0 +1,22 @@
+{
+  "ok": true,
+  "run": [
+    "T3"
+  ],
+  "skip": [],
+  "done": false,
+  "claims": [
+    {
+      "task": "T1",
+      "agent": "claude-code-7f3a",
+      "attempt": 1,
+      "worktree": "/repo/.mellifera/r1/5431"
+    },
+    {
+      "task": "T2",
+      "agent": "codex-91",
+      "attempt": 2,
+      "worktree": "/repo/.mellifera/r1/5432-3"
+    }
+  ]
+}

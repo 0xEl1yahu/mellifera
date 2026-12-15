@@ -227,7 +227,7 @@ edit the same folder. Mellifera enforces how work gets in and out of them.
 ### Claims
 
 A task is claimed before anyone works on it. The claim is a git reference,
-`refs/mellifera/<plan_id>/<hex of the ID>` (IDs may hold characters git
+`refs/mellifera/<run>/<hex of the ID>` (IDs may hold characters git
 refuses in a name), which git creates only if it doesn't exist
 yet, in one step: if two agents claim the same task at once, exactly one wins.
 It points to a chain of commits, one per event (claimed, landed, released),
@@ -258,8 +258,8 @@ mellifera clean FILE [--force]           remove what crashed runs left behind
 - **`start`** refuses if the task is claimed by another agent, if any task it
   depends on hasn't landed, if it's in a failed task's `leads_to`, if it has
   used both attempts, or if another plan's claimed task shares its `area`. It
-  creates the run's branch, `mellifera-work/<plan_id>/run`, from the current commit
-  if it doesn't exist yet, then the task's branch, `mellifera-work/<plan_id>/<hex of
+  creates the run's branch, `mellifera-work/<run>/run`, from the current commit
+  if it doesn't exist yet, then the task's branch, `mellifera-work/<run>/<hex of
   the ID>`, and its worktree from the run's branch. Worktrees live in
   `.mellifera/` at the repo's root, which holds a `.gitignore` that ignores
   everything in it, so the main folder stays clean and nothing is written
@@ -304,15 +304,147 @@ on stdout as JSON, in the same shape as `errors`, so the harness can act on it.
   deliberate misuse.
 - A harness that never calls `start` and `land`.
 
+### Runs, agents and telemetry (slice 6)
+
+*Decided by Eli, 15 Dec.* Every run keeps a record of who did what, with
+which model, under which contract, where and when, and how each attempt ended.
+The shape follows OpenTelemetry's traces and logs, without using its code: the
+same field names where the meaning is the same, `mellifera.*` for the rest.
+Records stay in the repo's git references and are never pushed by Mellifera:
+check output can contain secrets.
+
+**A run has a name.** `--run NAME` on `start`, `land`, `release`, `clean`,
+`next` and `log`. Claims, branches and records are keyed by it, not by
+`plan_id`, so editing the plan mid-run keeps the claims of tasks that didn't
+change; `land` refuses a task whose fingerprint changed (`plan-changed`).
+
+**Agents are named in two parts**, as OpenTelemetry does:
+
+| Flag | Field | What it is | Example |
+|---|---|---|---|
+| `--harness` | `gen_ai.agent.name` | Which harness: few distinct values | `claude-code`, `codex` |
+| `--agent` | `gen_ai.agent.id` | Which session: unique, chosen once per run by the harness, and the lock holder | `claude-code-7f3a` |
+| `--worker` | `mellifera.worker` | Which subagent made the attempt (optional) | `T2-sonnet` |
+| `--provider` | `gen_ai.provider.name` | Whose model (optional) | `anthropic` |
+| `--model` | `gen_ai.request.model` | Which model (optional) | `claude-sonnet-5-5` |
+
+**The records form a tree**, like a trace:
+
+```
+run "rate-limits"                       trace: the run
+├── task T1                             span
+│   └── attempt T1#1                    span: one try, by one worker
+│       ├── event claimed
+│       ├── step merge                  span
+│       ├── step check "go test ./..."  span
+│       └── event landed
+└── task T2
+    ├── attempt T2#1  → failure, error.type check-failed
+    └── attempt T2#2  → success
+        links: T1#1 (depends_on)        why it started when it did
+```
+
+IDs are predictable, not random: the trace is `run:<name>`, a task
+`task:<id>`, an attempt `<id>#<attempt>`. Links record dependencies and
+waits for a shared area (`mellifera.link`: `depends_on` or `area`).
+
+**Every attempt records:**
+
+| Question | Fields |
+|---|---|
+| Which agent | `gen_ai.agent.name`, `gen_ai.agent.id`, `mellifera.worker` |
+| Which model | `gen_ai.provider.name`, `gen_ai.request.model`, and the plan's `mellifera.intelligence` tier |
+| Which contract | `mellifera.task.fingerprint` (the task's instructions, area and checks), `mellifera.plan.id`, and each check that ran, with its command and exit code |
+| Which worktree | `mellifera.worktree.path`, `vcs.ref.head.name` (the task's branch), `mellifera.base.revision` (the run commit it started from), `mellifera.landed.revision` |
+| When | `start_time` and `end_time`, from the git record's timestamp. Shown, and summed by `log`; never used to decide anything |
+| How it ended | `mellifera.task.run.result` and `error.type`, below; the detail (a check's last 64 KiB of output, the conflicting files) in the body |
+
+A run's first record also holds what's true for all of it, as
+OpenTelemetry's *resource* does: `mellifera.version`,
+`mellifera.schema.version` (1), `mellifera.run.name`, `mellifera.plan.id`
+and the plan line.
+
+**How an attempt ends**, after OpenTelemetry's CI/CD task results:
+
+| `mellifera.task.run.result` | Meaning | `error.type` |
+|---|---|---|
+| `success` | Landed | none |
+| `failure` | The work didn't pass | `check-failed`, `conflict`, `outside-area` |
+| `error` | Something other than the work broke | `agent-failed`, `out-of-credits`, `crashed` |
+| `skip` | Never started: a task it needs failed | `blocked-by` |
+| `cancellation` | Released by hand | `released` |
+
+There is no `timeout`: Mellifera has no time limits. `error.type` is always
+one of the values in this spec, so a harness can act on it: retry a
+`check-failed` with its output, switch provider after `out-of-credits`, pick
+another task after `claimed`.
+
+**Refusals are log records**, tied to the task they were about, with
+OpenTelemetry's severity numbers:
+
+| Severity | When | `error.type` |
+|---|---|---|
+| WARN (13) | A command refused, and nothing changed | `claimed`, `not-holder`, `not-ready`, `dirty-area`, `wrong-branch`, `land-running`, `already-landed`, `no-attempts-left`, `plan-changed`, `area-in-other-run`, `run-branch-checked-out` |
+| WARN (13) | `land` succeeded but couldn't clean up after itself | `cleanup-failed` |
+| ERROR (17) | `clean` found what a crash left behind (a landing lock, a worktree with no claim) | `crashed` |
+| INFO (9) | A claim forced away from its holder with `--force` | `forced` |
+
+Records live in `refs/mellifera/<run>/...`: one chain per task (the
+attempts and their events, as claims already are) and one per run for log
+records, which any agent in the run can add to.
+
+**`mellifera log FILE --run NAME [--text]`** reads them back: per task, each
+attempt with its agent, model, worktree, times, result and error; the
+refusals; and totals. Mid-run it's the progress view; at the end, the
+harness's report is built from it, so "checks passed" means Mellifera saw
+them pass.
+
+**Reading imperfect records.** Records can be duplicated, contradictory,
+out of order, noisy, incomplete or partial: written by an older or newer
+Mellifera, by a crash, by hand, or read while agents are still writing.
+`log` and `next --run` never fail or guess on them:
+
+- **Nothing is dropped or merged quietly.** Every record is shown as it is,
+  and each problem is listed under `anomalies`, with the record it's about
+  and one of these kinds:
+
+  | Kind | Example | What decides the task's status |
+  |---|---|---|
+  | `duplicate` | The same event recorded twice | Counted once |
+  | `contradictory` | An event after `landed`; `landed` twice; `landed` with no claim | The first `landed`; later events are ignored for status |
+  | `out-of-order` | A record whose timestamp is earlier than the one before it | Order is the chain's, never the timestamps'; the duration shows as unknown |
+  | `unreadable` | A record that isn't JSON, or a reference that isn't a record | Skipped for status; shown raw |
+  | `unknown-value` | An `error.type`, result or field this spec doesn't list, or a newer schema version | Kept as written; treated as `error` for status |
+  | `incomplete` | A required field missing, such as the agent or the attempt | Kept; missing values shown as unknown |
+  | `orphaned` | A record for a task the plan doesn't have, or a worktree that no longer exists | Kept; not counted in the run's totals |
+
+- **Partial runs are normal.** A task with no records hasn't started. An
+  attempt with no end is still running, and shows how long ago it started.
+  Reading while agents write sees each record whole: every record is one
+  git commit, and each chain is read from a single tip.
+- **Noise is contained.** A body keeps its last 64 KiB and says it was cut.
+  Bytes that aren't text, control codes and line breaks are escaped in JSON
+  and removed from `--text`. With many records, `--text` counts refusals by
+  `error.type` instead of listing each one; the JSON keeps them all.
+- **Mellifera never writes what it would flag.** Writers check every field
+  against this spec first, and a write retried after a race never lands
+  twice.
+
+**Later, only if real use asks:** `mellifera stats` across runs (first-try
+results by intelligence tier, which errors retries fix, effort against time
+taken), and writing the same records as OpenTelemetry's JSON (OTLP) so a run
+can be opened in a trace viewer.
+
 ### Slices
 
 - **5 · Start and land:** claims, `start`, `land` with the area check, the
   checks and the merge. Tests first: two agents claiming one task at once, and
   one agent landing another's task.
-- **6 · Retries and cleanup:** `release`, attempts and errors, retries in a
+- **6 · Runs, retries and records:** named runs and agents, the records
+  above and `log`; `release`, attempts and errors, retries in a
   fresh worktree, `clean`, `next` reading claims. Tests first: an agent failing
   midway, and an out-of-credits release not using up the attempt. Also from
-  slice 5's review:
+  slice 5's review (all done in slice 6):
   - **Editing the plan mid-run loses its claims.** Claims are keyed by
     `plan_id`, which changes when any task does. Decide what a run is keyed
     by, so unchanged tasks keep their claims.
@@ -336,6 +468,46 @@ on stdout as JSON, in the same shape as `errors`, so the harness can act on it.
     R4. It arrives with `release`.
 - **7 · Instructions:** the harness uses worktrees, switches provider when one
   runs out, and a live run with tasks side by side.
+
+### Known gaps after slice 6
+
+Found while slice 6 ran through Mellifera's own worktrees. Each is small and
+should be patched as development goes on:
+
+- **Agents rarely record their model.** `--model` and `--provider` are
+  optional, and this run passed them once, so `log`'s model column is mostly
+  empty. Slice 7's instructions should make the harness always pass them.
+- **Records are only as good as the build running the run.** This run was
+  driven by builds older than its own refusal records, so `log` shows no
+  refusals although several happened. Drive a run with the current build.
+- **Areas miss a predictable kind of file.** Four times, a task that changed
+  a shared type or signature also had to change another file's tests, outside
+  its area; each time `land` refused it, correctly. Candidates: `plan` warns
+  when an area lists `x.go` but not `x_test.go`, and the instructions say to
+  include the tests of everything whose behaviour changes.
+- **Step spans aren't modelled yet.** A check that passes isn't recorded with
+  its command and exit code; only failures are, in the event's error text.
+- **Only `log` and `next --run` tolerate bad records.** `start`, `land`,
+  `release` and `clean` still read claims with `History`, which fails on a
+  record that isn't valid.
+- **Unlisted values use up an attempt.** `log` treats an unlisted state,
+  result or `error.type` as an error that uses the attempt, so a run can't
+  retry forever. The rules above only say "treated as error"; confirm.
+- **`log --text` reads the clock** to say how long a running attempt has been
+  going. It decides nothing, but R7 says nothing depends on the clock;
+  confirm.
+- **A bad run name is caught after the plan is read,** so with an invalid
+  plan too the exit code is 1, not 2.
+- **"Not a repo" by exit code** also catches other refusals of the same
+  check, such as git's "dubious ownership".
+- **Flags are uneven:** `land` requires `--harness` but doesn't validate it,
+  and `release` takes no `--worker`, `--provider` or `--model`.
+- **The area check across runs skips claims made before claims recorded
+  their area.**
+- **`work.Start`** still exists for tests and older callers; it records the
+  harness as `unknown`.
+- **Totals count `cleanup-failed` as a refusal,** since every WARN record is
+  counted; it isn't one.
 
 ## Architecture
 

@@ -69,10 +69,25 @@ func GitWith(dir string, env []string, stdin string, args ...string) (string, er
 			return "", fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
 		}
 		ge := &GitError{Args: args, Stderr: strings.TrimSpace(errb.String()), Err: err}
-		if strings.Contains(ge.Stderr, "not a git repository") {
+		if notRepo(dir) {
 			return "", fmt.Errorf("%w: %w", ErrNotRepo, ge)
 		}
 		return "", ge
 	}
 	return strings.TrimSuffix(out.String(), "\n"), nil
+}
+
+// notRepo reports whether dir exists and git can't find a repository there.
+// It goes by git's exit code on a check of dir, never by its messages (git
+// exits 128 for many other fatal errors).
+func notRepo(dir string) bool {
+	if dir == "" {
+		dir = "."
+	}
+	if _, err := os.Stat(dir); err != nil {
+		return false
+	}
+	var exit *exec.ExitError
+	err := exec.Command("git", "-C", dir, "rev-parse", "--git-dir").Run()
+	return errors.As(err, &exit)
 }

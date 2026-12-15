@@ -10,6 +10,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/0xEl1yahu/mellifera/internal/work"
 )
 
 const good = `{"version":1,"plan":"Greet people","milestones":[{"id":"M1","name":"Greeter"}],"tasks":[
@@ -259,23 +261,23 @@ func runWork(t *testing.T, args ...string) (int, workOut, string) {
 func TestStartAndLand(t *testing.T) {
 	file := newWorkRepo(t)
 
-	code, out, stderr := runWork(t, "start", file, "T1", "--agent", "a")
+	code, out, stderr := runWork(t, "start", "--run", "r1", file, "T1", "--agent", "a", "--harness", "h")
 	if code != 0 || !out.OK || out.Task != "T1" || out.Worktree == "" || out.Branch == "" {
 		t.Fatalf("start: code %d, %+v, stderr %q", code, out, stderr)
 	}
 
 	// Another agent can't take the task; neither can anyone start T2 yet.
-	code, out2, _ := runWork(t, "start", "--agent", "b", file, "T1")
+	code, out2, _ := runWork(t, "start", "--run", "r1", "--agent", "b", "--harness", "h", file, "T1")
 	if code != 3 || out2.OK || len(out2.Errors) != 1 || out2.Errors[0].Field != "claim" || out2.Errors[0].Task != "T1" {
 		t.Errorf("second start: code %d, %+v", code, out2)
 	}
-	code, out2, _ = runWork(t, "start", file, "T2", "--agent", "a")
+	code, out2, _ = runWork(t, "start", "--run", "r1", file, "T2", "--agent", "a", "--harness", "h")
 	if code != 3 || len(out2.Errors) != 1 || out2.Errors[0].Field != "depends_on" {
 		t.Errorf("start T2: code %d, %+v", code, out2)
 	}
 
 	// Someone else can't land it.
-	code, out2, _ = runWork(t, "land", file, "T1", "--agent", "b")
+	code, out2, _ = runWork(t, "land", "--run", "r1", file, "T1", "--agent", "b", "--harness", "h")
 	if code != 3 || len(out2.Errors) != 1 || out2.Errors[0].Field != "claim" {
 		t.Errorf("land by another agent: code %d, %+v", code, out2)
 	}
@@ -286,12 +288,15 @@ func TestStartAndLand(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(out.Worktree, "src", "hello.txt"), []byte("hi\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	code, landed, stderr := runWork(t, "land", file, "T1", "--agent", "a")
+	code, landed, stderr := runWork(t, "land", "--run", "r1", file, "T1", "--agent", "a", "--harness", "h")
 	if code != 0 || !landed.OK || !landed.Landed || landed.Task != "T1" {
 		t.Fatalf("land: code %d, %+v, stderr %q", code, landed, stderr)
 	}
 
-	// The run branch has the file, and the plan hash is in the branch name.
+	// The run branch has the file, and the run's name is in the branch name.
+	if !strings.HasPrefix(out.Branch, "mellifera-work/r1/") {
+		t.Errorf("branch = %q, want it under mellifera-work/r1/", out.Branch)
+	}
 	run := strings.TrimSuffix(out.Branch, out.Branch[strings.LastIndex(out.Branch, "/")+1:]) + "run"
 	show, err := exec.Command("git", "show", run+":src/hello.txt").CombinedOutput()
 	if err != nil || string(show) != "hi\n" {
@@ -299,10 +304,10 @@ func TestStartAndLand(t *testing.T) {
 	}
 
 	// T1 landed, so T2 can start; T1 is no longer open to another agent.
-	if code, o, _ := runWork(t, "start", file, "T2", "--agent", "b"); code != 0 || !o.OK {
+	if code, o, _ := runWork(t, "start", "--run", "r1", file, "T2", "--agent", "b", "--harness", "h"); code != 0 || !o.OK {
 		t.Errorf("start T2 after T1 landed: code %d, %+v", code, o)
 	}
-	code, out2, _ = runWork(t, "start", file, "T1", "--agent", "b")
+	code, out2, _ = runWork(t, "start", "--run", "r1", file, "T1", "--agent", "b", "--harness", "h")
 	if code != 3 || len(out2.Errors) != 1 || out2.Errors[0].Field != "claim" {
 		t.Errorf("start of a landed task: code %d, %+v", code, out2)
 	}
@@ -310,15 +315,15 @@ func TestStartAndLand(t *testing.T) {
 
 func TestLandCheckFails(t *testing.T) {
 	file := newWorkRepo(t)
-	if code, _, stderr := runWork(t, "start", file, "T1", "--agent", "a"); code != 0 {
+	if code, _, stderr := runWork(t, "start", "--run", "r1", file, "T1", "--agent", "a", "--harness", "h"); code != 0 {
 		t.Fatalf("start: code %d, %s", code, stderr)
 	}
-	code, out, _ := runWork(t, "land", file, "T1", "--agent", "a")
+	code, out, _ := runWork(t, "land", "--run", "r1", file, "T1", "--agent", "a", "--harness", "h")
 	if code != 3 || len(out.Errors) != 1 || out.Errors[0].Field != "done_when" {
 		t.Errorf("land with nothing done: code %d, %+v", code, out)
 	}
 	// The failure is recorded: the claim is over until it's released.
-	code, out, _ = runWork(t, "land", file, "T1", "--agent", "a")
+	code, out, _ = runWork(t, "land", "--run", "r1", file, "T1", "--agent", "a", "--harness", "h")
 	if code != 3 || len(out.Errors) != 1 || out.Errors[0].Field != "claim" {
 		t.Errorf("land again: code %d, %+v", code, out)
 	}
@@ -336,22 +341,36 @@ func TestWorkRefusalsAndErrors(t *testing.T) {
 		stdout string
 		stderr string
 	}{
-		{"unknown task", []string{"start", file, "T9", "--agent", "a"}, "", 3, "id", "", ""},
-		{"unknown task on land", []string{"land", file, "T9", "--agent", "a"}, "", 3, "id", "", ""},
-		{"land before start", []string{"land", file, "T1", "--agent", "a"}, "", 3, "claim", "", ""},
-		{"not ready", []string{"start", file, "T2", "--agent", "a"}, "", 3, "depends_on", "", ""},
-		{"plan from stdin", []string{"start", "-", "T9", "--agent", "a"}, workPlan, 3, "id", "", ""},
-		{"invalid plan", []string{"start", "-", "T1", "--agent", "a"}, bad, 1, "", `"ok": false`, ""},
-		{"no such file", []string{"land", file + ".nope", "T1", "--agent", "a"}, "", 2, "", "", "plan.json.nope"},
-		{"no agent", []string{"start", file, "T1"}, "", 2, "", "", "--agent"},
-		{"agent with no name", []string{"start", file, "T1", "--agent"}, "", 2, "", "", "--agent needs"},
-		{"agent followed by a flag", []string{"start", file, "T1", "--agent", "--x"}, "", 2, "", "", "--agent needs"},
-		{"empty agent", []string{"start", file, "T1", "--agent", ""}, "", 2, "", "", "--agent needs"},
-		{"agent twice", []string{"start", file, "T1", "--agent", "a", "--agent", "b"}, "", 2, "", "", "--agent given twice"},
-		{"no file or ID", []string{"land", "--agent", "a"}, "", 2, "", "", "needs a file and a task ID"},
-		{"no ID", []string{"land", file, "--agent", "a"}, "", 2, "", "", "needs a file and a task ID"},
-		{"extra argument", []string{"land", file, "T1", "T2", "--agent", "a"}, "", 2, "", "", "takes a file and one task ID"},
-		{"unknown flag", []string{"start", file, "T1", "--agent", "a", "--force"}, "", 2, "", "", `unknown flag "--force"`},
+		{"unknown task", []string{"start", file, "T9", "--agent", "a", "--harness", "h", "--run", "r1"}, "", 3, "id", "", ""},
+		{"unknown task on land", []string{"land", file, "T9", "--agent", "a", "--harness", "h", "--run", "r1"}, "", 3, "id", "", ""},
+		{"land before start", []string{"land", file, "T1", "--agent", "a", "--harness", "h", "--run", "r1"}, "", 3, "claim", "", ""},
+		{"not ready", []string{"start", file, "T2", "--agent", "a", "--harness", "h", "--run", "r1"}, "", 3, "depends_on", "", ""},
+		{"plan from stdin", []string{"start", "-", "T9", "--agent", "a", "--harness", "h", "--run", "r1"}, workPlan, 3, "id", "", ""},
+		{"invalid plan", []string{"start", "--run", "r1", "-", "T1", "--agent", "a", "--harness", "h"}, bad, 1, "", `"ok": false`, ""},
+		{"no such file", []string{"land", "--run", "r1", file + ".nope", "T1", "--agent", "a", "--harness", "h"}, "", 2, "", "", "plan.json.nope"},
+		{"no agent", []string{"start", "--run", "r1", file, "T1"}, "", 2, "", "", "--agent"},
+		{"agent with no name", []string{"start", "--run", "r1", file, "T1", "--agent"}, "", 2, "", "", "--agent needs"},
+		{"agent followed by a flag", []string{"start", "--run", "r1", file, "T1", "--agent", "--x"}, "", 2, "", "", "--agent needs"},
+		{"empty agent", []string{"start", "--run", "r1", file, "T1", "--agent", ""}, "", 2, "", "", "--agent needs"},
+		{"agent twice", []string{"start", "--run", "r1", file, "T1", "--agent", "a", "--harness", "h", "--agent", "b", "--harness", "h"}, "", 2, "", "", "--agent given twice"},
+		{"no harness", []string{"start", "--run", "r1", file, "T1", "--agent", "a"}, "", 2, "", "", "needs --harness NAME"},
+		{"no harness on land", []string{"land", "--run", "r1", file, "T1", "--agent", "a"}, "", 2, "", "", "needs --harness NAME"},
+		{"harness with no name", []string{"start", "--run", "r1", file, "T1", "--agent", "a", "--harness"}, "", 2, "", "", "--harness needs"},
+		{"harness twice", []string{"start", "--run", "r1", file, "T1", "--agent", "a", "--harness", "h", "--harness", "i"}, "", 2, "", "", "--harness given twice"},
+		{"worker with no name", []string{"start", "--run", "r1", file, "T1", "--agent", "a", "--harness", "h", "--worker"}, "", 2, "", "", "--worker needs"},
+		{"worker twice", []string{"land", "--run", "r1", file, "T1", "--agent", "a", "--harness", "h", "--worker", "w", "--worker", "x"}, "", 2, "", "", "--worker given twice"},
+		{"provider with no name", []string{"start", "--run", "r1", file, "T1", "--agent", "a", "--harness", "h", "--provider", "--model", "m"}, "", 2, "", "", "--provider needs"},
+		{"model twice", []string{"start", "--run", "r1", file, "T1", "--agent", "a", "--harness", "h", "--model", "m", "--model", "n"}, "", 2, "", "", "--model given twice"},
+		{"bad harness name", []string{"start", "--run", "r1", file, "T1", "--agent", "a", "--harness", "a b"}, "", 2, "", "", "bad claim event"},
+		{"no file or ID", []string{"land", "--run", "r1", "--agent", "a", "--harness", "h"}, "", 2, "", "", "needs a file and a task ID"},
+		{"no ID", []string{"land", "--run", "r1", file, "--agent", "a", "--harness", "h"}, "", 2, "", "", "needs a file and a task ID"},
+		{"extra argument", []string{"land", "--run", "r1", file, "T1", "T2", "--agent", "a", "--harness", "h"}, "", 2, "", "", "takes a file and one task ID"},
+		{"unknown flag", []string{"start", "--run", "r1", file, "T1", "--agent", "a", "--harness", "h", "--force"}, "", 2, "", "", `unknown flag "--force"`},
+		{"no run", []string{"start", file, "T1", "--agent", "a", "--harness", "h"}, "", 2, "", "", "needs --run NAME"},
+		{"run with no name", []string{"land", file, "T1", "--agent", "a", "--harness", "h", "--run"}, "", 2, "", "", "--run needs"},
+		{"run twice", []string{"start", "--run", "r1", file, "T1", "--agent", "a", "--harness", "h", "--run", "r2"}, "", 2, "", "", "--run given twice"},
+		{"bad run name", []string{"start", "--run", "a/b", file, "T1", "--agent", "a", "--harness", "h"}, "", 2, "", "", "bad run name"},
+		{"bad run name on land", []string{"land", "--run", "x.lock", file, "T1", "--agent", "a", "--harness", "h"}, "", 2, "", "", "bad run name"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -387,15 +406,47 @@ func TestWorkOutsideARepo(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(os.TempDir()))
 	var stdout, stderr bytes.Buffer
-	if code := run([]string{"start", file, "T1", "--agent", "a"}, strings.NewReader(""), &stdout, &stderr); code != 2 || stdout.Len() != 0 || stderr.Len() == 0 {
+	if code := run([]string{"start", "--run", "r1", file, "T1", "--agent", "a", "--harness", "h"}, strings.NewReader(""), &stdout, &stderr); code != 2 || stdout.Len() != 0 || stderr.Len() == 0 {
 		t.Errorf("exit code %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+	}
+}
+
+// All five names are recorded on the claim, and a land by the same session
+// works whatever worker it names.
+func TestStartRecordsNames(t *testing.T) {
+	file := newWorkRepo(t)
+	code, started, stderr := runWork(t, "start", "--run", "r1", file, "T1", "--agent", "s1", "--harness", "codex",
+		"--worker", "T1-w", "--provider", "openai", "--model", "m1")
+	if code != 0 {
+		t.Fatalf("start: code %d, %s", code, stderr)
+	}
+	if err := os.MkdirAll(filepath.Join(started.Worktree, "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(started.Worktree, "src", "hello.txt"), []byte("hi\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h, err := work.History(".", "r1", "T1")
+	if err != nil || len(h) != 1 {
+		t.Fatalf("history = %v, %v", h, err)
+	}
+	want := work.Event{Agent: "s1", Harness: "codex", Worker: "T1-w", Provider: "openai", Model: "m1"}
+	got := work.Event{Agent: h[0].Agent, Harness: h[0].Harness, Worker: h[0].Worker, Provider: h[0].Provider, Model: h[0].Model}
+	if got != want {
+		t.Errorf("claim has %+v, want %+v", got, want)
+	}
+	if code, out, _ := runWork(t, "land", "--run", "r1", file, "T1", "--agent", "s2", "--harness", "codex", "--worker", "other"); code != 3 || out.OK {
+		t.Errorf("land by another session: code %d, %+v", code, out)
+	}
+	if code, _, stderr := runWork(t, "land", "--run", "r1", file, "T1", "--agent", "s1", "--harness", "codex", "--worker", "other"); code != 0 {
+		t.Errorf("land by the same session, other worker: code %d, %s", code, stderr)
 	}
 }
 
 func TestWorkHelp(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	run([]string{"help"}, strings.NewReader(""), &stdout, &stderr)
-	for _, want := range []string{"mellifera start FILE ID --agent NAME", "mellifera land FILE ID --agent NAME", "3 refused"} {
+	for _, want := range []string{"mellifera start FILE ID --run NAME --agent ID --harness NAME", "mellifera land FILE ID --run NAME --agent ID --harness NAME", "--worker NAME", "3 refused"} {
 		if !strings.Contains(stdout.String(), want) {
 			t.Errorf("help lacks %q", want)
 		}

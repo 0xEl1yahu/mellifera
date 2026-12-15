@@ -66,7 +66,7 @@ func write(t *testing.T, repo, name, text string) {
 // claimExists reports whether the task has a claim.
 func claimExists(t *testing.T, repo string, p *graph.Plan, id string) bool {
 	t.Helper()
-	h, err := History(repo, p.ID, id)
+	h, err := History(repo, testRun, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestStartTask(t *testing.T) {
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
 
-	wt, err := Start(repo, p, "a", "A")
+	wt, err := StartAs(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,13 +86,13 @@ func TestStartTask(t *testing.T) {
 		t.Fatalf("worktree is missing the repo's files: %v", err)
 	}
 	key := hex.EncodeToString([]byte("a"))
-	wantBranch := "mellifera-work/" + p.ID + "/" + key
+	wantBranch := "mellifera-work/" + testRun + "/" + key
 	// Not --abbrev-ref: the claim ref has the same short name, so git
 	// would print heads/<name>.
 	if got, err := Git(wt, "symbolic-ref", "HEAD"); err != nil || got != "refs/heads/"+wantBranch {
 		t.Fatalf("worktree HEAD = %q, %v; want refs/heads/%s", got, err, wantBranch)
 	}
-	if _, err := Git(repo, "rev-parse", "--verify", "refs/heads/mellifera-work/"+p.ID+"/run"); err != nil {
+	if _, err := Git(repo, "rev-parse", "--verify", "refs/heads/mellifera-work/"+testRun+"/run"); err != nil {
 		t.Fatalf("run branch missing: %v", err)
 	}
 	top, err := Git(repo, "rev-parse", "--show-toplevel")
@@ -106,20 +106,20 @@ func TestStartTask(t *testing.T) {
 	}
 	// Worktrees live in .mellifera/ at the repo's root, not inside .git,
 	// where many test tools won't look.
-	if want := filepath.Join(top, ".mellifera", p.ID) + string(filepath.Separator); !strings.HasPrefix(real, want) {
+	if want := filepath.Join(top, ".mellifera", testRun) + string(filepath.Separator); !strings.HasPrefix(real, want) {
 		t.Fatalf("worktree %q is not inside %q", real, want)
 	}
 	// ...and git ignores that folder, so the main folder stays clean.
 	if st, err := Git(repo, "status", "--porcelain", "--ignored=no", "-uall"); err != nil || st != "" {
 		t.Fatalf("main folder status = %q, %v; want clean", st, err)
 	}
-	h, err := History(repo, p.ID, "a")
+	h, err := History(repo, testRun, "a")
 	if err != nil || len(h) != 1 {
 		t.Fatalf("history = %+v, %v", h, err)
 	}
 	want := Event{
-		Task: "a", Fingerprint: p.Tasks[0].Fingerprint, Agent: "A", Worktree: wt,
-		Branch: wantBranch, Attempt: 1, State: StateClaimed,
+		Task: "a", Fingerprint: p.Tasks[0].Fingerprint, Agent: "A", Harness: "claude-code", Worktree: wt,
+		Branch: wantBranch, Attempt: 1, State: StateClaimed, Area: "src",
 	}
 	if h[0] != want {
 		t.Fatalf("claim = %+v, want %+v", h[0], want)
@@ -158,7 +158,7 @@ func TestStartRefusals(t *testing.T) {
 		{
 			name: "dependency claimed but not landed", plan: deps(), id: "b", agent: "A", want: ErrNotReady,
 			setup: func(t *testing.T, repo string, p *graph.Plan) {
-				if _, err := Start(repo, p, "a", "B"); err != nil {
+				if _, err := StartAs(repo, testRun, p, "a", who("B")); err != nil {
 					t.Fatal(err)
 				}
 			},
@@ -166,7 +166,7 @@ func TestStartRefusals(t *testing.T) {
 		{
 			name: "claimed by another agent", plan: deps(), id: "a", agent: "A", want: ErrClaimed,
 			setup: func(t *testing.T, repo string, p *graph.Plan) {
-				if _, err := Start(repo, p, "a", "B"); err != nil {
+				if _, err := StartAs(repo, testRun, p, "a", who("B")); err != nil {
 					t.Fatal(err)
 				}
 			},
@@ -205,7 +205,7 @@ func TestStartRefusals(t *testing.T) {
 				tt.setup(t, repo, tt.plan)
 			}
 			before := claimExists(t, repo, tt.plan, tt.id)
-			_, err := Start(repo, tt.plan, tt.id, tt.agent)
+			_, err := StartAs(repo, testRun, tt.plan, tt.id, who(tt.agent))
 			if !errors.Is(err, tt.want) {
 				t.Fatalf("err = %v, want %v", err, tt.want)
 			}
@@ -226,16 +226,16 @@ func TestStartDependencyLanded(t *testing.T) {
 		graph.Task{ID: "a", Area: []string{"src"}},
 		graph.Task{ID: "b", Area: []string{"lib"}, DependsOn: []string{"a"}},
 	)
-	if _, err := Start(repo, p, "b", "A"); !errors.Is(err, ErrNotReady) {
+	if _, err := StartAs(repo, testRun, p, "b", who("A")); !errors.Is(err, ErrNotReady) {
 		t.Fatalf("before landing: err = %v, want ErrNotReady", err)
 	}
-	if _, err := Start(repo, p, "a", "B"); err != nil {
+	if _, err := StartAs(repo, testRun, p, "a", who("B")); err != nil {
 		t.Fatal(err)
 	}
-	if err := Record(repo, p.ID, "B", Event{Task: "a", State: StateLanded}); err != nil {
+	if err := Record(repo, testRun, "B", Event{Task: "a", State: StateLanded}); err != nil {
 		t.Fatal(err)
 	}
-	wt, err := Start(repo, p, "b", "A")
+	wt, err := StartAs(repo, testRun, p, "b", who("A"))
 	if err != nil {
 		t.Fatalf("after landing: %v", err)
 	}
@@ -249,20 +249,20 @@ func TestStartTwice(t *testing.T) {
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
 
-	first, err := Start(repo, p, "a", "A")
+	first, err := StartAs(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Work in the worktree must not stop a second start.
 	write(t, first, "src/work.txt", "work\n")
-	second, err := Start(repo, p, "a", "A")
+	second, err := StartAs(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if second != first {
 		t.Fatalf("second start = %q, want %q", second, first)
 	}
-	if h, err := History(repo, p.ID, "a"); err != nil || len(h) != 1 {
+	if h, err := History(repo, testRun, "a"); err != nil || len(h) != 1 {
 		t.Fatalf("history = %+v, %v; want one event", h, err)
 	}
 }
@@ -272,7 +272,7 @@ func TestStartDirtyOutsideArea(t *testing.T) {
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
 	write(t, repo, "docs/notes.txt", "untracked\n")
-	if _, err := Start(repo, p, "a", "A"); err != nil {
+	if _, err := StartAs(repo, testRun, p, "a", who("A")); err != nil {
 		t.Fatalf("a change outside the area refused the start: %v", err)
 	}
 }
@@ -282,7 +282,7 @@ func TestStartFromSubfolder(t *testing.T) {
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
 	write(t, repo, "src/a.txt", "changed\n")
-	if _, err := Start(filepath.Join(repo, "src"), p, "a", "A"); !errors.Is(err, ErrDirtyArea) {
+	if _, err := StartAs(filepath.Join(repo, "src"), testRun, p, "a", who("A")); !errors.Is(err, ErrDirtyArea) {
 		t.Fatalf("err = %v, want ErrDirtyArea", err)
 	}
 }
@@ -297,10 +297,10 @@ func TestStartWorktreeFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A non-empty file where the worktree should go.
-	blocker := filepath.Join(top, ".mellifera", p.ID, hex.EncodeToString([]byte("a")))
+	blocker := filepath.Join(top, ".mellifera", testRun, hex.EncodeToString([]byte("a")))
 	write(t, blocker, "", "in the way\n")
 
-	_, err = Start(repo, p, "a", "A")
+	_, err = StartAs(repo, testRun, p, "a", who("A"))
 	var ge *GitError
 	if !errors.As(err, &ge) {
 		t.Fatalf("err = %v, want a *GitError", err)
@@ -312,7 +312,7 @@ func TestStartWorktreeFails(t *testing.T) {
 	if err := os.Remove(blocker); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Start(repo, p, "a", "A"); err != nil {
+	if _, err := StartAs(repo, testRun, p, "a", who("A")); err != nil {
 		t.Fatalf("start after the failure: %v", err)
 	}
 }
@@ -321,7 +321,7 @@ func TestStartNoCommits(t *testing.T) {
 	needGit(t)
 	repo := newRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	_, err := Start(repo, p, "a", "A")
+	_, err := StartAs(repo, testRun, p, "a", who("A"))
 	if !errors.Is(err, ErrNoCommits) {
 		t.Fatalf("err = %v, want ErrNoCommits", err)
 	}
@@ -347,12 +347,12 @@ func TestStartTwiceAtOnce(t *testing.T) {
 			go func() {
 				defer wg.Done()
 				<-begin
-				paths[i], errs[i] = Start(repo, p, "a", "A")
+				paths[i], errs[i] = StartAs(repo, testRun, p, "a", who("A"))
 			}()
 		}
 		close(begin)
 		wg.Wait()
-		h, err := History(repo, p.ID, "a")
+		h, err := History(repo, testRun, "a")
 		if err != nil || len(h) != 1 {
 			t.Fatalf("history = %+v, %v; want the claim, once", h, err)
 		}
@@ -374,17 +374,17 @@ func TestStartAgainWithDirtyArea(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	first, err := Start(repo, p, "a", "A")
+	first, err := StartAs(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	write(t, repo, "src/stray.txt", "stray\n")
-	again, err := Start(repo, p, "a", "A")
+	again, err := StartAs(repo, testRun, p, "a", who("A"))
 	if err != nil || again != first {
 		t.Fatalf("start again = %q, %v; want %q", again, err, first)
 	}
 	// Anyone else is still refused for the dirty area or the claim.
-	if _, err := Start(repo, p, "a", "B"); err == nil {
+	if _, err := StartAs(repo, testRun, p, "a", who("B")); err == nil {
 		t.Fatal("another agent's start succeeded")
 	}
 }
@@ -406,12 +406,107 @@ func TestStartSeparateGitDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"test -f src/new.txt"}})
-	wt, err := Start(repo, p, "a", "A")
+	wt, err := StartAs(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatalf("start: %v", err)
 	}
 	write(t, wt, "src/new.txt", "new\n")
-	if err := Land(wt, p, "a", "A"); err != nil {
+	if err := Land(wt, testRun, p, "a", "A"); err != nil {
 		t.Fatalf("land: %v", err)
+	}
+}
+
+// who is a session with a harness and nothing else.
+func who(agent string) Who { return Who{Agent: agent, Harness: "claude-code"} }
+
+// A start records every field of Who on the claim.
+func TestStartRecordsWho(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+	w := Who{Agent: "s1", Harness: "claude-code", Worker: "T2-sonnet", Provider: "anthropic", Model: "claude-sonnet-5-5"}
+	if _, err := StartAs(repo, testRun, p, "a", w); err != nil {
+		t.Fatal(err)
+	}
+	h, err := History(repo, testRun, "a")
+	if err != nil || len(h) != 1 {
+		t.Fatalf("history = %v, %v", h, err)
+	}
+	got := Who{Agent: h[0].Agent, Harness: h[0].Harness, Worker: h[0].Worker, Provider: h[0].Provider, Model: h[0].Model}
+	if got != w {
+		t.Errorf("claim has %+v, want %+v", got, w)
+	}
+	raw, err := json.Marshal(h[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"agent":"s1"`, `"harness":"claude-code"`, `"worker":"T2-sonnet"`, `"provider":"anthropic"`, `"model":"claude-sonnet-5-5"`} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("event JSON %s lacks %s", raw, want)
+		}
+	}
+}
+
+// The session holds the claim: the same session may start again with a
+// different worker, and another session is refused.
+func TestStartHolderIsTheSession(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+	first, err := StartAs(repo, testRun, p, "a", Who{Agent: "s1", Harness: "h", Worker: "w1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := StartAs(repo, testRun, p, "a", Who{Agent: "s1", Harness: "h", Worker: "w2"})
+	if err != nil || again != first {
+		t.Fatalf("same session, other worker = %q, %v; want %q", again, err, first)
+	}
+	if _, err := StartAs(repo, testRun, p, "a", Who{Agent: "s2", Harness: "h", Worker: "w1"}); !errors.Is(err, ErrClaimed) {
+		t.Fatalf("other session: err = %v, want ErrClaimed", err)
+	}
+}
+
+// A land by the same session with a different worker is allowed; another
+// session is refused.
+func TestLandBySessionNotWorker(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+	if _, err := StartAs(repo, testRun, p, "a", Who{Agent: "s1", Harness: "h", Worker: "w1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Land(repo, testRun, p, "a", "s2"); !errors.Is(err, ErrNotHolder) {
+		t.Fatalf("other session: err = %v, want ErrNotHolder", err)
+	}
+	// Land takes only the session, so the worker can't matter.
+	if err := Land(repo, testRun, p, "a", "s1"); err != nil {
+		t.Fatalf("same session: %v", err)
+	}
+}
+
+func TestStartChecksWho(t *testing.T) {
+	needGit(t)
+	tests := []struct {
+		name string
+		who  Who
+	}{
+		{"no agent", Who{Harness: "h"}},
+		{"no harness", Who{Agent: "s1"}},
+		{"harness with a space", Who{Agent: "s1", Harness: "claude code"}},
+		{"harness with a slash", Who{Agent: "s1", Harness: "a/b"}},
+		{"harness starting with a dash", Who{Agent: "s1", Harness: "-x"}},
+		{"harness with dots", Who{Agent: "s1", Harness: "a..b"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := commitRepo(t)
+			p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+			if _, err := StartAs(repo, testRun, p, "a", tt.who); !errors.Is(err, ErrBadEvent) {
+				t.Fatalf("err = %v, want ErrBadEvent", err)
+			}
+			if claimExists(t, repo, p, "a") {
+				t.Error("a refused start left a claim")
+			}
+		})
 	}
 }

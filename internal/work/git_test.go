@@ -3,6 +3,7 @@ package work
 import (
 	"errors"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -35,21 +36,37 @@ func TestGit(t *testing.T) {
 	repo := newRepo(t)
 
 	tests := []struct {
-		name    string
-		dir     string
-		args    []string
-		want    string // stdout, when no error
-		wantErr error  // matched with errors.Is
-		wantGit bool   // also a *GitError
+		name     string
+		dir      string
+		args     []string
+		want     string // stdout, when no error
+		wantErr  error  // matched with errors.Is
+		wantGit  bool   // also a *GitError
+		notRepo  bool   // must NOT be ErrNotRepo
+		noGitErr bool   // no *GitError either
 	}{
 		{name: "stdout without trailing newline", dir: repo, args: []string{"rev-parse", "--is-inside-work-tree"}, want: "true"},
 		{name: "runs in the given directory", dir: repo, args: []string{"rev-parse", "--is-bare-repository"}, want: "false"},
 		{name: "bad command is a GitError", dir: repo, args: []string{"no-such-command"}, wantErr: nil, wantGit: true},
 		{name: "outside a repo", dir: t.TempDir(), args: []string{"rev-parse", "HEAD"}, wantErr: ErrNotRepo, wantGit: true},
+		// The message says "not a git repository", but dir is a repo: only
+		// the check of dir counts, never the text.
+		{name: "message alone isn't ErrNotRepo", dir: repo, args: []string{"-C", t.TempDir(), "rev-parse", "HEAD"}, wantGit: true, notRepo: true},
+		{name: "missing directory isn't ErrNotRepo", dir: filepath.Join(t.TempDir(), "gone"), args: []string{"status"}, notRepo: true, noGitErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := Git(tt.dir, tt.args...)
+			if tt.notRepo {
+				if err == nil {
+					t.Fatalf("want an error, got stdout %q", got)
+				}
+				var ge *GitError
+				if errors.Is(err, ErrNotRepo) || errors.As(err, &ge) == tt.noGitErr {
+					t.Fatalf("err = %v: ErrNotRepo %v, GitError %v", err, errors.Is(err, ErrNotRepo), ge != nil)
+				}
+				return
+			}
 			if tt.wantErr == nil && !tt.wantGit {
 				if err != nil {
 					t.Fatalf("unexpected error: %v", err)

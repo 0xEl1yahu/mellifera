@@ -31,7 +31,14 @@ var (
 	// ErrCheckFailed means a done_when command failed on the merge. The
 	// error is a *CheckFailedError.
 	ErrCheckFailed = errors.New("check failed")
+	// ErrRunBranchCheckedOut means the run's branch is checked out in a
+	// worktree, so landing couldn't move it safely.
+	ErrRunBranchCheckedOut = errors.New("the run's branch is checked out")
 )
+
+// beforeCleanup, if set, runs after landed is recorded and before the
+// worktree is removed. Tests use it to make the cleanup fail.
+var beforeCleanup func(repo, wt string)
 
 // OutsideAreaError lists the changed files outside the task's area.
 type OutsideAreaError struct{ Files []string }
@@ -60,11 +67,17 @@ func (e *CheckFailedError) Error() string {
 
 func (e *CheckFailedError) Is(target error) bool { return target == ErrCheckFailed }
 
-// Land checks the task's work and merges it into the run's branch, as the
-// agent holding its claim (docs/SPEC.md, Commands: land). nil means landed.
-// A refusal records failed, keeps the worktree and never moves the run's
-// branch. The refusals before step 1 record nothing.
-func Land(repo string, p *graph.Plan, id, agent string) error {
+// Land checks the task's work and merges it into the named run's branch, as
+// the agent holding its claim (docs/SPEC.md, Commands: land). nil means
+// landed. A task whose fingerprint changed since its claim is refused with
+// ErrPlanChanged.
+// A refusal after step 1 records failed with its result and error type, keeps
+// the worktree and never moves the run's branch. Every refusal before it
+// writes a WARN log record and nothing else.
+func Land(repo, run string, p *graph.Plan, id, agent string) error {
+	if err := checkRun(run); err != nil {
+		return err
+	}
 	repo, err := mainFolder(repo)
 	if err != nil {
 		return err
@@ -78,50 +91,53 @@ func Land(repo string, p *graph.Plan, id, agent string) error {
 	if task == nil {
 		return fmt.Errorf("%w: %q", ErrUnknownTask, id)
 	}
+	refuse := func(err error) error { return logRefusal(repo, run, id, agent, "", err) }
 	// One land of a task at a time: they'd commit in the same worktree and
 	// merge the same branch. The lock is a ref git creates only if it doesn't
 	// exist, like a claim, and is removed when this land ends.
-	lock := "refs/mellifera-landing/" + p.ID + "/" + hexID(id)
+	lock := "refs/mellifera-landing/" + run + "/" + hexID(id)
 	empty, err := Git(repo, "mktree") // any object will do: the empty tree
 	if err != nil {
 		return err
 	}
 	if _, err := Git(repo, "update-ref", lock, empty, ""); err != nil {
 		if _, rerr := Git(repo, "rev-parse", "--verify", "-q", lock); rerr == nil {
-			return fmt.Errorf("%w: %q", ErrLandRunning, id)
+			return refuse(fmt.Errorf("%w: %q", ErrLandRunning, id))
 		}
 		return err
 	}
 	defer func() { _, _ = Git(repo, "update-ref", "-d", lock) }()
 
-	h, err := History(repo, p.ID, id)
+	h, err := History(repo, run, id)
 	if err != nil {
 		return err
 	}
 	if n := len(h); n > 0 && h[n-1].State == StateLanded {
-		return fmt.Errorf("%w: %q", ErrAlreadyLanded, id)
+		return refuse(fmt.Errorf("%w: %q", ErrAlreadyLanded, id))
 	}
 	if len(h) == 0 || h[len(h)-1].State != StateClaimed {
 		return fmt.Errorf("%w: %q", ErrNotClaimed, id)
 	}
 	claim := h[len(h)-1]
 	if claim.Agent != agent {
-		return fmt.Errorf("%w: %q is held by %s, not %s", ErrNotHolder, id, claim.Agent, agent)
+		return refuse(fmt.Errorf("%w: %q is held by %s, not %s", ErrNotHolder, id, claim.Agent, agent))
 	}
 	if claim.Fingerprint != task.Fingerprint {
-		return fmt.Errorf("%w: %q was %s, is now %s", ErrPlanChanged, id, claim.Fingerprint, task.Fingerprint)
+		return refuse(fmt.Errorf("%w: %q was %s, is now %s", ErrPlanChanged, id, claim.Fingerprint, task.Fingerprint))
 	}
 	if files, err := dirtyInArea(repo, task.Area); err != nil {
 		return err
 	} else if len(files) > 0 {
-		return &DirtyAreaError{Task: id, Files: files}
+		return refuse(&DirtyAreaError{Task: id, Files: files})
 	}
 
-	// refuse records failed with the refusal, and returns it.
-	refuse := func(reason string, refusal error) error {
+	// fail ends the attempt as a failure of the given type, and returns the
+	// refusal.
+	fail := func(typ ErrorType, refusal error) error {
 		e := claim
-		e.State, e.Reason, e.Error = StateFailed, reason, refusal.Error()
-		if err := Record(repo, p.ID, agent, e); err != nil {
+		e.State, e.Result, e.ErrorType = StateFailed, ResultFailure, typ
+		e.Reason, e.Error = string(typ), refusal.Error()
+		if err := Record(repo, run, agent, e); err != nil {
 			return errors.Join(refusal, fmt.Errorf("recording the failure: %w", err))
 		}
 		return refusal
@@ -129,7 +145,7 @@ func Land(repo string, p *graph.Plan, id, agent string) error {
 
 	wt := claim.Worktree
 	branch := "refs/heads/" + claim.Branch
-	runRef := "refs/heads/mellifera-work/" + p.ID + "/run"
+	runRef := "refs/heads/mellifera-work/" + run + "/run"
 
 	// The worktree must still be on the task's branch: otherwise its work
 	// isn't on the branch that gets merged, and removing the worktree would
@@ -143,7 +159,28 @@ func Land(repo string, p *graph.Plan, id, agent string) error {
 		return err
 	}
 	if head != branch {
-		return fmt.Errorf("%w: %q is on %s, not %s", ErrWrongBranch, id, head, branch)
+		return refuse(fmt.Errorf("%w: %q is on %s, not %s", ErrWrongBranch, id, head, branch))
+	}
+
+	// The run's branch must not be checked out anywhere: moving it under a
+	// worktree would leave that worktree's files out of step with its branch.
+	if folder, err := checkedOutAt(repo, runRef); err != nil {
+		return err
+	} else if folder != "" {
+		refusal := fmt.Errorf("%w: %q is checked out in %s", ErrRunBranchCheckedOut, runRef, folder)
+		rec := LogRecord{
+			SeverityNumber: SeverityWarn, SeverityText: "WARN",
+			TraceID: TraceID(run), SpanID: TaskSpanID(id),
+			Attributes: map[string]string{
+				"error.type":      string(ErrorTypeRunBranchCheckedOut),
+				"gen_ai.agent.id": agent,
+			},
+			Body: refusal.Error(),
+		}
+		if err := AppendLog(repo, run, rec); err != nil {
+			return errors.Join(refusal, fmt.Errorf("recording the refusal: %w", err))
+		}
+		return refusal
 	}
 
 	// 1. Commit anything uncommitted in the worktree.
@@ -178,7 +215,7 @@ func Land(repo string, p *graph.Plan, id, agent string) error {
 		}
 	}
 	if len(outside) > 0 {
-		return refuse("outside area", &OutsideAreaError{Files: outside})
+		return fail(ErrorTypeOutsideArea, &OutsideAreaError{Files: outside})
 	}
 
 	// 3 to 5, again from 3 whenever another land moved the run's branch.
@@ -190,9 +227,9 @@ func Land(repo string, p *graph.Plan, id, agent string) error {
 		var ce *ConflictError
 		switch {
 		case errors.As(refusal, &ce):
-			return refuse("conflict", refusal)
+			return fail(ErrorTypeConflict, refusal)
 		case refusal != nil:
-			return refuse("check failed", refusal)
+			return fail(ErrorTypeCheckFailed, refusal)
 		}
 		// 5. Move the run's branch, only if it's still where step 3 found it.
 		_, err = Git(repo, "update-ref", runRef, merge, tip)
@@ -217,14 +254,52 @@ func Land(repo string, p *graph.Plan, id, agent string) error {
 	// 6. Record landed, then remove the worktree and the task's branch.
 	e := claim
 	e.State = StateLanded
-	if err := Record(repo, p.ID, agent, e); err != nil {
+	if err := Record(repo, run, agent, e); err != nil {
 		return err
 	}
+	// Landed is recorded, so a cleanup problem can't undo it: it is a WARN
+	// record, and land still succeeds.
+	if beforeCleanup != nil {
+		beforeCleanup(repo, wt)
+	}
+	var problems []error
 	if _, err := Git(repo, "worktree", "remove", "--force", wt); err != nil {
-		return err
+		problems = append(problems, fmt.Errorf("couldn't remove the worktree %s: %w", wt, err))
 	}
-	_, err = Git(repo, "update-ref", "-d", branch)
-	return err
+	if _, err := Git(repo, "update-ref", "-d", branch); err != nil {
+		problems = append(problems, fmt.Errorf("couldn't remove the branch %s: %w", branch, err))
+	}
+	if len(problems) == 0 {
+		return nil
+	}
+	return AppendLog(repo, run, LogRecord{
+		SeverityNumber: SeverityWarn, SeverityText: "WARN",
+		TraceID: TraceID(run), SpanID: TaskSpanID(id),
+		Attributes: map[string]string{
+			"error.type":      string(ErrorTypeCleanupFailed),
+			"gen_ai.agent.id": agent,
+		},
+		Body: errors.Join(problems...).Error(),
+	})
+}
+
+// checkedOutAt returns the folder of the worktree that has ref checked out,
+// or "" if none does.
+func checkedOutAt(repo, ref string) (string, error) {
+	out, err := Git(repo, "worktree", "list", "--porcelain")
+	if err != nil {
+		return "", err
+	}
+	folder := ""
+	for _, line := range strings.Split(out, "\n") {
+		switch {
+		case strings.HasPrefix(line, "worktree "):
+			folder = strings.TrimPrefix(line, "worktree ")
+		case line == "branch "+ref:
+			return folder, nil
+		}
+	}
+	return "", nil
 }
 
 // mergeAndCheck does steps 3 and 4 of land in a temporary worktree at tmp,

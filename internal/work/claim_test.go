@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const testPlan = "pl_test"
+const testRun = "r1"
 
 func claimed(task, agent string) Event {
 	return Event{
@@ -31,7 +31,7 @@ func TestClaimRace(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			errs[i] = Claim(repo, testPlan, claimed("a", fmt.Sprintf("agent-%d", i)))
+			errs[i] = Claim(repo, testRun, claimed("a", fmt.Sprintf("agent-%d", i)))
 		}()
 	}
 	close(start)
@@ -63,7 +63,7 @@ func TestClaimRace(t *testing.T) {
 		}
 	}
 
-	h, err := History(repo, testPlan, "a")
+	h, err := History(repo, testRun, "a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestClaimRace(t *testing.T) {
 func TestClaimTakeover(t *testing.T) {
 	needGit(t)
 	repo := newRepo(t)
-	if err := Claim(repo, testPlan, claimed("a", "A")); err != nil {
+	if err := Claim(repo, testRun, claimed("a", "A")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -93,9 +93,9 @@ func TestClaimTakeover(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var err error
 			if tt.wantErr == ErrClaimed {
-				err = Claim(repo, testPlan, claimed(tt.task, tt.agent))
+				err = Claim(repo, testRun, claimed(tt.task, tt.agent))
 			} else {
-				err = Record(repo, testPlan, tt.agent, Event{Task: tt.task, State: StateLanded})
+				err = Record(repo, testRun, tt.agent, Event{Task: tt.task, State: StateLanded})
 			}
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tt.wantErr)
@@ -103,7 +103,7 @@ func TestClaimTakeover(t *testing.T) {
 		})
 	}
 
-	h, err := History(repo, testPlan, "a")
+	h, err := History(repo, testRun, "a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,20 +132,20 @@ func TestClaimHistory(t *testing.T) {
 				Reason: "check failed", Error: "go test\nFAIL\n\x00 \"quoted\""}
 			landed := Event{Task: tt.task, Attempt: 2, State: StateLanded}
 
-			if err := Claim(repo, testPlan, first); err != nil {
+			if err := Claim(repo, testRun, first); err != nil {
 				t.Fatal(err)
 			}
 			// The holder claiming again is told so, and adds nothing.
-			if err := Claim(repo, testPlan, first); !errors.Is(err, ErrAlreadyHeld) {
+			if err := Claim(repo, testRun, first); !errors.Is(err, ErrAlreadyHeld) {
 				t.Fatalf("same agent claiming again: %v, want ErrAlreadyHeld", err)
 			}
 			for _, e := range []Event{failed, landed} {
-				if err := Record(repo, testPlan, "A", e); err != nil {
+				if err := Record(repo, testRun, "A", e); err != nil {
 					t.Fatal(err)
 				}
 			}
 
-			got, err := History(repo, testPlan, tt.task)
+			got, err := History(repo, testRun, tt.task)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -157,7 +157,7 @@ func TestClaimHistory(t *testing.T) {
 		})
 	}
 
-	if h, err := History(repo, testPlan, "never-claimed"); err != nil || len(h) != 0 {
+	if h, err := History(repo, testRun, "never-claimed"); err != nil || len(h) != 0 {
 		t.Fatalf("unclaimed history = %v, %v; want empty", h, err)
 	}
 }
@@ -176,8 +176,40 @@ func TestClaimRefusesBadEvent(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if err := Claim(repo, testPlan, tt.e); !errors.Is(err, ErrBadEvent) {
+			if err := Claim(repo, testRun, tt.e); !errors.Is(err, ErrBadEvent) {
 				t.Fatalf("err = %v, want ErrBadEvent", err)
+			}
+		})
+	}
+}
+
+func TestBadRun(t *testing.T) {
+	needGit(t)
+	repo := newRepo(t)
+	tests := []struct {
+		run string
+		ok  bool
+	}{
+		{"r1", true},
+		{"rate-limits_2.b", true},
+		{"", false},
+		{".hidden", false},
+		{"-flag", false},
+		{"a..b", false},
+		{"run.lock", false},
+		{"a/b", false},
+		{"a b", false},
+		{"a~1", false},
+		{"é", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.run, func(t *testing.T) {
+			err := Claim(repo, tt.run, claimed("a", "A"))
+			if got := !errors.Is(err, ErrBadRun); got != tt.ok {
+				t.Fatalf("Claim with run %q: err = %v, want ok %v", tt.run, err, tt.ok)
+			}
+			if _, err := History(repo, tt.run, "a"); errors.Is(err, ErrBadRun) == tt.ok {
+				t.Fatalf("History with run %q: err = %v", tt.run, err)
 			}
 		})
 	}
