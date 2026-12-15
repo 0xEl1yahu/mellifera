@@ -45,7 +45,9 @@ always puts the thin slice's tasks first.
   use no network: the same input always gives the same output, with ties broken
   by file order. `start`, `land`, `release` and `clean` change the git repo,
   and keep a run's state there, in git references, never in files of their own.
-  Standard library only.
+  The one exception is the plan's draft, which `run new` writes to
+  `.mellifera/<run>/plan.json` for editing until it's approved (see "The run
+  loop as commands"). Standard library only.
 - **No time limits.** Nothing expires on a clock: a claim lasts until it's
   landed or released, so results never depend on when a command runs.
 
@@ -187,6 +189,8 @@ mellifera plan [FILE | -]   validate, compute, print the DAG ("-" reads stdin)
   --text                    a readable waves table, for showing to Eli
 mellifera next [FILE | -] [--passed IDS] [--running IDS] [--failed IDS]
                             what to start now, given where the work stands
+mellifera run new | approve | brief | report
+                            the run loop (slice 7; see "The run loop as commands")
 mellifera version
 mellifera help
 ```
@@ -259,6 +263,9 @@ mellifera release FILE ID --run NAME --agent ID --harness NAME --reason TYPE
 mellifera clean FILE --run NAME [--force] remove what finished and crashed work left behind
 mellifera log FILE --run NAME [--text]   read the run's records back
 ```
+
+From slice 7, FILE is dropped from these: the run's approved plan is the plan
+(see "The run loop as commands").
 
 - **`start`** refuses if the task is claimed by another agent, if any task it
   depends on hasn't landed, if it's in a failed task's `leads_to`, if it has
@@ -397,14 +404,15 @@ OpenTelemetry's severity numbers:
 
 | Severity | When | `error.type` |
 |---|---|---|
-| WARN (13) | A command refused, and nothing changed | `claimed`, `not-holder`, `not-ready`, `dirty-area`, `wrong-branch`, `land-running`, `already-landed`, `no-attempts-left`, `plan-changed`, `area-in-other-run`, `run-branch-checked-out` |
+| WARN (13) | A command refused, and nothing changed | `claimed`, `not-holder`, `not-ready`, `dirty-area`, `wrong-branch`, `land-running`, `already-landed`, `no-attempts-left`, `plan-changed`, `area-in-other-run`, `run-branch-checked-out`, `not-approved` (slice 7: the run has no approved plan yet) |
 | WARN (13) | `land` succeeded but couldn't clean up after itself | `cleanup-failed` |
 | ERROR (17) | `clean` found what a crash left behind (a landing lock, a worktree with no claim) | `crashed` |
 | INFO (9) | A claim forced away from its holder with `--force` | `forced` |
 
 Records live in `refs/mellifera/<run>/...`: one chain per task (the
 attempts and their events, as claims already are) and one per run for log
-records, which any agent in the run can add to.
+records, which any agent in the run can add to. From slice 7, a third,
+`_plan`, holds the approved versions of the plan; it is not a task's chain.
 
 **`mellifera log FILE --run NAME [--text]`** reads them back: per task, each
 attempt with its agent, model, worktree, times, result and error; the
@@ -486,8 +494,12 @@ can be opened in a trace viewer.
     from a git command's exit code instead.
   - **`StateReleased` is defined but unused** until `release` exists, against
     R4. It arrives with `release`.
-- **7 · Instructions:** the harness uses worktrees, switches provider when one
-  runs out, and a live run with tasks side by side.
+- **7 · The run loop as commands:** `run new`, the draft and `approve`,
+  `next`'s actions, `brief` and `report` (see "The run loop as commands"),
+  and instructions that drive a run with them: worktrees, switching provider
+  when one runs out, and a live run with tasks side by side. Tests first:
+  one per row of the actions table; approving again mid-run refusing only the
+  tasks that changed; the same repo always giving `run new` the same name.
 
 ### Known gaps after slice 6
 
@@ -496,8 +508,167 @@ fixed before slice 7 (the fixes' pull request lists each):
 
 - **Areas miss the tests of other files.** `plan` now warns when an area lists
   `x.go` but not `x_test.go`. A change to a shared type can still need a test
-  file elsewhere; slice 7's instructions should say to include the tests of
-  everything whose behaviour changes.
+  file elsewhere. Slice 7's instructions carry the advice: when drafting, put
+  in each area the tests of everything whose behaviour changes.
+
+## The run loop as commands (slice 7)
+
+*Decided by Eli, 15 Dec.* Up to slice 6 the harness learned the loop from the
+instructions file and pieced it together itself. From slice 7 Mellifera
+computes each step and prints the exact commands for it. `next` may recommend
+actions; Mellifera still runs no agents and judges no work. Launching
+subagents, choosing their models and switching providers stay with the
+harness: Mellifera only names the commands to run around them.
+
+### The plan's life
+
+| Step | Command | What happens |
+|---|---|---|
+| Draft | `mellifera run new FILE` | Names the run, checks the plan, copies it to `.mellifera/<run>/plan.json` |
+| Edit | `mellifera plan --run NAME [--text]` | Checks the draft and shows it, as often as it's edited |
+| Approve | `mellifera approve --run NAME --by NAME` | Freezes the draft into git and records who approved it |
+| Run | `start`, `land`, `release`, `clean`, `next`, `brief`, `report`, `log` | Read only the latest frozen version |
+
+- **The draft** lives inside the repo, in `.mellifera/`, which git ignores, so
+  it survives the agent's session ending. It is the one file Mellifera writes
+  outside git references. The agent drafts it; editing it is Eli's option.
+  `clean` never removes it.
+- **`approve`** checks the draft as `plan` does (exit 1 with the problems,
+  and nothing frozen, if it's invalid). It then adds a commit to the chain
+  `refs/mellifera/<run>/_plan`: each version is the exact file, plus, as the
+  commit's JSON message, its `plan_id`, its version number (1, 2, ...) and
+  `approved_by`. A draft identical to the latest version adds nothing. It
+  records the approval in the run's log as an INFO record with
+  `mellifera.plan.id`, `mellifera.plan.version` and `mellifera.approved_by`;
+  like the resource record, it has no `error.type`. `--by` is required and
+  has no `MELLIFERA_*` fallback: who approved is given every time.
+- **Only the plan is stored.** The graph is always computed from the frozen
+  file. JSON stays the only format: no dependency.
+- **Edits after approval change nothing** until approved again. Approving
+  again after the run started freezes a new version; the `plan-changed` rule
+  refuses the tasks whose fingerprints changed, and the rest keep their
+  claims.
+- **Before any approval,** every command that reads the run refuses, with
+  `error.type` `not-approved` (WARN, exit 3).
+
+**Command shape.** With a run, FILE is not given: the run's frozen plan is the
+plan, and the only positional argument is the task ID where the command takes
+one. A FILE given with `--run` is a usage error (exit 2).
+
+```
+mellifera run new FILE --harness NAME --provider NAME --model NAME [--text]
+mellifera plan --run NAME [--text]
+mellifera approve --run NAME --by NAME
+mellifera next --run NAME
+mellifera start ID --run NAME      (--agent, --harness, --provider, --model, --worker as before)
+mellifera brief ID --run NAME [--text]
+mellifera land ID --run NAME
+mellifera release ID --run NAME --reason TYPE
+mellifera clean --run NAME [--force]
+mellifera log --run NAME [--text]
+mellifera report --run NAME [--text]
+```
+
+`approve`, `brief`, `report` and the commands of slices 5 and 6 take `--run`
+from `MELLIFERA_RUN` when it's left out, as before. `plan` and `next` read a
+run only from the flag: without it they stay pure readers of a FILE, and
+`next FILE --passed ...` works as it always has.
+
+### `mellifera run new FILE`
+
+Names the run and the session, and prints the `MELLIFERA_*` lines to set.
+FILE may be `-` for stdin. `--harness`, `--provider` and `--model` fall back
+to their `MELLIFERA_*` variables, as for `start`; it refuses (exit 2)
+without all three. An invalid plan exits 1 with its problems, and nothing is
+written.
+
+- **The run's name** is the plan's `plan` line as a ref-safe slug (lower
+  case; every run of characters other than letters and digits becomes one
+  `-`; no `-` at either end; cut to 40 characters), plus `-<n>`, where n is the
+  lowest number from 1 not yet used by a run in the repo: a run is used once
+  it has a draft folder or any reference. A slug that comes out empty is
+  `run`. "Add rate limiting to the API" gives `add-rate-limiting-to-the-api-1`.
+- **The session** (`--agent`) is `<harness>-<run>`.
+- No clock, no randomness: the same repo and plan always give the same name.
+
+Output, exit 0:
+
+```
+{ "ok": true, "run": "add-rate-limiting-to-the-api-1",
+  "agent": "claude-code-add-rate-limiting-to-the-api-1",
+  "lines": ["export MELLIFERA_RUN=add-rate-limiting-to-the-api-1",
+            "export MELLIFERA_AGENT=claude-code-add-rate-limiting-to-the-api-1",
+            "export MELLIFERA_HARNESS=claude-code",
+            "export MELLIFERA_PROVIDER=anthropic",
+            "export MELLIFERA_MODEL=claude-sonnet-5-5"] }
+```
+
+With `--text`, only the `export` lines, one per line.
+
+### `next --run`: actions
+
+`next --run` keeps `run`, `skip`, `done` and `claims`, and adds `actions`:
+one per task that needs one, each `{task, do, why, commands}`, listed by the
+task's `priority`. `commands` are the exact `mellifera` commands, in order,
+with the run's name filled in. `why` names the state, the last `error.type`
+and the attempts, for example "check-failed, attempt 1 of 2". `done` stays as
+it is. The first row that fits a task decides its action:
+
+| Task's state | `do` | `commands` |
+|---|---|---|
+| Landed | none | – |
+| No attempts left | `give-up` | none: it's failed; the report says so |
+| Downstream of a failed task (in `skip`) | `skip` | none |
+| Claimed, but its fingerprint changed since (an approval mid-run) | `start` | `mellifera release ID --run R --reason released`, then `mellifera start ID --run R`, then `mellifera brief ID --run R` |
+| Claimed (running) | `land` | `mellifera land ID --run R`, once its subagent says it's finished |
+| Attempt ended with `outside-area`, an attempt left | `widen-area` | Edit the draft to widen ID's area, then, with Eli's yes, `mellifera approve --run R --by NAME`, then `mellifera start ID --run R` and `mellifera brief ID --run R` |
+| Released with `out-of-credits`, runnable | `switch-provider` | Set `MELLIFERA_PROVIDER` and `MELLIFERA_MODEL` to another provider, then `mellifera start ID --run R` and `mellifera brief ID --run R` |
+| Attempt ended with `check-failed`, `agent-failed` or `conflict`, an attempt left, runnable | `retry` | `mellifera start ID --run R` (the next attempt), then `mellifera brief ID --run R`, which includes the previous error. After a conflict, the new attempt starts from the updated run branch |
+| Not started, released by hand or `blocked-by`; runnable | `start` | `mellifera start ID --run R`, then `mellifera brief ID --run R` |
+| Not started, waiting on a dependency or a running task's area | none | – |
+
+"Runnable" is `next`'s rule: every dependency landed, and the area free. A
+released task counts as not started for it, so a `blocked-by` task comes back
+once what blocked it is gone. An attempt that ended with any other
+`error.type` (`crashed`, or a value this spec doesn't list) is treated as
+`agent-failed`. A task that is waiting gets no action. Out of credits and
+released by hand don't use up the attempt (see `release`).
+
+### `mellifera brief ID --run NAME`
+
+The subagent's brief: what the harness hands the subagent it launches. It
+reads and writes nothing, and works only on a claimed task (otherwise exit 2:
+start it first).
+
+| Field | What it is |
+|---|---|
+| `task`, `title`, `attempt` | Which task and which try |
+| `instructions` | The task's instructions, from the frozen plan |
+| `area` | The only paths it may change; anything else fails `land` (`outside-area`) |
+| `worktree`, `branch` | Where to work; never the main folder |
+| `done_when` | The checks `land` will run, in order |
+| `dependencies` | Each task it depends on, with what it `creates` and its landed revision |
+| `previous` | On a retry only: the previous attempt's number, `error.type` and `error` |
+
+With `--text`, the same as a plain prompt, ending with fixed rules: work only
+in the worktree; change only the area, and if the work needs more, stop and
+say so; say when it's finished; don't run `land`, the harness does.
+
+### `mellifera report --run NAME`
+
+Built from the records only, so it shows what Mellifera saw, never what an
+agent claimed. It works mid-run too.
+
+| Section | What it holds |
+|---|---|
+| `built` | Each landed task, its landed revision and what it `creates` |
+| `checks_passed` | Each check that ran and passed, from the step records: task, command, exit code |
+| `failed` | Each task out of attempts: every attempt's `error.type` and `error` |
+| `skipped` | Each task never started because a task it needs failed, naming that task |
+| `anomalies` | As in `log` |
+
+`--text` is what the harness shows Eli at the end: the sections as short
+lists, with each error cut to its last 20 lines (the JSON keeps all of it).
 
 ## Architecture
 
@@ -513,34 +684,42 @@ fixed before slice 7 (the fixes' pull request lists each):
 ## How Eli uses it, end to end
 
 1. **Ask.** Eli asks his harness for the work in plain English.
-2. **Plan.** The harness drafts the tasks and pipes them into `mellifera plan -`.
-   On `ok: false` it fixes every listed problem and calls again. Eli doesn't
-   see this step.
-3. **Review.** The harness shows the `--text` table. Eli approves, or steers in
-   plain English and it plans again.
-4. **Execute, straight through, with no pauses.** The harness runs the tasks
-   with its own subagents, starting each one when `mellifera next` says it can,
-   mapping each task's `intelligence` to a model and running each task's
-   `done_when`.
-5. **Failure.** A task that fails its `done_when` gets one retry, using what
-   the failed check printed. If it fails again, it's marked failed and
-   everything in its `leads_to` is skipped. Independent tasks carry on.
-6. **Report.** What was built, which checks passed, the diff, and what failed
-   or was skipped and why.
+2. **Draft.** The harness drafts the tasks and calls `mellifera run new -`,
+   then sets the `export` lines it prints. On `ok: false` it fixes every
+   listed problem and calls again. Eli doesn't see this step.
+3. **Review.** The harness shows `mellifera plan --run R --text`. Eli steers
+   in plain English, and the harness edits the draft and shows it again; Eli
+   may edit the draft himself. When he's happy, the harness calls
+   `mellifera approve --run R --by Eli`.
+4. **Execute, straight through, with no pauses.** The harness calls
+   `mellifera next --run R` and carries out its `actions`: for each task to
+   start, it runs the listed `start` and `brief`, launches a subagent of its
+   own with the brief, choosing a model for the task's `intelligence`, and
+   runs `land` once the subagent says it's finished. Then it calls `next`
+   again, until `done`.
+5. **Failure.** `next` names the action: `retry` with the previous error in
+   the brief, `switch-provider` after running out of credits, `widen-area`
+   (asking Eli before approving again), or `give-up` once both attempts are
+   used, with everything in its `leads_to` skipped. Independent tasks carry on.
+6. **Report.** The harness shows `mellifera report --run R --text`: what was
+   built, which checks passed, and what failed or was skipped and why.
 
-Steps 4 to 6 belong to the harness and are taught by the instructions file
-(`skills/mellifera/SKILL.md`), not built into `mellifera`.
+Mellifera computes every step; the harness launches the subagents, chooses
+their models and switches providers. The instructions file
+(`skills/mellifera/SKILL.md`) teaches the harness this loop.
 
 ## Never in `mellifera`
 
 Running agents, containers, network walls, credentials, calling a model or
 choosing one, switching providers. Where a harness needs one of these, the
-instructions file teaches the harness to do it. Not built yet, and only if real
-use asks: a UI, an MCP server.
+instructions file teaches the harness to do it; `next` may name the action
+(`switch-provider`), but the harness carries it out. Not built yet, and only
+if real use asks: a UI, an MCP server.
 
 ## Anti-goals (a failure even if it technically works)
 
-- Anyone writes the graph JSON by hand.
+- Nobody has to write the plan by hand: the agent drafts it, and editing the
+  draft is Eli's option. A run that needs hand-written JSON is a failure.
 - It grows infrastructure that real use hasn't asked for.
 - Its output only works with one harness.
 - It judges the work itself. It decides a task may land only by running that
