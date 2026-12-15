@@ -360,3 +360,25 @@ func TestStartTwiceAtOnce(t *testing.T) {
 		}
 	}
 }
+
+// The holder starting its task again gets its worktree back, even if the
+// main folder has since become dirty in the task's area (the spec: "The same
+// agent starting the same task again gets the same worktree back").
+func TestStartAgainWithDirtyArea(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+	first, err := Start(repo, p, "a", "A")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, repo, "src/stray.txt", "stray\n")
+	again, err := Start(repo, p, "a", "A")
+	if err != nil || again != first {
+		t.Fatalf("start again = %q, %v; want %q", again, err, first)
+	}
+	// Anyone else is still refused for the dirty area or the claim.
+	if _, err := Start(repo, p, "a", "B"); err == nil {
+		t.Fatal("another agent's start succeeded")
+	}
+}

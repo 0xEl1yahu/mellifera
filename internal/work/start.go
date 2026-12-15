@@ -77,6 +77,16 @@ func Start(repo string, p *graph.Plan, id, agent string) (worktree string, err e
 		return "", err
 	}
 
+	// The holder starting again gets its worktree back, before any other
+	// check: those were passed when it claimed.
+	h, err := History(repo, p.ID, id)
+	if err != nil {
+		return "", err
+	}
+	if n := len(h); n > 0 && h[n-1].Agent == agent && h[n-1].State == StateClaimed {
+		return h[n-1].Worktree, nil
+	}
+
 	for _, dep := range task.DependsOn {
 		h, err := History(repo, p.ID, dep)
 		if err != nil {
@@ -91,15 +101,6 @@ func Start(repo string, p *graph.Plan, id, agent string) (worktree string, err e
 		return "", err
 	} else if len(files) > 0 {
 		return "", &DirtyAreaError{Task: id, Files: files}
-	}
-
-	// The holder starting again gets its worktree back.
-	h, err := History(repo, p.ID, id)
-	if err != nil {
-		return "", err
-	}
-	if n := len(h); n > 0 && h[n-1].Agent == agent && h[n-1].State == StateClaimed {
-		return h[n-1].Worktree, nil
 	}
 
 	common, err := Git(repo, "rev-parse", "--git-common-dir")
