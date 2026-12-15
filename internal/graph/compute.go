@@ -51,9 +51,19 @@ func Compute(g *Graph) (*Plan, error) {
 	for i, id := range order {
 		byID[id] = &p.Tasks[i]
 	}
+	pos := make(map[string]int, len(order)) // place in the order
+	for i, id := range order {
+		pos[id] = i
+	}
+	// blocks is depends_on read backwards, built once, in file order.
 	for _, t := range g.Tasks {
 		byID[t.ID].Task = t
-		byID[t.ID].Blocks = g.Blocks(t.ID)
+		byID[t.ID].Blocks = []string{}
+	}
+	for _, t := range g.Tasks {
+		for _, d := range t.DependsOn {
+			byID[d].Blocks = append(byID[d].Blocks, t.ID)
+		}
 	}
 
 	prints := make(map[string]string, len(order))
@@ -85,11 +95,10 @@ func Compute(g *Graph) (*Plan, error) {
 			}
 		}
 		chain[t.ID] = weight[t.Effort] + longest
-		for _, id := range order {
-			if downstream[id] {
-				t.LeadsTo = append(t.LeadsTo, id)
-			}
+		for id := range downstream {
+			t.LeadsTo = append(t.LeadsTo, id)
 		}
+		slices.SortFunc(t.LeadsTo, func(a, b string) int { return cmp.Compare(pos[a], pos[b]) })
 	}
 
 	ranked := rank(g, byID, chain)
@@ -125,6 +134,10 @@ var weight = map[string]int{"S": 1, "M": 2, "L": 4}
 // later wave can't start until the tasks that kept it out have finished. Ties
 // go to the task that comes first in the file.
 func criticalPath(g *Graph, byID map[string]*Planned, waves [][]string, waited map[string][]string) []string {
+	file := make(map[string]int, len(g.Tasks)) // place in the file
+	for i, t := range g.Tasks {
+		file[t.ID] = i
+	}
 	// after lists what follows each task: what it blocks and what waited for
 	// it, in file order.
 	after := make(map[string][]string, len(g.Tasks))
@@ -140,7 +153,7 @@ func criticalPath(g *Graph, byID map[string]*Planned, waves [][]string, waited m
 				next = append(next, id)
 			}
 		}
-		slices.SortStableFunc(next, func(a, b string) int { return cmp.Compare(fileIndex(g, a), fileIndex(g, b)) })
+		slices.SortStableFunc(next, func(a, b string) int { return cmp.Compare(file[a], file[b]) })
 		after[t.ID] = next
 	}
 	// chain: a task's effort plus the longest chain after it. Every link goes
@@ -171,11 +184,6 @@ func criticalPath(g *Graph, byID map[string]*Planned, waves [][]string, waited m
 		next = after[longest]
 	}
 	return out
-}
-
-// fileIndex is where a task is in the file.
-func fileIndex(g *Graph, id string) int {
-	return slices.IndexFunc(g.Tasks, func(t Task) bool { return t.ID == id })
 }
 
 // rank lists every task, most important first: by milestone, then the longest
