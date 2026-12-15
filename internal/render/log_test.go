@@ -103,3 +103,30 @@ func TestLogTextKeepsControlCodesOut(t *testing.T) {
 		t.Errorf("text = %s", b.String())
 	}
 }
+
+// Each attempt shows the steps its land ran: in JSON every step, in the
+// table how many checks passed out of how many ran.
+func TestLogSteps(t *testing.T) {
+	l := sampleLog()
+	l.Tasks[0].Attempts[0].Steps = []work.Step{
+		{Name: "merge", Duration: 120 * time.Millisecond},
+		{Name: "check", Command: "go test ./...", Duration: 3 * time.Second},
+		{Name: "check", Command: "go vet ./...", ExitCode: 1, Duration: time.Second},
+	}
+	var b bytes.Buffer
+	if err := Log(&b, l); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"steps": [`, `"name": "merge"`, `"command": "go vet ./..."`, `"exit_code": 1`, `"duration_ms": 3000`} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("JSON lacks %s:\n%s", want, b.String())
+		}
+	}
+	b.Reset()
+	if err := LogText(&b, l); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "CHECKS") || !strings.Contains(b.String(), " 1/2 ") {
+		t.Errorf("table lacks a CHECKS column showing 1/2:\n%s", b.String())
+	}
+}

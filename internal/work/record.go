@@ -192,6 +192,10 @@ var attributes = map[string]bool{
 	"mellifera.version":          true,
 	"mellifera.schema.version":   true,
 	"mellifera.run.name":         true,
+	"mellifera.step.name":        true,
+	"mellifera.check.command":    true,
+	"mellifera.check.exit_code":  true,
+	"mellifera.step.duration_ms": true,
 }
 
 // check refuses a log record for run that the spec wouldn't list.
@@ -220,8 +224,8 @@ func (r LogRecord) check(run string) error {
 			return bad("attribute %q is empty", k)
 		}
 	}
-	if isResource(r) {
-		return nil // the one record without an error.type
+	if isResource(r) || isStep(r) {
+		return nil // the records without an error.type
 	}
 	e := ErrorType(r.Attributes["error.type"])
 	sev, ok := logTypes[e]

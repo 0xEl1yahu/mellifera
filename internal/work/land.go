@@ -223,7 +223,10 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 
 	// 3 to 5, again from 3 whenever another land moved the run's branch.
 	for stuck := 0; ; {
-		merge, tip, refusal, err := mergeAndCheck(repo, wt+"-land", runRef, branch, task)
+		merge, tip, steps, refusal, err := mergeAndCheck(repo, wt+"-land", runRef, branch, task)
+		if rerr := recordSteps(repo, run, id, claim.Attempt, agent, steps); rerr != nil {
+			return errors.Join(err, rerr)
+		}
 		if err != nil {
 			return err
 		}
@@ -307,25 +310,28 @@ func checkedOutAt(repo, ref string) (string, error) {
 
 // mergeAndCheck does steps 3 and 4 of land in a temporary worktree at tmp,
 // removed again before it returns. It returns the merge commit and the run
-// tip it was made on, or a *ConflictError or *CheckFailedError as refusal.
-func mergeAndCheck(repo, tmp, runRef, branch string, task *graph.Planned) (merge, tip string, refusal, err error) {
+// tip it was made on, or a *ConflictError or *CheckFailedError as refusal,
+// and the steps it took: the merge, then each check that ran.
+func mergeAndCheck(repo, tmp, runRef, branch string, task *graph.Planned) (merge, tip string, steps []Step, refusal, err error) {
 	tip, err = Git(repo, "rev-parse", "--verify", runRef)
 	if err != nil {
-		return "", "", nil, err
+		return "", "", nil, nil, err
 	}
 	// A crashed land may have left one behind.
 	_, _ = Git(repo, "worktree", "remove", "--force", tmp)
 	if _, err := Git(repo, "worktree", "add", "--detach", tmp, tip); err != nil {
-		return "", "", nil, err
+		return "", "", nil, nil, err
 	}
 	defer func() { _, _ = Git(repo, "worktree", "remove", "--force", tmp) }()
 
 	// 3. Merge the task into the copy of the run's branch.
 	msg := fmt.Sprintf("Land %s: %s", task.ID, task.Title)
+	began := time.Now()
 	if _, merr := GitWith(tmp, identity, "", "merge", "--no-ff", "--no-edit", "-m", msg, branch); merr != nil {
+		steps = append(steps, Step{Name: "merge", ExitCode: 1, Duration: time.Since(began)})
 		out, err := Git(tmp, "diff", "--name-only", "--diff-filter=U", "-z")
 		if err != nil {
-			return "", "", nil, errors.Join(merr, err)
+			return "", "", steps, nil, errors.Join(merr, err)
 		}
 		var files []string
 		for _, f := range strings.Split(out, "\x00") {
@@ -334,23 +340,25 @@ func mergeAndCheck(repo, tmp, runRef, branch string, task *graph.Planned) (merge
 			}
 		}
 		if len(files) == 0 {
-			return "", "", nil, merr
+			return "", "", steps, nil, merr
 		}
 		_, _ = Git(tmp, "merge", "--abort")
-		return "", "", &ConflictError{Files: files}, nil
+		return "", "", steps, &ConflictError{Files: files}, nil
 	}
+	steps = append(steps, Step{Name: "merge", Duration: time.Since(began)})
 
 	// 4. Run every done_when on the merge.
-	failure, err := RunChecks(tmp, task.DoneWhen)
+	checks, failure, err := RunCheckSteps(tmp, task.DoneWhen)
+	steps = append(steps, checks...)
 	if err != nil {
-		return "", "", nil, err
+		return "", "", steps, nil, err
 	}
 	if failure != nil {
-		return "", "", &CheckFailedError{failure}, nil
+		return "", "", steps, &CheckFailedError{failure}, nil
 	}
 	merge, err = Git(tmp, "rev-parse", "--verify", "HEAD")
 	if err != nil {
-		return "", "", nil, err
+		return "", "", steps, nil, err
 	}
-	return merge, tip, nil, nil
+	return merge, tip, steps, nil, nil
 }

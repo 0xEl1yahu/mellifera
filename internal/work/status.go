@@ -36,6 +36,7 @@ type Attempt struct {
 	Result                           Result
 	ErrorType                        ErrorType
 	Error                            string
+	Steps                            []Step // the merge and each check land ran, in order
 }
 
 // TaskLog is one task's attempts, oldest first. A task not started has none.
@@ -372,7 +373,7 @@ func readRecords(run, ref string, raws []rawRecord) ([]TimedRecord, []Anomaly, m
 			is   bool
 		}{
 			{"severity_number", lr.SeverityNumber == 0}, {"severity_text", lr.SeverityText == ""},
-			{"trace_id", lr.TraceID == ""}, {"span_id", lr.SpanID == ""}, {"error.type", typ == "" && !isResource(lr)},
+			{"trace_id", lr.TraceID == ""}, {"span_id", lr.SpanID == ""}, {"error.type", typ == "" && !isResource(lr) && !isStep(lr)},
 		} {
 			if missing.is {
 				ck.add(AnomalyIncomplete, i, "missing %s", missing.name)
@@ -543,6 +544,7 @@ func RunLog(repo, run string, p *graph.Plan) (*Log, error) {
 	l.Records, an, l.Totals.Refusals = readRecords(run, logRef(run), raws)
 	l.Anomalies = append(l.Anomalies, an...)
 	l.Anomalies = append(l.Anomalies, buildAnomalies(l)...)
+	attachSteps(l)
 	return l, nil
 }
 
@@ -615,4 +617,35 @@ func buildAnomalies(l *Log) []Anomaly {
 			Detail: "builds " + strings.Join(builds, ", ")})
 	}
 	return out
+}
+
+// attachSteps moves step records from the log's records onto the attempt
+// they belong to. A step whose attempt isn't in the log stays a record.
+func attachSteps(l *Log) {
+	kept := l.Records[:0]
+	for _, r := range l.Records {
+		task, n, s, ok := stepOf(r.LogRecord)
+		if ok && attachStep(l, task, n, s) {
+			continue
+		}
+		kept = append(kept, r)
+	}
+	l.Records = kept
+}
+
+// attachStep adds s to the last attempt numbered n of task.
+func attachStep(l *Log, task string, n int, s Step) bool {
+	for ti := range l.Tasks {
+		if l.Tasks[ti].Task != task {
+			continue
+		}
+		as := l.Tasks[ti].Attempts
+		for ai := len(as) - 1; ai >= 0; ai-- {
+			if as[ai].Number == n {
+				as[ai].Steps = append(as[ai].Steps, s)
+				return true
+			}
+		}
+	}
+	return false
 }

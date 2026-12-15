@@ -418,7 +418,7 @@ func TestLogNoisy(t *testing.T) {
 	}
 
 	for _, re := range []string{
-		`(?m)^a +1 +success +– +ev\[31mil agent end +ev\[31mil agent end +/tmp/x y +1m0s$`,
+		`(?m)^a +1 +success +– +ev\[31mil agent end +ev\[31mil agent end +– +/tmp/x y +1m0s$`,
 		`(?m)^  claimed +6002$`, `(?m)^  not-ready +4000$`,
 		`(?m)^  unreadable +– +refs/mellifera/r1/_log#2 +not a record: "garbage\\x00\\x00\\xff"$`,
 	} {

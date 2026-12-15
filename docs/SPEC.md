@@ -362,6 +362,7 @@ waits for a shared area (`mellifera.link`: `depends_on` or `area`).
 | Which contract | `mellifera.task.fingerprint` (the task's instructions, area and checks), `mellifera.plan.id`, and each check that ran, with its command and exit code |
 | Which worktree | `mellifera.worktree.path`, `vcs.ref.head.name` (the task's branch), `mellifera.base.revision` (the run commit it started from), `mellifera.landed.revision` |
 | When | `start_time` and `end_time`, from the git record's timestamp. Shown, and summed by `log`; never used to decide anything |
+| What ran | Each step `land` took for it, recorded as an INFO record on the attempt's span: the merge, and every check, passing or not, with `mellifera.step.name`, `mellifera.check.command`, `mellifera.check.exit_code` and `mellifera.step.duration_ms`. `log` shows them under the attempt, and the table shows checks passed of checks run |
 | How it ended | `mellifera.task.run.result` and `error.type`, below; the detail (a check's last 64 KiB of output, the conflicting files) in the body |
 
 Each build that touches a run (`start`, `land`, `release`, `clean`) writes,
@@ -488,8 +489,6 @@ should be patched as development goes on:
   its area; each time `land` refused it, correctly. Candidates: `plan` warns
   when an area lists `x.go` but not `x_test.go`, and the instructions say to
   include the tests of everything whose behaviour changes.
-- **Step spans aren't modelled yet.** A check that passes isn't recorded with
-  its command and exit code; only failures are, in the event's error text.
 - **Only `log` and `next --run` tolerate bad records.** `start`, `land`,
   `release` and `clean` still read claims with `History`, which fails on a
   record that isn't valid.

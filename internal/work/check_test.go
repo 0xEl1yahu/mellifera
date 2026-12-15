@@ -115,3 +115,36 @@ func TestRunChecksBackgroundProcess(t *testing.T) {
 		t.Fatalf("got %+v, %v; want a pass", f, err)
 	}
 }
+
+// Every command that ran is a step with its exit code, passing or not, so a
+// record can prove which checks passed.
+func TestRunCheckSteps(t *testing.T) {
+	tests := []struct {
+		name     string
+		commands []string
+		codes    []int
+		failed   bool
+	}{
+		{"all pass", []string{"true", "exit 0", "echo hi"}, []int{0, 0, 0}, false},
+		{"the second fails", []string{"true", "exit 3", "true"}, []int{0, 3}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			steps, f, err := RunCheckSteps(t.TempDir(), tt.commands)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (f != nil) != tt.failed {
+				t.Errorf("failure = %+v, want failed %v", f, tt.failed)
+			}
+			if len(steps) != len(tt.codes) {
+				t.Fatalf("steps = %+v, want %d", steps, len(tt.codes))
+			}
+			for i, s := range steps {
+				if s.Command != tt.commands[i] || s.ExitCode != tt.codes[i] || s.Duration < 0 {
+					t.Errorf("step %d = %+v, want %q exit %d", i, s, tt.commands[i], tt.codes[i])
+				}
+			}
+		})
+	}
+}

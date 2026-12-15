@@ -28,7 +28,16 @@ type CheckFailure struct {
 // error is only for being unable to run at all, such as sh missing or dir not
 // found. There is no time limit.
 func RunChecks(dir string, commands []string) (*CheckFailure, error) {
+	_, f, err := RunCheckSteps(dir, commands)
+	return f, err
+}
+
+// RunCheckSteps is RunChecks that also returns a step for every command that
+// ran, passing or not, with its exit code and how long it took.
+func RunCheckSteps(dir string, commands []string) ([]Step, *CheckFailure, error) {
+	var steps []Step
 	for _, command := range commands {
+		began := time.Now()
 		tail := &tailWriter{max: MaxCheckOutput}
 		cmd := exec.Command("sh", "-c", command)
 		cmd.Dir = dir
@@ -40,6 +49,7 @@ func RunChecks(dir string, commands []string) (*CheckFailure, error) {
 		cmd.WaitDelay = outputGrace
 		err := cmd.Run()
 		if err == nil || errors.Is(err, exec.ErrWaitDelay) {
+			steps = append(steps, Step{Name: "check", Command: command, Duration: time.Since(began)})
 			continue
 		}
 		var exit *exec.ExitError
@@ -51,11 +61,12 @@ func RunChecks(dir string, commands []string) (*CheckFailure, error) {
 				f.ExitCode = 128 + int(ws.Signal())
 				f.Output += fmt.Sprintf("\n(killed by signal %d: %v)\n", int(ws.Signal()), ws.Signal())
 			}
-			return f, nil
+			steps = append(steps, Step{Name: "check", Command: command, ExitCode: f.ExitCode, Duration: time.Since(began)})
+			return steps, f, nil
 		}
-		return nil, fmt.Errorf("run %q in %s: %w", command, dir, err)
+		return steps, nil, fmt.Errorf("run %q in %s: %w", command, dir, err)
 	}
-	return nil, nil
+	return steps, nil, nil
 }
 
 // tailWriter keeps only the last max bytes written to it.

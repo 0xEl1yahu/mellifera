@@ -2,6 +2,7 @@ package work
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -208,10 +209,11 @@ func TestRunLog(t *testing.T) {
 			t.Errorf("the failed check's error = %q, want the command", a.Error)
 		}
 		a.Start, a.End = time.Time{}, time.Time{}
+		a.Steps = nil // TestLandRecordsSteps covers steps
 		if i == 1 {
 			a.Error = ""
 		}
-		if a != want[i] {
+		if !reflect.DeepEqual(a, want[i]) {
 			t.Errorf("attempt %d = %+v\nwant %+v", i, a, want[i])
 		}
 	}
