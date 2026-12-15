@@ -15,11 +15,8 @@ type TaskStatus int
 const (
 	StatusPending TaskStatus = iota
 	StatusRunning
-	StatusPassed // its checks passed; not merged yet
-	StatusMerged
+	StatusPassed
 	StatusFailed
-	// StatusNotRun is never stored: NotRun computes it from failures upstream.
-	StatusNotRun
 )
 
 // Order lists every task, dependencies first, by Kahn's algorithm. It's
@@ -60,14 +57,28 @@ func (g *Graph) Blocks(id string) []string {
 	return out
 }
 
-// Ready lists, in order, the Pending tasks whose dependencies have all
-// merged: ready means merged, not just passed.
-func Ready(g *Graph, st map[string]TaskStatus) []string {
-	var out []string
-	for _, t := range ordered(g) {
-		if pending(st, t.ID) && allMerged(st, t.DependsOn) {
-			out = append(out, t.ID)
+// Ready lists the Pending tasks whose dependencies have all passed, most
+// important first. A task is left out if its area overlaps a running task or
+// one already listed.
+func Ready(p *Plan, st map[string]TaskStatus) []string {
+	var busy [][]string // areas of running and chosen tasks
+	for _, t := range p.Tasks {
+		if st[t.ID] == StatusRunning {
+			busy = append(busy, t.Area)
 		}
+	}
+	tasks := slices.Clone(p.Tasks)
+	slices.SortFunc(tasks, func(a, b Planned) int { return a.Priority - b.Priority })
+	var out []string
+	for _, t := range tasks {
+		if !pending(st, t.ID) || !allPassed(st, t.DependsOn) {
+			continue
+		}
+		if slices.ContainsFunc(busy, func(a []string) bool { _, hit := sharedArea(t.Area, a); return hit }) {
+			continue
+		}
+		out = append(out, t.ID)
+		busy = append(busy, t.Area)
 	}
 	return out
 }
@@ -84,26 +95,6 @@ func NotRun(g *Graph, st map[string]TaskStatus) []string {
 			out = append(out, t.ID)
 		}
 		failedAbove[t.ID] = blocked || st[t.ID] == StatusFailed
-	}
-	return out
-}
-
-// Unlocks lists the Pending tasks for which id is the only dependency not yet
-// merged: what becomes ready when id merges. In file order; empty if id has
-// already merged.
-func Unlocks(g *Graph, st map[string]TaskStatus, id string) []string {
-	if st[id] == StatusMerged {
-		return nil
-	}
-	var out []string
-	for _, t := range g.Tasks {
-		if !pending(st, t.ID) || !slices.Contains(t.DependsOn, id) {
-			continue
-		}
-		others := slices.DeleteFunc(slices.Clone(t.DependsOn), func(d string) bool { return d == id })
-		if allMerged(st, others) {
-			out = append(out, t.ID)
-		}
 	}
 	return out
 }
@@ -128,6 +119,6 @@ func ordered(g *Graph) []Task {
 
 func pending(st map[string]TaskStatus, id string) bool { return st[id] == StatusPending }
 
-func allMerged(st map[string]TaskStatus, ids []string) bool {
-	return !slices.ContainsFunc(ids, func(d string) bool { return st[d] != StatusMerged })
+func allPassed(st map[string]TaskStatus, ids []string) bool {
+	return !slices.ContainsFunc(ids, func(d string) bool { return st[d] != StatusPassed })
 }

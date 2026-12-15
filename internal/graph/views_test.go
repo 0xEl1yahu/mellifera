@@ -2,6 +2,7 @@ package graph
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -21,12 +22,12 @@ func mk(form string) *Graph {
 	return g
 }
 
-// sts builds a status map from "A=merged B=failed"; missing tasks are Pending.
+// sts builds a status map from "A=passed B=failed"; missing tasks are Pending.
 func sts(t *testing.T, form string) map[string]TaskStatus {
 	t.Helper()
 	names := map[string]TaskStatus{
 		"pending": StatusPending, "running": StatusRunning, "passed": StatusPassed,
-		"merged": StatusMerged, "failed": StatusFailed,
+		"failed": StatusFailed,
 	}
 	st := map[string]TaskStatus{}
 	for _, f := range strings.Fields(form) {
@@ -81,10 +82,9 @@ func TestOrderOfABadGraph(t *testing.T) {
 			t.Errorf("Order(%q) = %q, %v; want %v", tt.graph, got, err, tt.want)
 		}
 	}
-	// The views stay safe on such a graph: nothing is ready or blocked.
-	bad := mk("T1:T2; T2:T1")
-	if r, n := Ready(bad, nil), NotRun(bad, nil); r != nil || n != nil {
-		t.Errorf("on a cycle: Ready = %q, NotRun = %q", r, n)
+	// NotRun stays safe on such a graph: nothing is blocked.
+	if n := NotRun(mk("T1:T2; T2:T1"), nil); n != nil {
+		t.Errorf("on a cycle: NotRun = %q", n)
 	}
 }
 
@@ -97,22 +97,71 @@ func TestBlocks(t *testing.T) {
 	}
 }
 
+// mkPlan builds a Plan by hand from tasks separated by ";", each
+// "ID:dep,dep@path,path#N". Dependencies, area and priority are all optional;
+// priority defaults to the task's place in the list.
+func mkPlan(form string) *Plan {
+	p := &Plan{}
+	for i, part := range strings.Split(form, ";") {
+		part, prio, _ := strings.Cut(strings.TrimSpace(part), "#")
+		part, area, _ := strings.Cut(part, "@")
+		id, deps, _ := strings.Cut(part, ":")
+		t := Planned{Priority: i + 1}
+		t.ID = id
+		if deps != "" {
+			t.DependsOn = strings.Split(deps, ",")
+		}
+		if area != "" {
+			t.Area = strings.Split(area, ",")
+		}
+		if prio != "" {
+			t.Priority, _ = strconv.Atoi(prio)
+		}
+		p.Tasks = append(p.Tasks, t)
+	}
+	return p
+}
+
 func TestReady(t *testing.T) {
 	tests := []struct {
-		name, graph, st, want string
+		name, plan, st, want string
 	}{
 		{"nothing run: the starting tasks", "B; A; C:A", "", "B A"},
-		{"chain, first merged", "T1; T2:T1; T3:T2", "T1=merged", "T2"},
-		{"passed is not merged", "T1; T2:T1", "T1=passed", ""},
+		{"most important first", "A#3; B#1; C#2", "", "B C A"},
+		{"chain, first passed", "T1; T2:T1; T3:T2", "T1=passed", "T2"},
 		{"running is not ready", "T1; T2:T1", "T1=running", ""},
-		{"diamond, one parent merged", diamond, "A=merged B=merged", "C"},
-		{"diamond, both parents merged", diamond, "A=merged B=merged C=merged", "D"},
-		{"failed parent: child waits", diamond, "A=merged B=failed C=merged", ""},
-		{"all merged", "T1; T2:T1", "T1=merged T2=merged", ""},
+		{"a running task isn't started again", "T1; T2", "T1=running", "T2"},
+		{"diamond, one parent passed", diamond, "A=passed B=passed", "C"},
+		{"diamond, both parents passed", diamond, "A=passed B=passed C=passed", "D"},
+		{"failed parent: child waits", diamond, "A=passed B=failed C=passed", ""},
+		{"failed task isn't started again", "T1; T2:T1", "T1=failed", ""},
+		{"all passed", "T1; T2:T1", "T1=passed T2=passed", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := join(Ready(mk(tt.graph), sts(t, tt.st))); got != tt.want {
+			if got := join(Ready(mkPlan(tt.plan), sts(t, tt.st))); got != tt.want {
+				t.Errorf("Ready = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestReadySharedArea(t *testing.T) {
+	tests := []struct {
+		name, plan, st, want string
+	}{
+		{"running task shares the area", "A@pkg/x; B@pkg/x", "A=running", ""},
+		{"running task's folder holds the area", "A@pkg; B@pkg/x", "A=running", ""},
+		{"running task elsewhere", "A@pkg/x; B@pkg/y", "A=running", "B"},
+		{"more important task chosen first", "A@pkg/x; B@pkg/x", "", "A"},
+		{"priority decides, not file order", "A@pkg/x#2; B@pkg/x#1", "", "B"},
+		{"the skipped task doesn't block a third", "A@pkg/x; B@pkg/x,pkg/y; C@pkg/y", "", "A C"},
+		{"no area overlaps nothing", "A; B", "A=running", "B"},
+		{"passed task frees its area", "A@pkg/x; B:A@pkg/x", "A=passed", "B"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := join(Ready(mkPlan(tt.plan), sts(t, tt.st))); got != tt.want {
 				t.Errorf("Ready = %q, want %q", got, tt.want)
 			}
 		})
@@ -123,40 +172,18 @@ func TestNotRun(t *testing.T) {
 	tests := []struct {
 		name, graph, st, want string
 	}{
-		{"nothing failed", diamond, "A=merged", ""},
-		{"failed middle of a chain", "T1; T2:T1; T3:T2", "T1=merged T2=failed", "T3"},
+		{"nothing failed", diamond, "A=passed", ""},
+		{"failed middle of a chain", "T1; T2:T1; T3:T2", "T1=passed T2=failed", "T3"},
 		{"transitive", "T1; T2:T1; T3:T2; T4:T3", "T1=failed", "T2 T3 T4"},
-		{"diamond, one parent failed", diamond, "A=merged B=failed C=merged", "D"},
-		{"independent branch unaffected", "A; B:A; X; Y:X", "A=failed X=merged", "B"},
-		{"retry passed: clears by itself", "T1; T2:T1; T3:T2", "T1=merged T2=merged", ""},
+		{"diamond, one parent failed", diamond, "A=passed B=failed C=passed", "D"},
+		{"independent branch unaffected", "A; B:A; X; Y:X", "A=failed X=passed", "B"},
+		{"retry passed: clears by itself", "T1; T2:T1; T3:T2", "T1=passed T2=passed", ""},
 		{"a failed task isn't NotRun itself", "T1; T2:T1", "T1=failed T2=failed", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := join(NotRun(mk(tt.graph), sts(t, tt.st))); got != tt.want {
 				t.Errorf("NotRun = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestUnlocks(t *testing.T) {
-	tests := []struct {
-		name, graph, st, id, want string
-	}{
-		{"chain", "T1; T2:T1; T3:T2", "", "T1", "T2"},
-		{"not transitive", "T1; T2:T1; T3:T2", "", "T2", "T3"},
-		{"diamond: other parent not merged", diamond, "A=merged", "B", ""},
-		{"diamond: other parent merged", diamond, "A=merged C=merged", "B", "D"},
-		{"diamond: failed parent's fix unlocks D", diamond, "A=merged B=failed C=merged", "B", "D"},
-		{"two children", diamond, "", "A", "B C"},
-		{"already merged unlocks nothing", "T1; T2:T1", "T1=merged", "T1", ""},
-		{"child not pending", "T1; T2:T1", "T2=failed", "T1", ""},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := join(Unlocks(mk(tt.graph), sts(t, tt.st), tt.id)); got != tt.want {
-				t.Errorf("Unlocks(%s) = %q, want %q", tt.id, got, tt.want)
 			}
 		})
 	}
