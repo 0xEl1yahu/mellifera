@@ -399,6 +399,37 @@ refusals; and totals. Mid-run it's the progress view; at the end, the
 harness's report is built from it, so "checks passed" means Mellifera saw
 them pass.
 
+**Reading imperfect records.** Records can be duplicated, contradictory,
+out of order, noisy, incomplete or partial: written by an older or newer
+Mellifera, by a crash, by hand, or read while agents are still writing.
+`log` and `next --run` never fail or guess on them:
+
+- **Nothing is dropped or merged quietly.** Every record is shown as it is,
+  and each problem is listed under `anomalies`, with the record it's about
+  and one of these kinds:
+
+  | Kind | Example | What decides the task's status |
+  |---|---|---|
+  | `duplicate` | The same event recorded twice | Counted once |
+  | `contradictory` | An event after `landed`; `landed` twice; `landed` with no claim | The first `landed`; later events are ignored for status |
+  | `out-of-order` | A record whose timestamp is earlier than the one before it | Order is the chain's, never the timestamps'; the duration shows as unknown |
+  | `unreadable` | A record that isn't JSON, or a reference that isn't a record | Skipped for status; shown raw |
+  | `unknown-value` | An `error.type`, result or field this spec doesn't list, or a newer schema version | Kept as written; treated as `error` for status |
+  | `incomplete` | A required field missing, such as the agent or the attempt | Kept; missing values shown as unknown |
+  | `orphaned` | A record for a task the plan doesn't have, or a worktree that no longer exists | Kept; not counted in the run's totals |
+
+- **Partial runs are normal.** A task with no records hasn't started. An
+  attempt with no end is still running, and shows how long ago it started.
+  Reading while agents write sees each record whole: every record is one
+  git commit, and each chain is read from a single tip.
+- **Noise is contained.** A body keeps its last 64 KiB and says it was cut.
+  Bytes that aren't text, control codes and line breaks are escaped in JSON
+  and removed from `--text`. With many records, `--text` counts refusals by
+  `error.type` instead of listing each one; the JSON keeps them all.
+- **Mellifera never writes what it would flag.** Writers check every field
+  against this spec first, and a write retried after a race never lands
+  twice.
+
 **Later, only if real use asks:** `mellifera stats` across runs (first-try
 results by intelligence tier, which errors retries fix, effort against time
 taken), and writing the same records as OpenTelemetry's JSON (OTLP) so a run
