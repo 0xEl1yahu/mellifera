@@ -24,6 +24,7 @@ func plan(t *testing.T, form string) *Graph {
 		left, deps, hasDeps := strings.Cut(part, "<")
 		f := strings.Fields(left)
 		task := Task{ID: f[0], Title: f[0], Instructions: "Do it", Milestone: f[1], Effort: f[2], Intelligence: "low", DoneWhen: []string{"true"}}
+		task.Area = []string{"t/" + f[0] + "/"} // area is required: one of its own
 		if len(f) > 3 {
 			task.Area = strings.Split(f[3], ",")
 		}
@@ -107,9 +108,6 @@ func TestCompute(t *testing.T) {
 		{name: "the whole repo", form: "A M1 S .; B M1 S x/",
 			waves: "A | B", priority: "A B", critical: "A",
 			warnings: []string{"B: area: moved from wave 1 to wave 2: shares x/ with A"}},
-		{name: "the whole disk", form: "A M1 S /; B M1 S /x",
-			waves: "A | B", priority: "A B", critical: "A",
-			warnings: []string{"B: area: moved from wave 1 to wave 2: shares /x with A"}},
 		{name: "any of several areas", form: "A M1 S x/,y/; B M1 S z/,y/a.go",
 			waves: "A | B", priority: "A B", critical: "A",
 			warnings: []string{"B: area: moved from wave 1 to wave 2: shares y/a.go with A"}},
@@ -221,7 +219,7 @@ func TestFingerprintDefinition(t *testing.T) {
 	}
 	p := compute(t, plan(t, "T1 M1 S x/; T2 M2 L < T1"))
 	t1 := sum("tk_", `{"area":["x/"],"creates":[],"depends_on":[],"done_when":["true"],"effort":"S","id":"T1","instructions":"Do it","intelligence":"low","milestone":"M1","title":"T1"}`+"\n")
-	t2 := sum("tk_", `{"area":[],"creates":[],"depends_on":["T1"],"done_when":["true"],"effort":"L","id":"T2","instructions":"Do it","intelligence":"low","milestone":"M2","title":"T2"}`+"\n"+t1+"\n")
+	t2 := sum("tk_", `{"area":["t/T2/"],"creates":[],"depends_on":["T1"],"done_when":["true"],"effort":"L","id":"T2","instructions":"Do it","intelligence":"low","milestone":"M2","title":"T2"}`+"\n"+t1+"\n")
 	if got, want := prints(p), map[string]string{"T1": t1, "T2": t2}; !reflect.DeepEqual(got, want) {
 		t.Errorf("fingerprints = %v, want %v", got, want)
 	}

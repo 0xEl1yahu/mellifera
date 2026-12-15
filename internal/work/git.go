@@ -1,0 +1,78 @@
+// Package work holds everything that touches the repo: claims, worktrees,
+// merges and running checks. It is the only package that runs commands
+// (docs/SPEC.md, Architecture).
+package work
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+)
+
+var (
+	// ErrNoGit means git isn't installed (or isn't on PATH).
+	ErrNoGit = errors.New("git is not installed")
+	// ErrNotRepo means the directory isn't inside a git repository.
+	ErrNotRepo = errors.New("not a git repository")
+)
+
+// GitError is a git command that ran and failed.
+type GitError struct {
+	Args   []string // the arguments after "git"
+	Stderr string   // trimmed
+	Err    error    // usually an *exec.ExitError
+}
+
+func (e *GitError) Error() string {
+	return fmt.Sprintf("git %s: %v: %s", strings.Join(e.Args, " "), e.Err, e.Stderr)
+}
+
+func (e *GitError) Unwrap() error { return e.Err }
+
+// Git runs git in dir and returns its stdout with the trailing newline
+// removed.
+func Git(dir string, args ...string) (string, error) {
+	return GitWith(dir, nil, "", args...)
+}
+
+// GitWith is Git with extra environment ("KEY=value", added to the current
+// environment) and text fed to git's stdin.
+func GitWith(dir string, env []string, stdin string, args ...string) (string, error) {
+	// gc.auto=0 stops git from running a background gc under us. The repo's
+	// hooks and signing are for people's commits, not the ones mellifera makes
+	// (claims, worktrees, merges): a failing hook or a passphrase prompt must
+	// not break or hang a run. The task's own checks are its done_when.
+	full := append([]string{
+		"-c", "gc.auto=0",
+		"-c", "core.hooksPath=/dev/null",
+		"-c", "commit.gpgsign=false",
+	}, args...)
+	cmd := exec.Command("git", full...)
+	cmd.Dir = dir
+	// LC_ALL=C keeps git's messages the same on every machine.
+	cmd.Env = append(append(os.Environ(), "LC_ALL=C"), env...)
+	if stdin != "" {
+		cmd.Stdin = strings.NewReader(stdin)
+	}
+	var out, errb bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errb
+
+	if err := cmd.Run(); err != nil {
+		if errors.Is(err, exec.ErrNotFound) {
+			return "", ErrNoGit
+		}
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) {
+			return "", fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
+		}
+		ge := &GitError{Args: args, Stderr: strings.TrimSpace(errb.String()), Err: err}
+		if strings.Contains(ge.Stderr, "not a git repository") {
+			return "", fmt.Errorf("%w: %w", ErrNotRepo, ge)
+		}
+		return "", ge
+	}
+	return strings.TrimSuffix(out.String(), "\n"), nil
+}

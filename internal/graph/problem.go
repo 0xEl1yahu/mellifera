@@ -41,6 +41,7 @@ var (
 	ErrBadIntelligence     = errors.New("bad intelligence")
 	ErrEmptyDoneWhen       = errors.New("empty done_when")
 	ErrBadResources        = errors.New("bad resources")
+	ErrBadArea             = errors.New("bad area")
 
 	ErrDuplicateFingerprint = errors.New("duplicate fingerprint") // from Compute
 )

@@ -6,6 +6,7 @@ package graph
 import (
 	"fmt"
 	"io"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -175,6 +176,16 @@ func (c *checker) check() {
 				c.add(i, "resources.memory", ErrBadResources, "bad memory %q: want a whole number and a unit, like 512MiB or 2GiB", *r.Memory)
 			}
 		}
+		// Mellifera keeps parallel tasks apart, and lands them, by their area:
+		// a task with none could never land.
+		if len(t.Area) == 0 || slices.ContainsFunc(t.Area, blank) {
+			c.add(i, "area", ErrMissingField, "needs at least one path the task will change, and no empty ones")
+		}
+		for _, a := range t.Area {
+			if why := badArea(a); why != "" {
+				c.add(i, "area", ErrBadArea, "bad area path %q: %s", a, why)
+			}
+		}
 		if len(t.DoneWhen) == 0 || slices.ContainsFunc(t.DoneWhen, blank) {
 			c.add(i, "done_when", ErrEmptyDoneWhen, "needs at least one command that proves the task, and no empty ones")
 		}
@@ -203,6 +214,24 @@ func (c *checker) checkCycle(ids map[string]bool) {
 	if _, cycle := sortTasks(tasks); cycle != nil {
 		c.add(index[cycle[0]], "depends_on", ErrCycle, "cycle: %s (each depends on the next)", strings.Join(cycle, " → "))
 	}
+}
+
+// badArea says why an area path could never match a file in the repo, or ""
+// if it's fine. Paths are relative to the repo's root, as git prints them, and
+// match by folder: no patterns.
+func badArea(a string) string {
+	clean := path.Clean(strings.TrimSpace(a))
+	switch {
+	case blank(a):
+		return "" // reported as missing
+	case strings.HasPrefix(a, "/"):
+		return "use a path relative to the repo's root, without a leading /"
+	case clean == ".." || strings.HasPrefix(clean, "../"):
+		return "it leaves the repo"
+	case strings.ContainsAny(a, "*?["):
+		return "patterns aren't supported: name the folder or file"
+	}
+	return ""
 }
 
 func blank(s string) bool { return strings.TrimSpace(s) == "" }

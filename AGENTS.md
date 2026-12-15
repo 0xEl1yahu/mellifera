@@ -38,11 +38,14 @@ A claim without output isn't done.
 yes. Errors are typed and checked with `errors.Is` / `errors.As`, never by
 matching strings. Tests are table-driven.
 
-**R7 · Pure.** No network, no model calls, no files written, no state between
-calls. The same input always gives the same output.
+**R7 · Pure where it can be.** No network and no model calls, ever. `plan` and
+`next` write nothing and keep no state: the same input always gives the same
+output. Commands that change the repo keep its state in git references only,
+and nothing depends on the clock.
 
-**R8 · Three packages:** `cmd/mellifera` (thin), `internal/graph` (the core),
-`internal/render` (output). Ask before adding another.
+**R8 · Four packages:** `cmd/mellifera` (thin), `internal/graph` (the core),
+`internal/render` (output), `internal/work` (git, worktrees and checks: the
+only package that runs commands). Ask before adding another.
 
 ## Git
 
@@ -60,4 +63,4 @@ not check.
 - Anyone writes graph JSON by hand.
 - Infrastructure grows that real use hasn't asked for.
 - The output only works with one harness.
-- Mellifera starts deciding when work is done.
+- Mellifera judges the work itself, beyond running a task's own `done_when`.

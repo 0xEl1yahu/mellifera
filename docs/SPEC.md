@@ -37,10 +37,17 @@ always puts the thin slice's tasks first.
 - **The harness does the thinking; Mellifera does the structure.** No model
   calls, no API keys, no logins.
 - **Agnostic.** Any harness can call it; the output is plain JSON.
-- **Mellifera doesn't execute anything.** Dispatching, running and checking the
-  work stay with the harness.
-- **Pure.** No state, no network, no files written. The same input always gives
-  the same output, with ties broken by file order. Standard library only.
+- **Mellifera runs no agents.** Dispatching agents and doing the work stay with
+  the harness. Since slice 5, Mellifera does run two kinds of command: `git`,
+  to keep each task in its own worktree, and each task's own `done_when`, to
+  decide whether it may land (see "Worktrees, claims and checks").
+- **Pure where it can be.** `plan` and `next` keep no state, write nothing and
+  use no network: the same input always gives the same output, with ties broken
+  by file order. `start`, `land`, `release` and `clean` change the git repo,
+  and keep a run's state there, in git references, never in files of their own.
+  Standard library only.
+- **No time limits.** Nothing expires on a clock: a claim lasts until it's
+  landed or released, so results never depend on when a command runs.
 
 ## Input: what the harness writes
 
@@ -83,7 +90,7 @@ always puts the thin slice's tasks first.
 | `intelligence` | `low`, `standard` or `high`: tiers, not model names; each harness maps them to its own models |
 | `resources` | optional hints: `cpu` above 0, `memory` with units |
 | `creates` | what the task leaves behind (files, functions, endpoints) |
-| `area` | the paths the task touches; with `milestone`, this is "where it sits" |
+| `area` | the paths the task touches, at least one; required, because tasks are kept apart and landed by it; with `milestone`, this is "where it sits" |
 | `done_when` | at least one command that proves the task; the harness runs it, Mellifera never decides done |
 
 Unknown fields are refused.
@@ -101,6 +108,7 @@ Every problem is listed at once, and nothing partial is returned. Refuse:
 - an undeclared milestone;
 - a bad `effort` or `intelligence` value;
 - an empty `done_when`;
+- a missing or empty `area`, or an empty path in it;
 - bad `resources`;
 - two tasks with the same fingerprint.
 
@@ -211,6 +219,111 @@ Exit codes are the same as for `plan`: 0 for valid input, 1 for invalid input
 (with `ok: false` and the errors, as in `plan`). An ID that isn't in the plan,
 or one given two statuses, is a usage error: exit 2, with a message on stderr.
 
+## Worktrees, claims and checks (slices 5 to 7)
+
+Tasks that run side by side each get their own git worktree, so no two agents
+edit the same folder. Mellifera enforces how work gets in and out of them.
+
+### Claims
+
+A task is claimed before anyone works on it. The claim is a git reference,
+`refs/mellifera/<plan_id>/<hex of the ID>` (IDs may hold characters git
+refuses in a name), which git creates only if it doesn't exist
+yet, in one step: if two agents claim the same task at once, exactly one wins.
+It points to a chain of commits, one per event (claimed, landed, released),
+each holding a JSON record:
+
+| Field | Meaning |
+|---|---|
+| `task`, `fingerprint` | The task, and its fingerprint when claimed |
+| `agent` | The name given with `--agent` |
+| `worktree`, `branch` | Where the work happens |
+| `attempt` | 1 for the first try, 2 for the retry |
+| `state` | `claimed`, `landed`, `failed` or `released` |
+| `reason` | Why an attempt ended: `check failed`, `conflict`, `outside area`, `agent failed`, `out of credits`, `blocked by` another task |
+| `error` | What caused it: the failing command and the last 64 KiB of its output, the conflicting files, or the files outside the area |
+
+The chain is the task's history: every attempt, and the exact error it ended
+on, survives the run.
+
+### Commands
+
+```
+mellifera start FILE ID --agent NAME     claim a task and create its worktree
+mellifera land FILE ID --agent NAME      check it, merge it, remove its worktree
+mellifera release FILE ID --agent NAME --reason REASON [--error TEXT] [--force]
+mellifera clean FILE [--force]           remove what crashed runs left behind
+```
+
+- **`start`** refuses if the task is claimed by another agent, if any task it
+  depends on hasn't landed, if it's in a failed task's `leads_to`, if it has
+  used both attempts, or if another plan's claimed task shares its `area`. It
+  creates the run's branch, `mellifera-work/<plan_id>/run`, from the current commit
+  if it doesn't exist yet, then the task's branch, `mellifera-work/<plan_id>/<hex of
+  the ID>`, and its worktree from the run's branch. Worktrees live in
+  `.mellifera/` at the repo's root, which holds a `.gitignore` that ignores
+  everything in it, so the main folder stays clean and nothing is written
+  outside the repo. (Not inside `.git`: many test tools skip that folder.)
+  The same agent starting the same task again gets the same worktree back.
+- **`land`**, by the agent holding the claim only, one land of a task at a
+  time (a second is refused while one runs, and told once it has landed):
+  1. commits anything uncommitted in the worktree;
+  2. refuses if any changed file is outside the task's `area`
+     (`outside area`);
+  3. merges the task into a temporary copy of the run's branch, refusing on a
+     conflict (`conflict`);
+  4. runs every `done_when` command there, in order, and refuses on the first
+     that exits with anything but 0 (`check failed`);
+  5. moves the run's branch to the merge, only if it hasn't moved since step 3;
+     if it has, starts again from step 3;
+  6. records `landed`, and removes the worktree and the task's branch.
+  A refusal records `failed` with its reason and error, leaves the run's branch
+  untouched, and keeps the worktree for inspection. The branch only moves in
+  step 5, in one step, so an interrupted `land` changes nothing.
+- **`release`** gives a claim up, by its holder, or by anyone with `--force`;
+  the record says who forced it. `agent failed` uses up the attempt.
+  `out of credits` and `blocked by` don't: the task can be claimed again as the
+  same attempt.
+- **`clean`** removes the worktrees of landed and released tasks. It keeps one
+  with unlanded work unless given `--force`.
+- **`next`** reads the claims: a landed task counts as passed, a claimed one as
+  running, and a task that has used both attempts as failed. The `--passed`,
+  `--running` and `--failed` flags stay, for harnesses that don't use
+  worktrees. Its output adds `claims`: each claimed task's ID, agent, attempt
+  and worktree.
+
+Exit codes add 3: refused by a claim, an attempt limit or a check. The reason is
+on stdout as JSON, in the same shape as `errors`, so the harness can act on it.
+
+### What this can't enforce
+
+- An agent editing the main folder instead of its worktree. `start` and `land`
+  refuse when the main folder has uncommitted changes inside the task's area,
+  but changes elsewhere go unseen.
+- An agent giving another's name with `--agent`. Claims stop accidents, not
+  deliberate misuse.
+- A harness that never calls `start` and `land`.
+
+### Slices
+
+- **5 · Start and land:** claims, `start`, `land` with the area check, the
+  checks and the merge. Tests first: two agents claiming one task at once, and
+  one agent landing another's task.
+- **6 · Retries and cleanup:** `release`, attempts and errors, retries in a
+  fresh worktree, `clean`, `next` reading claims. Tests first: an agent failing
+  midway, and an out-of-credits release not using up the attempt. Also from
+  slice 5's review:
+  - **Editing the plan mid-run loses its claims.** Claims are keyed by
+    `plan_id`, which changes when any task does. Decide what a run is keyed
+    by, so unchanged tasks keep their claims.
+  - **`start`'s area check across plans** (refuse a task whose `area`
+    overlaps another plan's claimed task) isn't built yet.
+  - **A land that crashes** leaves its landing lock behind
+    (`refs/mellifera-landing/...`), and the task can't land until `clean`
+    removes it.
+- **7 · Instructions:** the harness uses worktrees, switches provider when one
+  runs out, and a live run with tasks side by side.
+
 ## Architecture
 
 - `cmd/mellifera` is thin: it reads the arguments and input, calls the steps
@@ -219,6 +332,8 @@ or one given two statuses, is a usage error: exit 2, with a message on stderr.
   everything in the table above, and the rule for what `next` starts.
 - `internal/render` holds the output JSON shapes (for `plan` and `next`) and the
   `--text` table.
+- `internal/work` holds everything that touches the repo: claims, worktrees,
+  merges and running checks. It's the only package that runs commands.
 
 ## How Eli uses it, end to end
 
@@ -243,17 +358,18 @@ Steps 4 to 6 belong to the harness and are taught by the instructions file
 
 ## Never in `mellifera`
 
-Running agents, containers, network walls, credentials, branches, merges,
-retries, run state, resume, calling a model. Where a harness needs one of
-these, the instructions file teaches the harness to do it; `mellifera` stays
-pure. Not built yet, and only if real use asks: a UI, an MCP server.
+Running agents, containers, network walls, credentials, calling a model or
+choosing one, switching providers. Where a harness needs one of these, the
+instructions file teaches the harness to do it. Not built yet, and only if real
+use asks: a UI, an MCP server.
 
 ## Anti-goals (a failure even if it technically works)
 
 - Anyone writes the graph JSON by hand.
 - It grows infrastructure that real use hasn't asked for.
 - Its output only works with one harness.
-- It starts deciding when work is done.
+- It judges the work itself. It decides a task may land only by running that
+  task's own `done_when`.
 
 ## Where it stands (15 Dec 2026)
 

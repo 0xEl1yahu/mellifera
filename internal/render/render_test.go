@@ -126,7 +126,7 @@ func jsonEqual(t *testing.T, a, b any) bool {
 // Empty lists are [], never null, so a harness can loop over them unchecked.
 func TestNoNulls(t *testing.T) {
 	const least = `{"version":1,"plan":"p","milestones":[{"id":"M1"}],"tasks":[
-		{"id":"T1","title":"t","instructions":"i","milestone":"M1","effort":"S","intelligence":"low","done_when":["true"]}]}`
+		{"id":"T1","title":"t","instructions":"i","milestone":"M1","effort":"S","intelligence":"low","area":["x/"],"done_when":["true"]}]}`
 	var b bytes.Buffer
 	if err := JSON(&b, plan(t, least)); err != nil {
 		t.Fatal(err)

@@ -2,6 +2,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/0xEl1yahu/mellifera/internal/graph"
 	"github.com/0xEl1yahu/mellifera/internal/render"
+	"github.com/0xEl1yahu/mellifera/internal/work"
 )
 
 const version = "0.1.0"
@@ -24,11 +26,18 @@ const usage = `Mellifera turns a plan's tasks into a task DAG.
   mellifera next [FILE | -] [--passed IDS] [--running IDS] [--failed IDS]
                       what to start now, given where the work stands;
                       IDS is a comma-separated list of task IDs
+  mellifera start FILE ID --agent NAME
+                      claim a task and make its worktree;
+                      prints the worktree and branch as JSON
+  mellifera land FILE ID --agent NAME
+                      check the task, merge it into the run's branch and
+                      remove its worktree
   mellifera version   print the version
   mellifera help      print this
 
 Exit codes: 0 valid, 1 invalid (the problems are on stdout, as JSON),
-2 can't run (the reason is on stderr).
+2 can't run (the reason is on stderr), 3 refused by start or land
+(the reason is on stdout, as JSON).
 `
 
 // Exit codes, from docs/SPEC.md.
@@ -36,6 +45,7 @@ const (
 	exitOK      = 0
 	exitInvalid = 1
 	exitUsage   = 2
+	exitRefused = 3
 )
 
 func main() {
@@ -70,6 +80,16 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return usageError("%v", err)
 		}
 		code, err := next(file, st, stdin, stdout)
+		if err != nil {
+			fmt.Fprintln(stderr, "mellifera:", err)
+		}
+		return code
+	case "start", "land":
+		file, id, agent, err := workArgs(cmd, rest)
+		if err != nil {
+			return usageError("%v", err)
+		}
+		code, err := startOrLand(cmd, file, id, agent, stdin, stdout)
 		if err != nil {
 			fmt.Fprintln(stderr, "mellifera:", err)
 		}
@@ -223,4 +243,128 @@ func next(file string, st map[string]graph.TaskStatus, stdin io.Reader, stdout i
 		return exitUsage, err
 	}
 	return exitOK, nil
+}
+
+// workArgs reads start's and land's arguments: a file, a task ID and --agent.
+// As in plan, the flag may come before or after them.
+func workArgs(cmd string, args []string) (file, id, agent string, err error) {
+	var positional []string
+	seen := false
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--agent":
+			if seen {
+				return "", "", "", fmt.Errorf("--agent given twice")
+			}
+			seen = true
+			if i+1 == len(args) || args[i+1] == "" || strings.HasPrefix(args[i+1], "--") {
+				return "", "", "", fmt.Errorf("--agent needs a name")
+			}
+			i++
+			agent = args[i]
+		case a != "-" && strings.HasPrefix(a, "-"):
+			return "", "", "", fmt.Errorf("unknown flag %q", a)
+		default:
+			positional = append(positional, a)
+		}
+	}
+	switch {
+	case len(positional) > 2:
+		return "", "", "", fmt.Errorf("%s takes a file and one task ID", cmd)
+	case len(positional) < 2 || positional[0] == "" || positional[1] == "":
+		return "", "", "", fmt.Errorf("%s needs a file and a task ID", cmd)
+	case !seen:
+		return "", "", "", fmt.Errorf("%s needs --agent NAME", cmd)
+	}
+	return positional[0], positional[1], agent, nil
+}
+
+// refusals say which field of a task refused it, for each reason start or
+// land can turn a task down.
+var refusals = []struct {
+	err   error
+	field string
+}{
+	{work.ErrUnknownTask, "id"},
+	{work.ErrNoCommits, "repo"},
+	{work.ErrNotReady, "depends_on"},
+	{work.ErrDirtyArea, "area"},
+	{work.ErrOutsideArea, "area"},
+	{work.ErrClaimed, "claim"},
+	{work.ErrNotHolder, "claim"},
+	{work.ErrNotClaimed, "claim"},
+	{work.ErrPlanChanged, "fingerprint"},
+	{work.ErrWrongBranch, "branch"},
+	{work.ErrAlreadyLanded, "claim"},
+	{work.ErrLandRunning, "claim"},
+	{work.ErrConflict, "merge"},
+	{work.ErrCheckFailed, "done_when"},
+}
+
+// startOrLand reads a plan and starts or lands one task in the repo around the
+// current directory. A refusal is a normal result, with its own exit code; an
+// error means it couldn't run.
+func startOrLand(cmd, file, id, agent string, stdin io.Reader, stdout io.Writer) (int, error) {
+	_, p, problems, err := loadPlan(file, stdin)
+	if err == nil && len(problems) > 0 {
+		if err = render.Problems(stdout, problems); err != nil {
+			return exitUsage, err
+		}
+		return exitInvalid, nil
+	}
+	if err != nil {
+		return exitUsage, err
+	}
+	repo, err := os.Getwd()
+	if err != nil {
+		return exitUsage, err
+	}
+
+	var worktree, branch string
+	if cmd == "start" {
+		worktree, err = work.Start(repo, p, id, agent)
+		if err == nil {
+			branch, err = claimBranch(repo, p.ID, id)
+		}
+	} else {
+		err = work.Land(repo, p, id, agent)
+	}
+	if err != nil {
+		// Not being able to run git isn't a refusal, even where a refusal
+		// wraps it (no commits).
+		if errors.Is(err, work.ErrNoGit) || errors.Is(err, work.ErrNotRepo) {
+			return exitUsage, err
+		}
+		for _, r := range refusals {
+			if errors.Is(err, r.err) {
+				if err := render.Refused(stdout, id, r.field, err.Error()); err != nil {
+					return exitUsage, err
+				}
+				return exitRefused, nil
+			}
+		}
+		return exitUsage, err
+	}
+	if cmd == "start" {
+		err = render.Started(stdout, id, worktree, branch)
+	} else {
+		err = render.Landed(stdout, id)
+	}
+	if err != nil {
+		return exitUsage, err
+	}
+	return exitOK, nil
+}
+
+// claimBranch is the task's branch, as its claim records it.
+func claimBranch(repo, planID, id string) (string, error) {
+	h, err := work.History(repo, planID, id)
+	if err != nil {
+		return "", err
+	}
+	if len(h) == 0 {
+		return "", fmt.Errorf("task %q has no claim after start", id)
+	}
+	return h[len(h)-1].Branch, nil
 }
