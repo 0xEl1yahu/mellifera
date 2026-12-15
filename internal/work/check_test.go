@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestRunChecks(t *testing.T) {
@@ -91,5 +92,26 @@ func TestRunChecksKilled(t *testing.T) {
 	}
 	if f == nil || f.ExitCode != 128+9 || !strings.Contains(f.Output, "before") || !strings.Contains(f.Output, "signal") {
 		t.Fatalf("failure = %+v, want exit 137 with the output and the signal", f)
+	}
+}
+
+// A check that leaves a background process behind (a test database, a server)
+// has still finished when its shell exits: RunChecks must not wait for that
+// process to close the output.
+func TestRunChecksBackgroundProcess(t *testing.T) {
+	done := make(chan struct{})
+	var f *CheckFailure
+	var err error
+	go func() {
+		defer close(done)
+		f, err = RunChecks(t.TempDir(), []string{"(sleep 30 &); echo started; true"})
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("RunChecks still waiting 10s after the check exited")
+	}
+	if f != nil || err != nil {
+		t.Fatalf("got %+v, %v; want a pass", f, err)
 	}
 }

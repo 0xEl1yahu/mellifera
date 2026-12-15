@@ -5,11 +5,16 @@ import (
 	"fmt"
 	"os/exec"
 	"syscall"
+	"time"
 )
 
 // MaxCheckOutput is how much of a failing command's output is kept: the last
 // 64 KiB.
 const MaxCheckOutput = 64 << 10
+
+// outputGrace is how long, after a check's shell exits, its output is still
+// read. It isn't a limit on the check itself: checks have none.
+const outputGrace = time.Second
 
 // CheckFailure is the first command that exited non-zero.
 type CheckFailure struct {
@@ -29,8 +34,12 @@ func RunChecks(dir string, commands []string) (*CheckFailure, error) {
 		cmd.Dir = dir
 		cmd.Stdout = tail
 		cmd.Stderr = tail
+		// A background process the check started (a test database, a
+		// server) can hold the output open after the shell exits. Once the
+		// shell has exited, stop waiting for it: the check is over.
+		cmd.WaitDelay = outputGrace
 		err := cmd.Run()
-		if err == nil {
+		if err == nil || errors.Is(err, exec.ErrWaitDelay) {
 			continue
 		}
 		var exit *exec.ExitError
