@@ -491,8 +491,8 @@ can be opened in a trace viewer.
 
 ### Known gaps after slice 6
 
-Found while slice 6 ran through Mellifera's own worktrees. Each is small and
-should be patched as development goes on:
+Found while slice 6 ran through Mellifera's own worktrees. All but one were
+fixed before slice 7 (the fixes' pull request lists each):
 
 - **Areas miss the tests of other files.** `plan` now warns when an area lists
   `x.go` but not `x_test.go`. A change to a shared type can still need a test
