@@ -22,6 +22,7 @@ func newOnePlan(t *testing.T) string {
 	if err := os.WriteFile(file, []byte(one), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	approvePlan(t, "r1", one)
 	return file
 }
 
@@ -47,19 +48,19 @@ type logOut struct {
 }
 
 func TestRetryAndLog(t *testing.T) {
-	file := newOnePlan(t)
+	newOnePlan(t)
 	id := []string{"--run", "r1", "--agent", "s1", "--harness", "codex", "--model", "m1"}
 	with := func(args ...string) []string { return append(args, id...) }
 
-	code, start1, stderr := runWork(t, with("start", file, "T1")...)
+	code, start1, stderr := runWork(t, with("start", "T1")...)
 	if code != 0 {
 		t.Fatalf("start: %d %s", code, stderr)
 	}
 	// No file yet: the check fails and the attempt is used.
-	if code, out, _ := runWork(t, with("land", file, "T1")...); code != 3 || out.Errors[0].Field != "done_when" {
+	if code, out, _ := runWork(t, with("land", "T1")...); code != 3 || out.Errors[0].Field != "done_when" {
 		t.Fatalf("first land: %d %+v", code, out)
 	}
-	code, start2, stderr := runWork(t, with("start", file, "T1")...)
+	code, start2, stderr := runWork(t, with("start", "T1")...)
 	if code != 0 {
 		t.Fatalf("second start: %d %s", code, stderr)
 	}
@@ -69,11 +70,11 @@ func TestRetryAndLog(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(start2.Worktree, "src", "new.txt"), []byte("x\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if code, out, stderr := runWork(t, with("land", file, "T1")...); code != 0 {
+	if code, out, stderr := runWork(t, with("land", "T1")...); code != 0 {
 		t.Fatalf("second land: %d %+v %s", code, out, stderr)
 	}
 
-	code, stdout, stderr := runRaw("log", file, "--run", "r1")
+	code, stdout, stderr := runRaw("log", "--run", "r1")
 	if code != 0 {
 		t.Fatalf("log: %d %s", code, stderr)
 	}
@@ -91,16 +92,16 @@ func TestRetryAndLog(t *testing.T) {
 		}
 	}
 
-	code, text, _ := runRaw("log", file, "--run", "r1", "--text")
+	code, text, _ := runRaw("log", "--run", "r1", "--text")
 	if code != 0 || !strings.Contains(text, "failure") || !strings.Contains(text, "success") || !strings.Contains(text, "s1") {
 		t.Errorf("log --text: %d\n%s", code, text)
 	}
 }
 
 func TestReleaseCleanNext(t *testing.T) {
-	file := newOnePlan(t)
+	newOnePlan(t)
 	run := func(cmd string, a ...string) []string {
-		return append([]string{cmd, file, "T1", "--run", "r1", "--harness", "h"}, a...)
+		return append([]string{cmd, "T1", "--run", "r1", "--harness", "h"}, a...)
 	}
 
 	code, start, stderr := runWork(t, run("start", "--agent", "a")...)
@@ -109,7 +110,7 @@ func TestReleaseCleanNext(t *testing.T) {
 	}
 
 	// next --run lists the claim, and the task isn't offered again.
-	code, stdout, _ := runRaw("next", file, "--run", "r1")
+	code, stdout, _ := runRaw("next", "--run", "r1")
 	var n struct {
 		Run    []string
 		Claims []struct{ Task, Agent, Worktree string }
@@ -132,7 +133,7 @@ func TestReleaseCleanNext(t *testing.T) {
 	}
 
 	// Clean keeps what's running.
-	code, stdout, _ = runRaw("clean", file, "--run", "r1")
+	code, stdout, _ = runRaw("clean", "--run", "r1")
 	var c struct {
 		OK      bool
 		Removed []struct{ Path, Why string }
@@ -158,7 +159,7 @@ func TestReleaseCleanNext(t *testing.T) {
 	if code, _, stderr := runWork(t, run("start", "--agent", "b")...); code != 0 {
 		t.Fatalf("start after release: %d %s", code, stderr)
 	}
-	_, stdout, _ = runRaw("log", file, "--run", "r1")
+	_, stdout, _ = runRaw("log", "--run", "r1")
 	var l logOut
 	if err := json.Unmarshal([]byte(stdout), &l); err != nil {
 		t.Fatal(err)
@@ -171,25 +172,25 @@ func TestReleaseCleanNext(t *testing.T) {
 }
 
 func TestRunCommandArgs(t *testing.T) {
-	file := newOnePlan(t)
+	newOnePlan(t)
 	tests := []struct {
 		name string
 		args []string
 	}{
-		{"next --run with --passed", []string{"next", file, "--run", "r1", "--passed", "T1"}},
-		{"next --run with --failed", []string{"next", file, "--run", "r1", "--failed", "T1"}},
-		{"next --run with --running", []string{"next", file, "--run", "r1", "--running", "T1"}},
-		{"next --run with no name", []string{"next", file, "--run"}},
-		{"release without reason", []string{"release", file, "T1", "--run", "r1", "--agent", "a", "--harness", "h"}},
-		{"release without agent", []string{"release", file, "T1", "--run", "r1", "--harness", "h", "--reason", "released"}},
-		{"release without id", []string{"release", file, "--run", "r1", "--agent", "a", "--harness", "h", "--reason", "released"}},
-		{"clean without run", []string{"clean", file}},
-		{"clean with an ID", []string{"clean", file, "T1", "--run", "r1"}},
-		{"clean --text", []string{"clean", file, "--run", "r1", "--text"}},
-		{"log without run", []string{"log", file}},
-		{"log --force", []string{"log", file, "--run", "r1", "--force"}},
-		{"log bad run name", []string{"log", file, "--run", "a b/.."}},
-		{"start --force", []string{"start", file, "T1", "--run", "r1", "--agent", "a", "--harness", "h", "--force"}},
+		{"next --run with --passed", []string{"next", "--run", "r1", "--passed", "T1"}},
+		{"next --run with --failed", []string{"next", "--run", "r1", "--failed", "T1"}},
+		{"next --run with --running", []string{"next", "--run", "r1", "--running", "T1"}},
+		{"next --run with no name", []string{"next", "--run"}},
+		{"release without reason", []string{"release", "T1", "--run", "r1", "--agent", "a", "--harness", "h"}},
+		{"release without agent", []string{"release", "T1", "--run", "r1", "--harness", "h", "--reason", "released"}},
+		{"release without id", []string{"release", "--run", "r1", "--agent", "a", "--harness", "h", "--reason", "released"}},
+		{"clean without run", []string{"clean"}},
+		{"clean with an ID", []string{"clean", "T1", "--run", "r1"}},
+		{"clean --text", []string{"clean", "--run", "r1", "--text"}},
+		{"log without run", []string{"log"}},
+		{"log --force", []string{"log", "--run", "r1", "--force"}},
+		{"log bad run name", []string{"log", "--run", "a b/.."}},
+		{"start --force", []string{"start", "T1", "--run", "r1", "--agent", "a", "--harness", "h", "--force"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -203,9 +204,9 @@ func TestRunCommandArgs(t *testing.T) {
 func TestRunCommandsHelp(t *testing.T) {
 	_, help, _ := runRaw("help")
 	for _, want := range []string{
-		"mellifera release FILE ID --run NAME --agent ID --harness NAME --reason TYPE",
-		"[--error TEXT] [--worker NAME] [--provider NAME]", "mellifera clean FILE --run NAME [--force]",
-		"mellifera log FILE --run NAME [--text]", "mellifera next [FILE | -] --run NAME",
+		"mellifera release ID --run NAME --agent ID --harness NAME --reason TYPE",
+		"[--error TEXT] [--worker NAME] [--provider NAME]", "mellifera clean --run NAME [--force]",
+		"mellifera log --run NAME [--text]", "mellifera next --run NAME",
 	} {
 		if !strings.Contains(help, want) {
 			t.Errorf("help lacks %q", want)
@@ -216,17 +217,17 @@ func TestRunCommandsHelp(t *testing.T) {
 // Who's running can come from the environment, set once per session, so
 // every command needn't repeat it. A flag still wins.
 func TestWhoFromEnvironment(t *testing.T) {
-	file := newWorkRepo(t)
+	newWorkRepo(t)
 	for k, v := range map[string]string{
 		"MELLIFERA_RUN": "r1", "MELLIFERA_AGENT": "env-session", "MELLIFERA_HARNESS": "codex",
 		"MELLIFERA_WORKER": "w1", "MELLIFERA_PROVIDER": "openai", "MELLIFERA_MODEL": "env-model",
 	} {
 		t.Setenv(k, v)
 	}
-	if code, _, stderr := runRaw("start", file, "T1", "--model", "flag-model"); code != 0 {
+	if code, _, stderr := runRaw("start", "T1", "--model", "flag-model"); code != 0 {
 		t.Fatalf("start with only the environment: exit %d, %s", code, stderr)
 	}
-	code, out, stderr := runRaw("log", file)
+	code, out, stderr := runRaw("log")
 	if code != 0 {
 		t.Fatalf("log: exit %d, %s", code, stderr)
 	}
@@ -241,10 +242,10 @@ func TestWhoFromEnvironment(t *testing.T) {
 // start needs a model and a provider: the record of who did the work is
 // only useful if it says which model did it.
 func TestStartNeedsModel(t *testing.T) {
-	file := newWorkRepo(t)
+	newWorkRepo(t)
 	t.Setenv("MELLIFERA_MODEL", "")
 	t.Setenv("MELLIFERA_PROVIDER", "")
-	base := []string{"start", file, "T1", "--run", "r1", "--agent", "a", "--harness", "h"}
+	base := []string{"start", "T1", "--run", "r1", "--agent", "a", "--harness", "h"}
 	for name, extra := range map[string][]string{
 		"no model":    {"--provider", "p"},
 		"no provider": {"--model", "m"},
@@ -258,9 +259,9 @@ func TestStartNeedsModel(t *testing.T) {
 // A claim with an unreadable record is refused (exit 3, field claim), with
 // a pointer to mellifera log, not failed with a parse error.
 func TestUnreadableClaimRefused(t *testing.T) {
-	file := newWorkRepo(t)
+	newWorkRepo(t)
 	id := []string{"--run", "r1", "--agent", "a", "--harness", "h"}
-	if code, _, stderr := runRaw(append([]string{"start", file, "T1"}, id...)...); code != 0 {
+	if code, _, stderr := runRaw(append([]string{"start", "T1"}, id...)...); code != 0 {
 		t.Fatalf("start: exit %d, %s", code, stderr)
 	}
 	ref := "refs/mellifera/r1/" + hex.EncodeToString([]byte("T1"))
@@ -274,26 +275,23 @@ func TestUnreadableClaimRefused(t *testing.T) {
 	tip := git("rev-parse", ref)
 	bad := git("-c", "user.name=t", "-c", "user.email=t@t", "commit-tree", git("rev-parse", tip+"^{tree}"), "-p", tip, "-m", "{oops")
 	git("update-ref", ref, bad)
-	code, out, _ := runRaw(append([]string{"land", file, "T1"}, id...)...)
+	code, out, _ := runRaw(append([]string{"land", "T1"}, id...)...)
 	if code != 3 || !strings.Contains(out, `"field": "claim"`) || !strings.Contains(out, "mellifera log") {
 		t.Errorf("land: exit %d, %s; want exit 3, field claim, pointing at mellifera log", code, out)
 	}
 }
 
-// A bad run name is a usage error before anything else, even when the plan
-// is invalid too.
+// A bad run name is a usage error before anything else, even outside a
+// repo.
 func TestBadRunBeforePlan(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "bad.json")
-	if err := os.WriteFile(file, []byte(`{"version": 9}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	t.Chdir(t.TempDir())
 	for _, cmd := range []string{"start", "land"} {
-		code, _, stderr := runRaw(cmd, file, "T1", "--run", "../up", "--agent", "a", "--harness", "h")
+		code, _, stderr := runRaw(cmd, "T1", "--run", "../up", "--agent", "a", "--harness", "h")
 		if code != 2 || !strings.Contains(stderr, "run") {
 			t.Errorf("%s: exit %d, %q; want 2 naming the run", cmd, code, stderr)
 		}
 	}
-	if code, _, _ := runRaw("log", file, "--run", "a..b"); code != 2 {
+	if code, _, _ := runRaw("log", "--run", "a..b"); code != 2 {
 		t.Errorf("log: exit %d, want 2", code)
 	}
 }
@@ -301,14 +299,14 @@ func TestBadRunBeforePlan(t *testing.T) {
 // land checks --harness as start does, and release takes the worker,
 // provider and model.
 func TestFlagsEven(t *testing.T) {
-	file := newWorkRepo(t)
-	if code, _, _ := runRaw("land", file, "T1", "--run", "r1", "--agent", "a", "--harness", "a/b"); code != 2 {
+	newWorkRepo(t)
+	if code, _, _ := runRaw("land", "T1", "--run", "r1", "--agent", "a", "--harness", "a/b"); code != 2 {
 		t.Errorf("land with a bad harness: exit %d, want 2", code)
 	}
-	if code, _, stderr := runRaw("start", file, "T1", "--run", "r1", "--agent", "a", "--harness", "h"); code != 0 {
+	if code, _, stderr := runRaw("start", "T1", "--run", "r1", "--agent", "a", "--harness", "h"); code != 0 {
 		t.Fatalf("start: exit %d, %s", code, stderr)
 	}
-	code, _, stderr := runRaw("release", file, "T1", "--run", "r1", "--agent", "a", "--harness", "h",
+	code, _, stderr := runRaw("release", "T1", "--run", "r1", "--agent", "a", "--harness", "h",
 		"--reason", "out-of-credits", "--worker", "w", "--provider", "openai", "--model", "gpt-6")
 	if code != 0 {
 		t.Errorf("release with worker, provider and model: exit %d, %s", code, stderr)

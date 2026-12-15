@@ -1,0 +1,41 @@
+{
+  "ok": true,
+  "run": [
+    "T3"
+  ],
+  "skip": [],
+  "done": false,
+  "claims": [
+    {
+      "task": "T1",
+      "agent": "claude-code-r1",
+      "attempt": 1,
+      "worktree": "/repo/.mellifera/r1/5431"
+    }
+  ],
+  "actions": [
+    {
+      "task": "T1",
+      "do": "land",
+      "why": "running, attempt 1 of 2: land once its subagent says it's finished",
+      "commands": [
+        "mellifera land T1 --run r1"
+      ]
+    },
+    {
+      "task": "T2",
+      "do": "retry",
+      "why": "check-failed, attempt 1 of 2",
+      "commands": [
+        "mellifera start T2 --run r1",
+        "mellifera brief T2 --run r1"
+      ]
+    },
+    {
+      "task": "T4",
+      "do": "skip",
+      "why": "not started, downstream of failed task T2",
+      "commands": []
+    }
+  ]
+}

@@ -49,6 +49,7 @@ const (
 	ErrorTypePlanChanged         ErrorType = "plan-changed"
 	ErrorTypeAreaInOtherRun      ErrorType = "area-in-other-run"
 	ErrorTypeRunBranchCheckedOut ErrorType = "run-branch-checked-out"
+	ErrorTypeNotApproved         ErrorType = "not-approved" // the run has no approved plan yet
 	// land landed but couldn't clean up (WARN), and a claim forced away (INFO).
 	ErrorTypeCleanupFailed ErrorType = "cleanup-failed"
 	ErrorTypeForced        ErrorType = "forced"
@@ -76,6 +77,7 @@ var logTypes = map[ErrorType]Severity{
 	ErrorTypePlanChanged:         SeverityWarn,
 	ErrorTypeAreaInOtherRun:      SeverityWarn,
 	ErrorTypeRunBranchCheckedOut: SeverityWarn,
+	ErrorTypeNotApproved:         SeverityWarn,
 	ErrorTypeCleanupFailed:       SeverityWarn,
 	ErrorTypeCrashed:             SeverityError,
 	ErrorTypeForced:              SeverityInfo,
@@ -184,6 +186,8 @@ var attributes = map[string]bool{
 	"mellifera.intelligence":     true,
 	"mellifera.task.fingerprint": true,
 	"mellifera.plan.id":          true,
+	"mellifera.plan.version":     true,
+	"mellifera.approved_by":      true,
 	"mellifera.worktree.path":    true,
 	"vcs.ref.head.name":          true,
 	"mellifera.base.revision":    true,
@@ -224,7 +228,7 @@ func (r LogRecord) check(run string) error {
 			return bad("attribute %q is empty", k)
 		}
 	}
-	if isResource(r) || isStep(r) {
+	if isResource(r) || isStep(r) || isApproval(r) {
 		return nil // the records without an error.type
 	}
 	e := ErrorType(r.Attributes["error.type"])
@@ -241,6 +245,28 @@ func (r LogRecord) check(run string) error {
 		}
 	}
 	return nil
+}
+
+// isApproval reports whether r records an approval of the run's plan: an
+// INFO record that, like the resource record, has no error.type.
+func isApproval(r LogRecord) bool {
+	return r.Attributes["mellifera.approved_by"] != "" && r.Attributes["error.type"] == "" &&
+		r.SeverityNumber == SeverityInfo
+}
+
+// ApprovalRecord is the log record of version v of run's plan being
+// approved (docs/SPEC.md, approve), tied to the run's own span.
+func ApprovalRecord(run string, v PlanVersion) LogRecord {
+	return LogRecord{
+		SeverityNumber: SeverityInfo, SeverityText: "INFO",
+		TraceID: TraceID(run), SpanID: TraceID(run),
+		Attributes: map[string]string{
+			"mellifera.plan.id":      v.PlanID,
+			"mellifera.plan.version": strconv.Itoa(v.Version),
+			"mellifera.approved_by":  v.ApprovedBy,
+		},
+		Body: fmt.Sprintf("plan version %d (%s) approved by %s", v.Version, v.PlanID, v.ApprovedBy),
+	}
 }
 
 // logRef is the run's log chain. Task refs are hex, which has no '_', so
