@@ -22,7 +22,9 @@ prefixes `pl_` and `tk_`.
 the current slice forward, and touch only the files it needs. No drive-by
 refactors, renames or reformatting.
 
-**R4 · Thin slice first, one slice at a time, in build order.** Don't build
+**R4 · Thin slice first, one slice at a time, in build order.** Mellifera's
+own thin slice is built and has been tried once (`docs/SPEC.md`, "Where it
+stands"); each new feature starts with its own thin slice. Don't build
 ahead. No field, flag or option without code that reads it and a test. If a
 slice won't fit in one PR Eli can review in one sitting, stop and ask.
 
@@ -56,6 +58,6 @@ not check.
 ## Anti-goals (stop if work drifts towards any of these)
 
 - Anyone writes graph JSON by hand.
-- Infrastructure grows before the thin slice is in real use.
+- Infrastructure grows that real use hasn't asked for.
 - The output only works with one harness.
 - Mellifera starts deciding when work is done.

@@ -1,6 +1,8 @@
 # Mellifera: spec (a task DAG for any harness)
 
-Status: design approved by Eli, 15 Dec 2026. This file and the Notion page
+Status: design approved by Eli, 15 Dec 2026. The thin slice (slices 0 to 3)
+is built and has been tried once, and `next` was added after it (see "Where
+it stands"). This file and the Notion page
 "Mellifera — spec (task DAG for any harness)" say the same thing. If they ever
 disagree, stop and ask. The build order lives in Notion:
 "Build order — v3 (thin slice)".
@@ -20,8 +22,9 @@ hands back a task graph (a DAG). For each task, the graph says:
 - where it sits;
 - how important it is to clear first.
 
-The harness then hands the tasks to its own agents or subagents, wave by
-wave. **Mellifera never runs an agent.**
+The harness then hands the tasks to its own agents or subagents, starting
+each one as soon as the tasks it depends on have passed. **Mellifera never runs
+an agent.**
 
 ## The principle
 
@@ -109,7 +112,7 @@ backwards. Storing both would let them disagree.
 
 | Computed | Meaning and rule |
 |---|---|
-| `fingerprint` | `tk_` plus the first 12 hex characters of SHA-256 over the task's canonical fields (label included) **plus the fingerprints of the tasks it depends on**, the way git names commits. It changes when the task or anything upstream of it changes, and stays the same when unrelated tasks change. The harness tracks work by fingerprint; labels like `T2` are for people. |
+| `fingerprint` | `tk_` plus the first 12 hex characters of SHA-256 over the task's canonical fields (label included) **plus the fingerprints of the tasks it depends on**, the way git names commits. It changes when the task or anything upstream of it changes, and stays the same when unrelated tasks change. Fingerprints show which tasks changed between two versions of a plan. Within one plan, tasks are named by their labels, like `T2`, including in `next`. |
 | `plan_id` | `pl_` plus a hash over `plan`, the milestones and every task's fingerprint. |
 | `order` | Every task, dependencies first (Kahn's algorithm; ties broken by file order). |
 | `blocks` | Tasks that list this one in `depends_on`, in file order. |
@@ -225,9 +228,10 @@ or one given two statuses, is a usage error: exit 2, with a message on stderr.
    see this step.
 3. **Review.** The harness shows the `--text` table. Eli approves, or steers in
    plain English and it plans again.
-4. **Execute, straight through, with no pauses.** The harness runs wave after
-   wave with its own subagents, mapping each task's `intelligence` to a model
-   and running each task's `done_when`.
+4. **Execute, straight through, with no pauses.** The harness runs the tasks
+   with its own subagents, starting each one when `mellifera next` says it can,
+   mapping each task's `intelligence` to a model and running each task's
+   `done_when`.
 5. **Failure.** A task that fails its `done_when` gets one retry, using what
    the failed check printed. If it fails again, it's marked failed and
    everything in its `leads_to` is skipped. Independent tasks carry on.
@@ -235,25 +239,34 @@ or one given two statuses, is a usage error: exit 2, with a message on stderr.
    or was skipped and why.
 
 Steps 4 to 6 belong to the harness and are taught by the instructions file
-(slice 3), not built into `mellifera`.
+(`skills/mellifera/SKILL.md`), not built into `mellifera`.
 
-## Not in the thin slice
+## Never in `mellifera`
 
 Running agents, containers, network walls, credentials, branches, merges,
-retries inside `mellifera`, run state, resume, calling a model, a UI, an MCP
-server.
+retries, run state, resume, calling a model. Where a harness needs one of
+these, the instructions file teaches the harness to do it; `mellifera` stays
+pure. Not built yet, and only if real use asks: a UI, an MCP server.
 
 ## Anti-goals (a failure even if it technically works)
 
 - Anyone writes the graph JSON by hand.
-- It grows infrastructure before the slice is in real use.
+- It grows infrastructure that real use hasn't asked for.
 - Its output only works with one harness.
 - It starts deciding when work is done.
 
-## Done when (the thin slice)
+## Where it stands (15 Dec 2026)
+
+The thin slice counts as done when:
 
 1. In a real repo, Eli asks Claude Code to build something with a few parts.
    Claude drafts the tasks, calls `mellifera plan`, shows the waves, and runs
-   them through to a report.
-2. The same works once from Codex.
-3. Eli never opens or writes the JSON.
+   them through to a report. **Done once, in Mellifera's own repo:** a 5-task
+   plan for `next`, one approval, every task passed first time. Nothing failed
+   and little ran side by side, so retries, skipping and parallel work are
+   untested.
+2. The same works once from Codex. **Not done yet.**
+3. Eli never opens or writes the JSON. **Done.**
+
+After it: `next` (slice 4) gave `Ready` and `NotRun` a caller, and the
+instructions now start tasks as soon as they can rather than wave by wave.
