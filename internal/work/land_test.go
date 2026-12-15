@@ -368,3 +368,35 @@ func TestLandWrongBranch(t *testing.T) {
 		})
 	}
 }
+
+// Agents usually run mellifera from inside their worktree. That must work
+// the same as running it from the main folder.
+func TestFromInsideAWorktree(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := landPlan(t,
+		graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"test -f src/new.txt"}},
+		graph.Task{ID: "b", Area: []string{"docs"}})
+	wt, err := Start(repo, p, "a", "A")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Uncommitted work in the task's own area, inside its worktree.
+	write(t, wt, "src/new.txt", "new\n")
+
+	// Starting another task from inside a's worktree gets b's own worktree,
+	// branched from the run branch, not from a's.
+	wtB, err := Start(wt, p, "b", "B")
+	if err != nil {
+		t.Fatalf("start from inside a worktree: %v", err)
+	}
+	if base, _ := Git(wtB, "rev-parse", "HEAD"); base != revParse(t, repo, runRefOf(p)) {
+		t.Fatalf("b starts at %s, not the run branch", base)
+	}
+	if err := Land(wt, p, "a", "A"); err != nil {
+		t.Fatalf("land from inside its worktree: %v", err)
+	}
+	if got, err := Git(repo, "show", runRefOf(p)+":src/new.txt"); err != nil || got != "new" {
+		t.Fatalf("run branch src/new.txt = %q, %v", got, err)
+	}
+}

@@ -56,6 +56,9 @@ func hexID(id string) string { return hex.EncodeToString([]byte(id)) }
 // a worktree that can't be made takes its claim with it. The same agent
 // starting the same task again gets the same worktree back.
 func Start(repo string, p *graph.Plan, id, agent string) (worktree string, err error) {
+	if repo, err = mainFolder(repo); err != nil {
+		return "", err
+	}
 	var task *graph.Planned
 	for i := range p.Tasks {
 		if p.Tasks[i].ID == id {
@@ -184,4 +187,19 @@ func dirtyInArea(repo string, area []string) ([]string, error) {
 		}
 	}
 	return files, nil
+}
+
+// mainFolder finds the repo's main working folder from dir, which may be
+// anywhere inside it or inside one of its worktrees. Agents usually run from
+// their own worktree, but the dirty-area check and HEAD must be the main
+// folder's.
+func mainFolder(dir string) (string, error) {
+	common, err := Git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return "", err
+	}
+	if filepath.Base(common) != ".git" {
+		return "", fmt.Errorf("%w: %s has no main working folder (a bare repo?)", ErrNotRepo, common)
+	}
+	return filepath.Dir(common), nil
 }

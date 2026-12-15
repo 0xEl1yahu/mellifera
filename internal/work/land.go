@@ -60,6 +60,10 @@ func (e *CheckFailedError) Is(target error) bool { return target == ErrCheckFail
 // A refusal records failed, keeps the worktree and never moves the run's
 // branch. The refusals before step 1 record nothing.
 func Land(repo string, p *graph.Plan, id, agent string) error {
+	repo, err := mainFolder(repo)
+	if err != nil {
+		return err
+	}
 	var task *graph.Planned
 	for i := range p.Tasks {
 		if p.Tasks[i].ID == id {
