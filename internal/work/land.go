@@ -31,7 +31,14 @@ var (
 	// ErrCheckFailed means a done_when command failed on the merge. The
 	// error is a *CheckFailedError.
 	ErrCheckFailed = errors.New("check failed")
+	// ErrRunBranchCheckedOut means the run's branch is checked out in a
+	// worktree, so landing couldn't move it safely.
+	ErrRunBranchCheckedOut = errors.New("the run's branch is checked out")
 )
+
+// beforeCleanup, if set, runs after landed is recorded and before the
+// worktree is removed. Tests use it to make the cleanup fail.
+var beforeCleanup func(repo, wt string)
 
 // OutsideAreaError lists the changed files outside the task's area.
 type OutsideAreaError struct{ Files []string }
@@ -155,6 +162,27 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 		return refuse(fmt.Errorf("%w: %q is on %s, not %s", ErrWrongBranch, id, head, branch))
 	}
 
+	// The run's branch must not be checked out anywhere: moving it under a
+	// worktree would leave that worktree's files out of step with its branch.
+	if folder, err := checkedOutAt(repo, runRef); err != nil {
+		return err
+	} else if folder != "" {
+		refusal := fmt.Errorf("%w: %q is checked out in %s", ErrRunBranchCheckedOut, runRef, folder)
+		rec := LogRecord{
+			SeverityNumber: SeverityWarn, SeverityText: "WARN",
+			TraceID: TraceID(run), SpanID: TaskSpanID(id),
+			Attributes: map[string]string{
+				"error.type":      string(ErrorTypeRunBranchCheckedOut),
+				"gen_ai.agent.id": agent,
+			},
+			Body: refusal.Error(),
+		}
+		if err := AppendLog(repo, run, rec); err != nil {
+			return errors.Join(refusal, fmt.Errorf("recording the refusal: %w", err))
+		}
+		return refusal
+	}
+
 	// 1. Commit anything uncommitted in the worktree.
 	if _, err := Git(wt, "add", "-A"); err != nil {
 		return err
@@ -229,11 +257,49 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 	if err := Record(repo, run, agent, e); err != nil {
 		return err
 	}
-	if _, err := Git(repo, "worktree", "remove", "--force", wt); err != nil {
-		return err
+	// Landed is recorded, so a cleanup problem can't undo it: it is a WARN
+	// record, and land still succeeds.
+	if beforeCleanup != nil {
+		beforeCleanup(repo, wt)
 	}
-	_, err = Git(repo, "update-ref", "-d", branch)
-	return err
+	var problems []error
+	if _, err := Git(repo, "worktree", "remove", "--force", wt); err != nil {
+		problems = append(problems, fmt.Errorf("couldn't remove the worktree %s: %w", wt, err))
+	}
+	if _, err := Git(repo, "update-ref", "-d", branch); err != nil {
+		problems = append(problems, fmt.Errorf("couldn't remove the branch %s: %w", branch, err))
+	}
+	if len(problems) == 0 {
+		return nil
+	}
+	return AppendLog(repo, run, LogRecord{
+		SeverityNumber: SeverityWarn, SeverityText: "WARN",
+		TraceID: TraceID(run), SpanID: TaskSpanID(id),
+		Attributes: map[string]string{
+			"error.type":      string(ErrorTypeCleanupFailed),
+			"gen_ai.agent.id": agent,
+		},
+		Body: errors.Join(problems...).Error(),
+	})
+}
+
+// checkedOutAt returns the folder of the worktree that has ref checked out,
+// or "" if none does.
+func checkedOutAt(repo, ref string) (string, error) {
+	out, err := Git(repo, "worktree", "list", "--porcelain")
+	if err != nil {
+		return "", err
+	}
+	folder := ""
+	for _, line := range strings.Split(out, "\n") {
+		switch {
+		case strings.HasPrefix(line, "worktree "):
+			folder = strings.TrimPrefix(line, "worktree ")
+		case line == "branch "+ref:
+			return folder, nil
+		}
+	}
+	return "", nil
 }
 
 // mergeAndCheck does steps 3 and 4 of land in a temporary worktree at tmp,
