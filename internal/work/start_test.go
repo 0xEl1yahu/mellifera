@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/0xEl1yahu/mellifera/internal/graph"
@@ -320,5 +321,42 @@ func TestStartNoCommits(t *testing.T) {
 	}
 	if claimExists(t, repo, p, "a") {
 		t.Fatal("a refusal left a claim behind")
+	}
+}
+
+// The same agent starting the same task several times at once, as a harness
+// retrying after a timeout might, must end with one claim and one worktree.
+func TestStartTwiceAtOnce(t *testing.T) {
+	needGit(t)
+	for range 5 {
+		repo := commitRepo(t)
+		p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+		const n = 10
+		var wg sync.WaitGroup
+		paths := make([]string, n)
+		errs := make([]error, n)
+		begin := make(chan struct{})
+		for i := range n {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-begin
+				paths[i], errs[i] = Start(repo, p, "a", "A")
+			}()
+		}
+		close(begin)
+		wg.Wait()
+		h, err := History(repo, p.ID, "a")
+		if err != nil || len(h) != 1 {
+			t.Fatalf("history = %+v, %v; want the claim, once", h, err)
+		}
+		for i := range n {
+			if errs[i] == nil && paths[i] != h[0].Worktree {
+				t.Fatalf("start %d returned %q, want %q", i, paths[i], h[0].Worktree)
+			}
+		}
+		if _, err := os.Stat(h[0].Worktree); err != nil {
+			t.Fatalf("worktree missing: %v", err)
+		}
 	}
 }

@@ -135,9 +135,9 @@ func TestClaimHistory(t *testing.T) {
 			if err := Claim(repo, testPlan, first); err != nil {
 				t.Fatal(err)
 			}
-			// The holder claiming again is not an error, and adds nothing.
-			if err := Claim(repo, testPlan, first); err != nil {
-				t.Fatalf("same agent claiming again: %v", err)
+			// The holder claiming again is told so, and adds nothing.
+			if err := Claim(repo, testPlan, first); !errors.Is(err, ErrAlreadyHeld) {
+				t.Fatalf("same agent claiming again: %v, want ErrAlreadyHeld", err)
 			}
 			for _, e := range []Event{failed, landed} {
 				if err := Record(repo, testPlan, "A", e); err != nil {

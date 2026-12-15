@@ -115,6 +115,11 @@ func Start(repo string, p *graph.Plan, id, agent string) (worktree string, err e
 		Task: id, Fingerprint: task.Fingerprint, Agent: agent,
 		Worktree: worktree, Branch: branch, Attempt: 1, State: StateClaimed,
 	})
+	if errors.Is(err, ErrAlreadyHeld) {
+		// Another start by this agent got in first and is making the
+		// worktree: its claim isn't ours to undo, and the path is the same.
+		return worktree, nil
+	}
 	if err != nil {
 		return "", err
 	}

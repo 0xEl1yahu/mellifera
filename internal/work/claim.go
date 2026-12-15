@@ -31,6 +31,9 @@ var (
 	ErrBadEvent = errors.New("bad claim event")
 	// ErrClaimMoved means the claim kept changing under us.
 	ErrClaimMoved = errors.New("claim changed while recording")
+	// ErrAlreadyHeld means the agent already holds the claim: this call
+	// created nothing, so it must not undo anything either.
+	ErrAlreadyHeld = errors.New("agent already holds the claim")
 )
 
 // Event is one record in a claim's history (docs/SPEC.md, Claims). It is
@@ -75,7 +78,7 @@ func claimRef(planID, task string) string {
 // Claim creates the task's claim with e as its first event. Git creates the
 // ref only if it doesn't exist, so of many agents claiming at once exactly
 // one wins; the rest get a *ClaimedError. The holder claiming again while
-// still in state claimed is not an error, and records nothing.
+// still in state claimed gets ErrAlreadyHeld, and records nothing.
 func Claim(repo, planID string, e Event) error {
 	if e.Task == "" || e.Agent == "" || e.State != StateClaimed {
 		return fmt.Errorf("%w: claim needs a task, an agent and state %q", ErrBadEvent, StateClaimed)
@@ -98,7 +101,7 @@ func Claim(repo, planID string, e Event) error {
 		}
 		if last != nil {
 			if last.Agent == e.Agent && last.State == StateClaimed {
-				return nil
+				return fmt.Errorf("%w: %q by %s", ErrAlreadyHeld, e.Task, e.Agent)
 			}
 			return &ClaimedError{Task: e.Task, Agent: last.Agent, State: last.State}
 		}
