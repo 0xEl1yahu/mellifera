@@ -1,0 +1,180 @@
+{
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_b9594af02972",
+  "plan": "Add rate limiting to the API",
+  "critical_path": [
+    "T1",
+    "T2",
+    "T4"
+  ],
+  "waves": [
+    [
+      "T1"
+    ],
+    [
+      "T2",
+      "T3"
+    ],
+    [
+      "T4"
+    ],
+    [
+      "T5"
+    ]
+  ],
+  "warnings": [
+    {
+      "task": "T5",
+      "field": "area",
+      "problem": "moved from wave 2 to wave 4: shares internal/api/ with T2, T4"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T1",
+      "fingerprint": "tk_29a64c012679",
+      "title": "Token bucket",
+      "instructions": "Implement a token bucket in internal/limit with table tests.",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "standard",
+      "resources": {
+        "cpu": 1,
+        "memory": "2GiB"
+      },
+      "creates": [
+        "internal/limit/bucket.go",
+        "go:limit.Bucket"
+      ],
+      "area": [
+        "internal/limit/"
+      ],
+      "done_when": [
+        "go test ./internal/limit/..."
+      ],
+      "depends_on": [],
+      "blocks": [
+        "T2",
+        "T3",
+        "T5"
+      ],
+      "leads_to": [
+        "T2",
+        "T3",
+        "T5",
+        "T4"
+      ],
+      "wave": 1,
+      "priority": 1,
+      "on_critical_path": true
+    },
+    {
+      "id": "T2",
+      "fingerprint": "tk_6105b7fe2145",
+      "title": "Limit one endpoint",
+      "instructions": "Put the bucket in front of GET /search & answer 429 when it's empty.",
+      "milestone": "M1",
+      "effort": "M",
+      "intelligence": "standard",
+      "creates": [
+        "http:GET /search 429"
+      ],
+      "area": [
+        "internal/api/"
+      ],
+      "done_when": [
+        "go test ./internal/api/..."
+      ],
+      "depends_on": [
+        "T1"
+      ],
+      "blocks": [
+        "T4"
+      ],
+      "leads_to": [
+        "T4"
+      ],
+      "wave": 2,
+      "priority": 2,
+      "on_critical_path": true
+    },
+    {
+      "id": "T3",
+      "fingerprint": "tk_860289275de4",
+      "title": "Load limits from config",
+      "instructions": "Read each endpoint's limit from the config file.",
+      "milestone": "M2",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "internal/config/"
+      ],
+      "done_when": [
+        "go test ./internal/config/..."
+      ],
+      "depends_on": [
+        "T1"
+      ],
+      "blocks": [
+        "T4"
+      ],
+      "leads_to": [
+        "T4"
+      ],
+      "wave": 2,
+      "priority": 3,
+      "on_critical_path": false
+    },
+    {
+      "id": "T5",
+      "fingerprint": "tk_4a6f0595d76e",
+      "title": "Log refused requests",
+      "instructions": "Log every 429 with its endpoint.",
+      "milestone": "M2",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "internal/api/"
+      ],
+      "done_when": [
+        "go test ./internal/api/..."
+      ],
+      "depends_on": [
+        "T1"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 4,
+      "priority": 5,
+      "on_critical_path": false
+    },
+    {
+      "id": "T4",
+      "fingerprint": "tk_9699c13ecb0f",
+      "title": "Limit all endpoints",
+      "instructions": "Apply the configured limits to every endpoint.",
+      "milestone": "M2",
+      "effort": "M",
+      "intelligence": "high",
+      "creates": [],
+      "area": [
+        "internal/api/"
+      ],
+      "done_when": [
+        "go test ./internal/api/..."
+      ],
+      "depends_on": [
+        "T2",
+        "T3"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 3,
+      "priority": 4,
+      "on_critical_path": true
+    }
+  ]
+}

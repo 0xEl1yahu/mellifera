@@ -1,0 +1,16 @@
+Add rate limiting to the API
+5 tasks in 4 waves. Critical path: T1 → T2 → T4
+
+WAVE  TASK  TITLE                    MILESTONE  EFFORT  INTELLIGENCE  NEEDS
+1     T1    Token bucket             M1         S       standard      –
+2     T2    Limit one endpoint       M1         M       standard      T1
+2     T3    Load limits from config  M2         S       low           T1
+3     T4    Limit all endpoints      M2         M       high          T2, T3
+4     T5    Log refused requests     M2         S       low           T1
+
+Milestones
+  M1  Thin slice: one endpoint limited, proven
+  M2  All endpoints, configurable
+
+Warnings
+  T5  moved from wave 2 to wave 4: shares internal/api/ with T2, T4
