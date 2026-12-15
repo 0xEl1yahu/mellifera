@@ -154,12 +154,30 @@ func Log(w io.Writer, l *work.Log) error {
 	return write(w, out)
 }
 
-// LogText writes a run's log as a table of tasks and attempts, then the
-// refusals counted by error type, then any anomalies, then the totals.
+// LogText writes a run's log: the plan's approved versions, if any, a table
+// of tasks and attempts, the refusals counted by error type, any anomalies,
+// then the totals.
 func LogText(w io.Writer, l *work.Log) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Run %s\n\n", line(l.Run))
 	table := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
+	// The plan's approved versions, from their approval records.
+	approvals := 0
+	for _, r := range l.Records {
+		a := r.Attributes
+		if a["mellifera.approved_by"] == "" || a["error.type"] != "" {
+			continue
+		}
+		if approvals++; approvals == 1 {
+			fmt.Fprint(&b, "Plan versions\n")
+		}
+		fmt.Fprintf(table, "  %s\t%s\tapproved by %s\n", dash(line(a["mellifera.plan.version"])),
+			dash(line(a["mellifera.plan.id"])), line(a["mellifera.approved_by"]))
+	}
+	if approvals > 0 {
+		table.Flush()
+		fmt.Fprintln(&b)
+	}
 	fmt.Fprintln(table, "TASK\tATTEMPT\tRESULT\tERROR_TYPE\tAGENT\tMODEL\tCHECKS\tWORKTREE\tDURATION")
 	for _, t := range l.Tasks {
 		if len(t.Attempts) == 0 {

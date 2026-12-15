@@ -45,3 +45,23 @@ func printJSON(w io.Writer, v any) error {
 	enc.SetIndent("", "  ")
 	return enc.Encode(v)
 }
+
+// runNewJSON is what run new prints: the run, the session, and the lines
+// that set them.
+type runNewJSON struct {
+	OK    bool     `json:"ok"`
+	Run   string   `json:"run"`
+	Agent string   `json:"agent"`
+	Lines []string `json:"lines"`
+}
+
+// approvedJSON is what approve prints: the run's latest version, and
+// whether this approval added it.
+type approvedJSON struct {
+	OK         bool   `json:"ok"`
+	Run        string `json:"run"`
+	PlanID     string `json:"plan_id"`
+	Version    int    `json:"version"`
+	ApprovedBy string `json:"approved_by"`
+	Added      bool   `json:"added"`
+}

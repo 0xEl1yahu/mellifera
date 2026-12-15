@@ -72,7 +72,7 @@ func TestErrorTypesClosed(t *testing.T) {
 		"blocked-by", "released",
 		"claimed", "not-holder", "not-ready", "dirty-area", "wrong-branch",
 		"land-running", "already-landed", "no-attempts-left", "plan-changed",
-		"area-in-other-run", "run-branch-checked-out",
+		"area-in-other-run", "run-branch-checked-out", "not-approved",
 		"cleanup-failed", "forced",
 	}
 	for _, e := range listed {
@@ -291,6 +291,53 @@ func TestRecordRefusesBadFields(t *testing.T) {
 			}
 			if out, _ := Git(repo, "for-each-ref", "refs/mellifera/"); strings.TrimSpace(out) != "" {
 				t.Errorf("refs written: %q", out)
+			}
+		})
+	}
+}
+
+// An approval is an INFO record with the plan's ID, version and approver,
+// and, like the resource record, no error.type (docs/SPEC.md, approve).
+func TestRecordApproval(t *testing.T) {
+	needGit(t)
+	r := ApprovalRecord(testRun, PlanVersion{PlanID: "pl_abc", Version: 2, ApprovedBy: "Eli"})
+	want := LogRecord{
+		SeverityNumber: SeverityInfo, SeverityText: "INFO",
+		TraceID: TraceID(testRun), SpanID: TraceID(testRun),
+		Attributes: map[string]string{
+			"mellifera.plan.id": "pl_abc", "mellifera.plan.version": "2", "mellifera.approved_by": "Eli",
+		},
+		Body: "plan version 2 (pl_abc) approved by Eli",
+	}
+	if !reflect.DeepEqual(r, want) {
+		t.Fatalf("ApprovalRecord = %+v, want %+v", r, want)
+	}
+
+	tests := []struct {
+		name string
+		edit func(r *LogRecord)
+		want error // nil: written
+	}{
+		{"as made", func(*LogRecord) {}, nil},
+		{"as a WARN", func(r *LogRecord) { r.SeverityNumber, r.SeverityText = SeverityWarn, "WARN" }, ErrBadRecord},
+		{"with no approver", func(r *LogRecord) { delete(r.Attributes, "mellifera.approved_by") }, ErrBadRecord},
+		{"with an error.type", func(r *LogRecord) { r.Attributes["error.type"] = string(ErrorTypeClaimed) }, ErrBadRecord},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := newRepo(t)
+			r := ApprovalRecord(testRun, PlanVersion{PlanID: "pl_abc", Version: 1, ApprovedBy: "Eli"})
+			tt.edit(&r)
+			err := AppendLog(repo, testRun, r)
+			if !errors.Is(err, tt.want) {
+				t.Fatalf("err = %v, want %v", err, tt.want)
+			}
+			if tt.want != nil {
+				return
+			}
+			got, err := ReadLog(repo, testRun)
+			if err != nil || len(got) != 1 || !reflect.DeepEqual(got[0].LogRecord, r) {
+				t.Errorf("read back %+v, %v; want %+v", got, err, r)
 			}
 		})
 	}

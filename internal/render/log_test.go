@@ -130,3 +130,32 @@ func TestLogSteps(t *testing.T) {
 		t.Errorf("table lacks a CHECKS column showing 1/2:\n%s", b.String())
 	}
 }
+
+// The plan's approved versions are records in the log: the JSON keeps them
+// with the rest, and the text lists them, oldest first, before the table.
+func TestLogPlanVersions(t *testing.T) {
+	l := sampleLog()
+	for _, v := range []work.PlanVersion{{PlanID: "pl_aaa", Version: 1, ApprovedBy: "Eli"}, {PlanID: "pl_bbb", Version: 2, ApprovedBy: "Eli\x1b"}} {
+		l.Records = append(l.Records, work.TimedRecord{LogRecord: work.ApprovalRecord("rate-limits", v)})
+	}
+	var b bytes.Buffer
+	if err := Log(&b, l); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), `"mellifera.approved_by": "Eli"`) || !strings.Contains(b.String(), `"mellifera.plan.version": "2"`) {
+		t.Errorf("JSON lacks the approvals:\n%s", b.String())
+	}
+	b.Reset()
+	if err := LogText(&b, l); err != nil {
+		t.Fatal(err)
+	}
+	want := "Run rate-limits\n\nPlan versions\n  1  pl_aaa  approved by Eli\n  2  pl_bbb  approved by Eli\n\nTASK"
+	if !strings.HasPrefix(b.String(), want) {
+		t.Errorf("text:\n%s\nwant it to start:\n%s", b.String(), want)
+	}
+	// With no approvals, the section isn't shown.
+	b.Reset()
+	if err := LogText(&b, sampleLog()); err != nil || strings.Contains(b.String(), "Plan versions") {
+		t.Errorf("text with no approvals: %v\n%s", err, b.String())
+	}
+}
