@@ -386,6 +386,12 @@ func workArgs(cmd string, args []string) (cmdArgs, error) {
 			return a, fmt.Errorf("%s needs %s NAME", cmd, f)
 		}
 	}
+	// A bad run name is a usage error before the plan is even read.
+	if r, ok := a.flags["--run"]; ok {
+		if err := work.CheckRun(r); err != nil {
+			return a, err
+		}
+	}
 	a.file = positional[0]
 	if spec.positional == 2 {
 		a.id = positional[1]

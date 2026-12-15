@@ -356,3 +356,7 @@ func unreadableClaim(ref string, index int, cause error) error {
 	}
 	return &UnreadableClaimError{Task: task, Ref: ref, Index: index, Detail: cause.Error()}
 }
+
+// CheckRun says whether run can name a run, before anything else is read:
+// a bad name is ErrBadRun.
+func CheckRun(run string) error { return checkRun(run) }

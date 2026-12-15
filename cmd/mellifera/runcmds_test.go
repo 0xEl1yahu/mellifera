@@ -279,3 +279,21 @@ func TestUnreadableClaimRefused(t *testing.T) {
 		t.Errorf("land: exit %d, %s; want exit 3, field claim, pointing at mellifera log", code, out)
 	}
 }
+
+// A bad run name is a usage error before anything else, even when the plan
+// is invalid too.
+func TestBadRunBeforePlan(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "bad.json")
+	if err := os.WriteFile(file, []byte(`{"version": 9}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, cmd := range []string{"start", "land"} {
+		code, _, stderr := runRaw(cmd, file, "T1", "--run", "../up", "--agent", "a", "--harness", "h")
+		if code != 2 || !strings.Contains(stderr, "run") {
+			t.Errorf("%s: exit %d, %q; want 2 naming the run", cmd, code, stderr)
+		}
+	}
+	if code, _, _ := runRaw("log", file, "--run", "a..b"); code != 2 {
+		t.Errorf("log: exit %d, want 2", code)
+	}
+}
