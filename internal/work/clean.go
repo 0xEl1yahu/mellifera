@@ -49,6 +49,9 @@ func Clean(repo, run string, force bool) (*Cleaned, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := noteBuild(repo, run, ""); err != nil {
+		return nil, err
+	}
 	c := &cleaner{repo: repo, run: run, force: force, out: &Cleaned{}, hist: map[string][]Event{}}
 
 	locks, err := c.refs("refs/mellifera-landing/" + run + "/")

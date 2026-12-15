@@ -7,6 +7,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"runtime/debug"
 	"slices"
 	"strings"
 
@@ -77,6 +78,7 @@ func main() {
 
 // run carries out one command and returns the exit code.
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	work.Build = buildName()
 	usageError := func(format string, a ...any) int {
 		fmt.Fprintf(stderr, "mellifera: "+format+" (try: mellifera help)\n", a...)
 		return exitUsage
@@ -118,7 +120,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 		return code
 	case "version":
-		out = "mellifera " + version + "\n"
+		out = "mellifera " + work.Build + "\n"
 	case "help":
 		out = usage
 	default:
@@ -516,4 +518,22 @@ func claimBranch(repo, run, id string) (string, error) {
 		return "", fmt.Errorf("task %q has no claim after start", id)
 	}
 	return h[len(h)-1].Branch, nil
+}
+
+// buildName is the version and the commit this binary was built from, as Go
+// recorded it ("-dirty" with uncommitted changes), or "unknown" when Go
+// didn't record one (go run, go test, a build outside a git checkout).
+func buildName() string {
+	rev, dirty := "unknown", ""
+	if info, ok := debug.ReadBuildInfo(); ok {
+		for _, s := range info.Settings {
+			switch {
+			case s.Key == "vcs.revision" && len(s.Value) >= 12:
+				rev = s.Value[:12]
+			case s.Key == "vcs.modified" && s.Value == "true":
+				dirty = "-dirty"
+			}
+		}
+	}
+	return version + "+" + rev + dirty
 }

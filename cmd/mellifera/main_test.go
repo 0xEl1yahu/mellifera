@@ -461,3 +461,16 @@ func TestMain(m *testing.M) {
 	os.Setenv("MELLIFERA_MODEL", "claude-sonnet-5-5")
 	os.Exit(m.Run())
 }
+
+// The build names its version and, when Go recorded it, the commit it was
+// built from, so records can tell builds apart; work.Build carries it.
+func TestBuildName(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"version"}, strings.NewReader(""), &stdout, &stderr); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	got := strings.TrimSpace(stdout.String())
+	if !strings.HasPrefix(got, "mellifera "+version+"+") || work.Build != strings.TrimPrefix(got, "mellifera ") {
+		t.Errorf("version = %q, work.Build = %q; want mellifera %s+<commit or unknown>, the same in both", got, work.Build, version)
+	}
+}

@@ -11,7 +11,7 @@ import (
 // warnRecords returns the run's WARN records with the given error.type.
 func warnRecords(t *testing.T, repo string, typ ErrorType) []LogRecord {
 	t.Helper()
-	recs, err := ReadLog(repo, testRun)
+	recs, err := logEvents(repo, testRun)
 	if err != nil {
 		t.Fatal(err)
 	}

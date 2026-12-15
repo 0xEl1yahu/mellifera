@@ -259,7 +259,7 @@ func TestReleaseForced(t *testing.T) {
 	if !gone(t, wt) {
 		t.Fatal("forced release kept the worktree")
 	}
-	recs, err := ReadLog(repo, testRun)
+	recs, err := logEvents(repo, testRun)
 	if err != nil || len(recs) != 1 {
 		t.Fatalf("log = %+v, %v", recs, err)
 	}
@@ -282,7 +282,7 @@ func TestReleaseOwnClaimWithForce(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Nothing was forced away from anyone, so nothing is logged.
-	if recs, err := ReadLog(repo, testRun); err != nil || len(recs) != 0 {
+	if recs, err := logEvents(repo, testRun); err != nil || len(recs) != 0 {
 		t.Fatalf("log = %+v, %v", recs, err)
 	}
 }

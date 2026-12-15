@@ -42,7 +42,7 @@ func TestOtherRun(t *testing.T) {
 				}
 			}
 			_, err := Start(repo, testRun, startPlan(t, graph.Task{ID: "y", Area: tt.mine}), "y", who("A"))
-			recs, rerr := ReadLog(repo, testRun)
+			recs, rerr := logEvents(repo, testRun)
 			if rerr != nil {
 				t.Fatal(rerr)
 			}

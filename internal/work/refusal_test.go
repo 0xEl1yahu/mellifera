@@ -139,14 +139,14 @@ func TestRefusalsRecorded(t *testing.T) {
 			if tt.setup != nil {
 				tt.setup(t, repo, tt.plan)
 			}
-			before, err := ReadLog(repo, testRun)
+			before, err := logEvents(repo, testRun)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if err := tt.act(repo, tt.plan); !errors.Is(err, tt.want) {
 				t.Fatalf("err = %v, want %v", err, tt.want)
 			}
-			log, err := ReadLog(repo, testRun)
+			log, err := logEvents(repo, testRun)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -191,7 +191,7 @@ func TestRefusalNotLoggedForUsageErrors(t *testing.T) {
 	if err := Land(repo, testRun, p, "a", "A"); !errors.Is(err, ErrNotClaimed) {
 		t.Fatalf("err = %v", err)
 	}
-	if log, err := ReadLog(repo, testRun); err != nil || len(log) != 0 {
+	if log, err := logEvents(repo, testRun); err != nil || len(log) != 0 {
 		t.Fatalf("log = %+v, %v", log, err)
 	}
 }

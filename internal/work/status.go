@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -76,6 +77,11 @@ const (
 	AnomalyUnknownValue  AnomalyKind = "unknown-value"
 	AnomalyIncomplete    AnomalyKind = "incomplete"
 	AnomalyOrphaned      AnomalyKind = "orphaned"
+	// AnomalyOldBuild: the run has claims but no record of which build made
+	// them, so it was driven by a build that may not record its refusals.
+	AnomalyOldBuild AnomalyKind = "old-build"
+	// AnomalyMixedBuilds: more than one build wrote to the run.
+	AnomalyMixedBuilds AnomalyKind = "mixed-builds"
 )
 
 // Anomaly is one problem with one record. Ref is the reference it was read
@@ -366,7 +372,7 @@ func readRecords(run, ref string, raws []rawRecord) ([]TimedRecord, []Anomaly, m
 			is   bool
 		}{
 			{"severity_number", lr.SeverityNumber == 0}, {"severity_text", lr.SeverityText == ""},
-			{"trace_id", lr.TraceID == ""}, {"span_id", lr.SpanID == ""}, {"error.type", typ == ""},
+			{"trace_id", lr.TraceID == ""}, {"span_id", lr.SpanID == ""}, {"error.type", typ == "" && !isResource(lr)},
 		} {
 			if missing.is {
 				ck.add(AnomalyIncomplete, i, "missing %s", missing.name)
@@ -536,6 +542,7 @@ func RunLog(repo, run string, p *graph.Plan) (*Log, error) {
 	var an []Anomaly
 	l.Records, an, l.Totals.Refusals = readRecords(run, logRef(run), raws)
 	l.Anomalies = append(l.Anomalies, an...)
+	l.Anomalies = append(l.Anomalies, buildAnomalies(l)...)
 	return l, nil
 }
 
@@ -580,4 +587,32 @@ func endResult(e Event) (Result, ErrorType) {
 		return ResultSuccess, ""
 	}
 	return ResultFailure, landReasons[e.Reason]
+}
+
+// buildAnomalies says when a run's records can't be trusted to be complete:
+// claims with no record of which build made them (a build from before builds
+// were recorded, which may not record refusals either), or more than one
+// build writing to the run. An older build used partway through a newer run
+// can't be told apart from here.
+func buildAnomalies(l *Log) []Anomaly {
+	var builds []string
+	for _, r := range l.Records {
+		if v := r.Attributes["mellifera.version"]; isResource(r.LogRecord) && !slices.Contains(builds, v) {
+			builds = append(builds, v)
+		}
+	}
+	claims := false
+	for _, t := range l.Tasks {
+		claims = claims || len(t.Attempts) > 0
+	}
+	var out []Anomaly
+	if claims && len(builds) == 0 {
+		out = append(out, Anomaly{Kind: AnomalyOldBuild, Ref: logRef(l.Run),
+			Detail: "claims were made by a build that records no version; refusals may be missing"})
+	}
+	if len(builds) > 1 {
+		out = append(out, Anomaly{Kind: AnomalyMixedBuilds, Ref: logRef(l.Run),
+			Detail: "builds " + strings.Join(builds, ", ")})
+	}
+	return out
 }

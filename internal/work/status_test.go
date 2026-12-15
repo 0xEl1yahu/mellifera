@@ -216,8 +216,8 @@ func TestRunLog(t *testing.T) {
 		}
 	}
 
-	if len(l.Records) != 1 || l.Records[0].Attributes["error.type"] != string(ErrorTypeNotReady) {
-		t.Errorf("records = %+v, want one not-ready refusal", l.Records)
+	if len(nonResource(l.Records)) != 1 || nonResource(l.Records)[0].Attributes["error.type"] != string(ErrorTypeNotReady) {
+		t.Errorf("records = %+v, want one not-ready refusal", nonResource(l.Records))
 	}
 	wantTotals := Totals{Landed: 1, NotStarted: 1, Attempts: 3, Refusals: map[ErrorType]int{ErrorTypeNotReady: 1}}
 	if l.Totals.Landed != 1 || l.Totals.Failed != 0 || l.Totals.Running != 0 || l.Totals.NotStarted != 1 ||

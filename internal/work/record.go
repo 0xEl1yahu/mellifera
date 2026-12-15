@@ -220,6 +220,9 @@ func (r LogRecord) check(run string) error {
 			return bad("attribute %q is empty", k)
 		}
 	}
+	if isResource(r) {
+		return nil // the one record without an error.type
+	}
 	e := ErrorType(r.Attributes["error.type"])
 	sev, ok := logTypes[e]
 	if !ok {

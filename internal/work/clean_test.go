@@ -25,7 +25,7 @@ func refExists(t *testing.T, repo, ref string) bool {
 // crashedRecords returns the ERROR crashed records in the run's log.
 func crashedRecords(t *testing.T, repo, run string) []LogRecord {
 	t.Helper()
-	recs, err := ReadLog(repo, run)
+	recs, err := logEvents(repo, run)
 	if err != nil {
 		t.Fatal(err)
 	}

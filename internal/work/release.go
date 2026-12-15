@@ -40,6 +40,9 @@ func Release(repo, run string, p *graph.Plan, id string, who Who, reason ErrorTy
 	if err != nil {
 		return err
 	}
+	if err := noteBuild(repo, run, p.ID); err != nil {
+		return err
+	}
 	known := false
 	for _, t := range p.Tasks {
 		known = known || t.ID == id

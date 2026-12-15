@@ -364,10 +364,12 @@ waits for a shared area (`mellifera.link`: `depends_on` or `area`).
 | When | `start_time` and `end_time`, from the git record's timestamp. Shown, and summed by `log`; never used to decide anything |
 | How it ended | `mellifera.task.run.result` and `error.type`, below; the detail (a check's last 64 KiB of output, the conflicting files) in the body |
 
-A run's first record also holds what's true for all of it, as
-OpenTelemetry's *resource* does: `mellifera.version`,
-`mellifera.schema.version` (1), `mellifera.run.name`, `mellifera.plan.id`
-and the plan line.
+Each build that touches a run (`start`, `land`, `release`, `clean`) writes,
+the first time, an INFO *resource* record, as OpenTelemetry calls what's true
+for all of a run: `mellifera.version` (the version and the commit it was built
+from, as `mellifera version` prints it), `mellifera.schema.version` (1),
+`mellifera.run.name` and `mellifera.plan.id`. It's the one record without an
+`error.type`.
 
 **How an attempt ends**, after OpenTelemetry's CI/CD task results:
 
@@ -422,6 +424,8 @@ Mellifera, by a crash, by hand, or read while agents are still writing.
   | `unknown-value` | An `error.type`, result or field this spec doesn't list, or a newer schema version | Kept as written; treated as `error` for status |
   | `incomplete` | A required field missing, such as the agent or the attempt | Kept; missing values shown as unknown |
   | `orphaned` | A record for a task the plan doesn't have, or a worktree that no longer exists | Kept; not counted in the run's totals |
+  | `old-build` | Claims, but no resource record: the run was driven by a build that records no version, and may not have recorded its refusals | Nothing; it says the records may be incomplete |
+  | `mixed-builds` | Resource records from more than one build | Nothing; it names the builds. An older build used partway through a newer run can't be told apart |
 
 - **Partial runs are normal.** A task with no records hasn't started. An
   attempt with no end is still running, and shows how long ago it started.
@@ -479,9 +483,6 @@ can be opened in a trace viewer.
 Found while slice 6 ran through Mellifera's own worktrees. Each is small and
 should be patched as development goes on:
 
-- **Records are only as good as the build running the run.** This run was
-  driven by builds older than its own refusal records, so `log` shows no
-  refusals although several happened. Drive a run with the current build.
 - **Areas miss a predictable kind of file.** Four times, a task that changed
   a shared type or signature also had to change another file's tests, outside
   its area; each time `land` refused it, correctly. Candidates: `plan` warns

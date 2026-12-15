@@ -156,6 +156,9 @@ func Start(repo, run string, p *graph.Plan, id string, who Who) (worktree string
 	if repo, err = mainFolder(repo); err != nil {
 		return "", err
 	}
+	if err := noteBuild(repo, run, p.ID); err != nil {
+		return "", err
+	}
 	refuse := func(err error) error { return logRefusal(repo, run, id, who.Agent, who.Harness, err) }
 	var task *graph.Planned
 	for i := range p.Tasks {

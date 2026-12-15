@@ -82,6 +82,9 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 	if err != nil {
 		return err
 	}
+	if err := noteBuild(repo, run, p.ID); err != nil {
+		return err
+	}
 	var task *graph.Planned
 	for i := range p.Tasks {
 		if p.Tasks[i].ID == id {
