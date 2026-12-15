@@ -99,6 +99,17 @@ func NotRun(g *Graph, st map[string]TaskStatus) []string {
 	return out
 }
 
+// FailedAbove names the first task of p, in order, that has Failed and
+// leads to id: the reason id is in NotRun. "" if there is none.
+func FailedAbove(p *Plan, st map[string]TaskStatus, id string) string {
+	for _, t := range p.Tasks {
+		if st[t.ID] == StatusFailed && slices.Contains(t.LeadsTo, id) {
+			return t.ID
+		}
+	}
+	return ""
+}
+
 // ordered returns g's tasks in Order, or nil if g has none (a hand-built
 // graph that Load would refuse).
 func ordered(g *Graph) []Task {

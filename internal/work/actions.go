@@ -81,7 +81,7 @@ func action(run string, t graph.Planned, h []Event, st map[string]graph.TaskStat
 	case st[id] == graph.StatusFailed:
 		a.Do, a.Why = DoGiveUp, fmt.Sprintf("%s, %s, no attempts left", typ, tries)
 	case slices.Contains(skip, id):
-		a.Do, a.Why = DoSkip, "not started, downstream of failed task "+failedAbove(id, st, p)
+		a.Do, a.Why = DoSkip, "not started, downstream of failed task "+graph.FailedAbove(p, st, id)
 	case last.State == StateClaimed && last.Fingerprint != t.Fingerprint:
 		a.Do, a.Why = DoStart, fmt.Sprintf("claimed, %s, %s", ErrorTypePlanChanged, tries)
 		a.Commands = append([]string{cmd("release", " --reason "+string(ErrorTypeReleased))}, start...)
@@ -115,15 +115,4 @@ func lastType(e Event) ErrorType {
 	}
 	_, typ := endResult(e)
 	return typ
-}
-
-// failedAbove names the first failed task, in order, whose leads_to holds
-// id.
-func failedAbove(id string, st map[string]graph.TaskStatus, p *graph.Plan) string {
-	for _, t := range p.Tasks {
-		if st[t.ID] == graph.StatusFailed && slices.Contains(t.LeadsTo, id) {
-			return t.ID
-		}
-	}
-	return ""
 }

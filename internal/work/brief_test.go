@@ -158,3 +158,51 @@ func TestBriefPrevious(t *testing.T) {
 		})
 	}
 }
+
+// previous is only on a retry (docs/SPEC.md, brief): a restart of the same
+// attempt, after out-of-credits or a release by hand, has none of its own,
+// and a retry names the attempt before it, not the restart in between.
+func TestBriefPreviousOnlyOnRetry(t *testing.T) {
+	needGit(t)
+	agentFailed := &PreviousAttempt{Attempt: 1, ErrorType: ErrorTypeAgentFailed, Error: "stopped"}
+	tests := []struct {
+		name        string
+		ends        []ErrorType // how each attempt so far ended, in order
+		wantAttempt int
+		want        *PreviousAttempt
+	}{
+		{"restart after out of credits", []ErrorType{ErrorTypeOutOfCredits}, 1, nil},
+		{"restart after a release by hand", []ErrorType{ErrorTypeReleased}, 1, nil},
+		{"retry", []ErrorType{ErrorTypeAgentFailed}, 2, agentFailed},
+		{"retry restarted after out of credits",
+			[]ErrorType{ErrorTypeAgentFailed, ErrorTypeOutOfCredits}, 2, agentFailed},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := commitRepo(t)
+			p := briefPlan(t)
+			for _, end := range tt.ends {
+				if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
+					t.Fatal(err)
+				}
+				text := ""
+				if end == ErrorTypeAgentFailed {
+					text = "stopped"
+				}
+				if err := Release(repo, testRun, p, "a", who("A"), end, text, false); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
+				t.Fatal(err)
+			}
+			got, err := Brief(repo, testRun, p, "a")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Attempt != tt.wantAttempt || !reflect.DeepEqual(got.Previous, tt.want) {
+				t.Errorf("attempt %d, previous %+v; want %d, %+v", got.Attempt, got.Previous, tt.wantAttempt, tt.want)
+			}
+		})
+	}
+}

@@ -43,6 +43,7 @@ type Attempt struct {
 type TaskLog struct {
 	Task     string
 	Attempts []Attempt
+	Status   graph.TaskStatus // where the task stands: work's one rule, for report
 }
 
 // Totals count a run's tasks, attempts and refusals. NotStarted counts the
@@ -486,7 +487,8 @@ func RunLog(repo, run string, p *graph.Plan) (*Log, error) {
 			return nil, err
 		}
 		l.Anomalies = append(l.Anomalies, c.anomalies...)
-		switch status(c.status) {
+		s := status(c.status)
+		switch s {
 		case graph.StatusPassed:
 			l.Totals.Landed++
 		case graph.StatusFailed:
@@ -501,7 +503,7 @@ func RunLog(repo, run string, p *graph.Plan) (*Log, error) {
 		default:
 			l.Totals.NotStarted++
 		}
-		tl := TaskLog{Task: t.ID, Attempts: attempts(c.shown)}
+		tl := TaskLog{Task: t.ID, Attempts: attempts(c.shown), Status: s}
 		l.Totals.Attempts += len(tl.Attempts)
 		l.Tasks = append(l.Tasks, tl)
 	}
@@ -529,7 +531,7 @@ func RunLog(repo, run string, p *graph.Plan) (*Log, error) {
 			return nil, err
 		}
 		l.Anomalies = append(l.Anomalies, c.anomalies...)
-		l.Tasks = append(l.Tasks, TaskLog{Task: task, Attempts: attempts(c.shown)})
+		l.Tasks = append(l.Tasks, TaskLog{Task: task, Attempts: attempts(c.shown), Status: status(c.status)})
 	}
 
 	raws, bad, err := readRaw(repo, logRef(run))

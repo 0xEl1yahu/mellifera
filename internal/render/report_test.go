@@ -32,7 +32,7 @@ func sampleReportLog() *work.Log {
 			{Task: "T1", Attempts: []work.Attempt{{
 				Number: 1, Start: t0, End: t0.Add(time.Minute), Result: work.ResultSuccess,
 				Steps: []work.Step{{Name: "merge"}, ok("go test ./internal/limit/...")},
-			}}},
+			}}, Status: graph.StatusPassed},
 			{Task: "T2", Attempts: []work.Attempt{
 				{
 					Number: 1, Start: t0, End: t0.Add(time.Minute), Result: work.ResultFailure,
@@ -43,11 +43,11 @@ func sampleReportLog() *work.Log {
 					Number: 2, Start: t0.Add(2 * time.Minute), End: t0.Add(3 * time.Minute), Result: work.ResultError,
 					ErrorType: work.ErrorTypeAgentFailed, Error: longError(25),
 				},
-			}},
+			}, Status: graph.StatusFailed},
 			{Task: "T3", Attempts: []work.Attempt{{
 				Number: 1, Start: t0, End: t0.Add(time.Minute), Result: work.ResultSuccess,
 				Steps: []work.Step{{Name: "merge"}, ok("go test ./internal/config/...")},
-			}}},
+			}}, Status: graph.StatusPassed},
 			{Task: "T4"},
 			{Task: "T5"},
 		},
@@ -99,35 +99,40 @@ func TestReportSections(t *testing.T) {
 	}{
 		{"empty run", nil, nil, nil, nil, "", true},
 		{"running task is neither built nor failed",
-			[]work.TaskLog{{Task: "T1", Attempts: []work.Attempt{{Number: 1, Start: t0}}}},
+			[]work.TaskLog{{Task: "T1", Attempts: []work.Attempt{{Number: 1, Start: t0}}, Status: graph.StatusRunning}},
 			nil, nil, nil, "", true},
 		{"one failed attempt leaves one to try",
-			[]work.TaskLog{{Task: "T2", Attempts: []work.Attempt{ended(work.ResultFailure, work.ErrorTypeCheckFailed)}}},
+			[]work.TaskLog{{Task: "T2", Attempts: []work.Attempt{ended(work.ResultFailure, work.ErrorTypeCheckFailed)}, Status: graph.StatusPending}},
 			nil, nil, nil, "", true},
 		{"out of credits and release by hand use no attempt",
 			[]work.TaskLog{{Task: "T2", Attempts: []work.Attempt{
 				ended(work.ResultError, work.ErrorTypeOutOfCredits), ended(work.ResultError, work.ErrorTypeReleased),
-			}}},
+			}, Status: graph.StatusPending}},
 			nil, nil, nil, "", true},
 		{"landed on the second attempt is built, not failed",
 			[]work.TaskLog{{Task: "T1", Attempts: []work.Attempt{
 				ended(work.ResultFailure, work.ErrorTypeConflict), ended(work.ResultSuccess, ""),
-			}}},
+			}, Status: graph.StatusPassed}},
 			[]string{"T1"}, nil, nil, "", true},
 		{"a release for agent-failed uses an attempt",
 			[]work.TaskLog{
-				{Task: "T1", Attempts: []work.Attempt{ended(work.ResultSuccess, "")}},
+				{Task: "T1", Attempts: []work.Attempt{ended(work.ResultSuccess, "")}, Status: graph.StatusPassed},
 				{Task: "T3", Attempts: []work.Attempt{
 					ended(work.ResultError, work.ErrorTypeAgentFailed), ended(work.ResultError, work.ErrorTypeAgentFailed),
-				}},
+				}, Status: graph.StatusFailed},
 			},
 			[]string{"T1"}, []string{"T3"}, []string{"T4"}, "T3", true},
 		{"a task upstream of two failures names the first",
 			[]work.TaskLog{
-				{Task: "T2", Attempts: []work.Attempt{ended(work.ResultFailure, work.ErrorTypeConflict), ended(work.ResultFailure, work.ErrorTypeConflict)}},
-				{Task: "T3", Attempts: []work.Attempt{ended(work.ResultFailure, work.ErrorTypeConflict), ended(work.ResultFailure, work.ErrorTypeConflict)}},
+				{Task: "T2", Attempts: []work.Attempt{ended(work.ResultFailure, work.ErrorTypeConflict), ended(work.ResultFailure, work.ErrorTypeConflict)}, Status: graph.StatusFailed},
+				{Task: "T3", Attempts: []work.Attempt{ended(work.ResultFailure, work.ErrorTypeConflict), ended(work.ResultFailure, work.ErrorTypeConflict)}, Status: graph.StatusFailed},
 			},
 			nil, []string{"T2", "T3"}, []string{"T4"}, "T2", true},
+		{"work's status decides, even for values the spec doesn't list",
+			[]work.TaskLog{
+				{Task: "T3", Attempts: []work.Attempt{ended(work.ResultError, "timeout"), ended(work.ResultError, "timeout")}, Status: graph.StatusFailed},
+			},
+			nil, []string{"T3"}, []string{"T4"}, "T3", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -72,10 +72,14 @@ func Brief(repo, run string, p *graph.Plan, id string) (*TaskBrief, error) {
 		}
 		b.Dependencies = append(b.Dependencies, d)
 	}
-	if n > 1 {
-		prev := h[n-2] // a claim is always opened after the event that ended the attempt before
-		_, typ := endResult(prev)
-		b.Previous = &PreviousAttempt{Attempt: prev.Attempt, ErrorType: typ, Error: prev.Error}
+	// On a retry only: the event that used up the attempt before this one. A
+	// restart of the same attempt (out of credits, released by hand) isn't one.
+	for i := n - 2; i >= 0 && claim.Attempt > 1; i-- {
+		if prev := h[i]; prev.Attempt == claim.Attempt-1 && usesAttempt(forStatus(prev)) {
+			_, typ := endResult(prev)
+			b.Previous = &PreviousAttempt{Attempt: prev.Attempt, ErrorType: typ, Error: prev.Error}
+			break
+		}
 	}
 	return b, nil
 }

@@ -137,11 +137,14 @@ func usesAttempt(e Event) bool {
 	return false
 }
 
-// usedAttempts counts the attempts the history has used up.
+// usedAttempts counts the attempts the history has used up. It is the one
+// count: start, next, log and report all come here. An event with a value
+// the spec doesn't list counts as forStatus reads it, so a run can't retry
+// forever.
 func usedAttempts(h []Event) int {
 	n := 0
 	for _, e := range h {
-		if usesAttempt(e) {
+		if usesAttempt(forStatus(e)) {
 			n++
 		}
 	}
