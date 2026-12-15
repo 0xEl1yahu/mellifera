@@ -670,6 +670,17 @@ agent claimed. It works mid-run too.
 `--text` is what the harness shows Eli at the end: the sections as short
 lists, with each error cut to its last 20 lines (the JSON keeps all of it).
 
+### Known gaps after slice 7
+
+Found while slice 7 ran through Mellifera's own worktrees:
+
+- **The landed revision isn't recorded.** `brief` and `report` are specified
+  to show each landed task's revision, but `land` doesn't record it, so both
+  leave it out until it does.
+- **A crashed attempt doesn't use an attempt.** `next` treats `crashed` like
+  `agent-failed` and offers a retry, but only `agent-failed` counts towards
+  the two attempts, so a task that keeps crashing is never given up.
+
 ## Architecture
 
 - `cmd/mellifera` is thin: it reads the arguments and input, calls the steps
