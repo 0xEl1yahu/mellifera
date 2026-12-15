@@ -34,6 +34,8 @@ var (
 	// ErrAlreadyHeld means the agent already holds the claim: this call
 	// created nothing, so it must not undo anything either.
 	ErrAlreadyHeld = errors.New("agent already holds the claim")
+	// ErrBadRun means the run's name can't be one part of a git ref name.
+	ErrBadRun = errors.New("bad run name")
 )
 
 // Event is one record in a claim's history (docs/SPEC.md, Claims). It is
@@ -69,21 +71,41 @@ var identity = []string{
 	"GIT_COMMITTER_NAME=mellifera", "GIT_COMMITTER_EMAIL=mellifera@localhost",
 }
 
-// claimRef is the task's claim reference. The ID is hex-encoded, since task
-// IDs may hold characters git refuses in a ref name.
-func claimRef(planID, task string) string {
-	return "refs/mellifera/" + planID + "/" + hex.EncodeToString([]byte(task))
+// checkRun checks that run can be one part of a git ref name: letters,
+// digits, '.', '_' and '-', not starting with '.' or '-', with no "..", and
+// not ending in ".lock".
+func checkRun(run string) error {
+	bad := run == "" || run[0] == '.' || run[0] == '-' ||
+		strings.Contains(run, "..") || strings.HasSuffix(run, ".lock")
+	for _, c := range run {
+		ok := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' ||
+			c == '.' || c == '_' || c == '-'
+		bad = bad || !ok
+	}
+	if bad {
+		return fmt.Errorf("%w: %q (use letters, digits, '.', '_' and '-')", ErrBadRun, run)
+	}
+	return nil
 }
 
-// Claim creates the task's claim with e as its first event. Git creates the
+// claimRef is the task's claim reference in the run. The ID is hex-encoded,
+// since task IDs may hold characters git refuses in a ref name.
+func claimRef(run, task string) string {
+	return "refs/mellifera/" + run + "/" + hex.EncodeToString([]byte(task))
+}
+
+// Claim creates the task's claim in the run with e as its first event. Git creates the
 // ref only if it doesn't exist, so of many agents claiming at once exactly
 // one wins; the rest get a *ClaimedError. The holder claiming again while
 // still in state claimed gets ErrAlreadyHeld, and records nothing.
-func Claim(repo, planID string, e Event) error {
+func Claim(repo, run string, e Event) error {
+	if err := checkRun(run); err != nil {
+		return err
+	}
 	if e.Task == "" || e.Agent == "" || e.State != StateClaimed {
 		return fmt.Errorf("%w: claim needs a task, an agent and state %q", ErrBadEvent, StateClaimed)
 	}
-	ref := claimRef(planID, e.Task)
+	ref := claimRef(run, e.Task)
 	commit, err := writeEvent(repo, e, "")
 	if err != nil {
 		return err
@@ -115,12 +137,15 @@ func Claim(repo, planID string, e Event) error {
 // Record appends e to the task's claim, as agent. Only the agent holding
 // the claim may record. The ref moves only if nobody else moved it since it
 // was read; if somebody did, Record tries once more, then gives up.
-func Record(repo, planID, agent string, e Event) error {
+func Record(repo, run, agent string, e Event) error {
+	if err := checkRun(run); err != nil {
+		return err
+	}
 	if e.Task == "" || agent == "" || e.State == "" {
 		return fmt.Errorf("%w: an event needs a task, an agent and a state", ErrBadEvent)
 	}
 	e.Agent = agent
-	ref := claimRef(planID, e.Task)
+	ref := claimRef(run, e.Task)
 	for try := 0; try < 2; try++ {
 		old, last, err := tip(repo, ref)
 		if err != nil {
@@ -145,8 +170,11 @@ func Record(repo, planID, agent string, e Event) error {
 
 // History returns the task's events, oldest first. A task with no claim has
 // no history.
-func History(repo, planID, task string) ([]Event, error) {
-	head, _, err := tip(repo, claimRef(planID, task))
+func History(repo, run, task string) ([]Event, error) {
+	if err := checkRun(run); err != nil {
+		return nil, err
+	}
+	head, _, err := tip(repo, claimRef(run, task))
 	if err != nil || head == "" {
 		return nil, err
 	}

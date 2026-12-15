@@ -51,12 +51,17 @@ func (e *DirtyAreaError) Is(target error) bool { return target == ErrDirtyArea }
 // hexID encodes a task ID for use in a ref, branch or folder name.
 func hexID(id string) string { return hex.EncodeToString([]byte(id)) }
 
-// Start claims the task for agent and makes its worktree, returning the
-// worktree's path (docs/SPEC.md, Commands: start). repo is any folder inside
+// Start claims the task for agent in the named run and makes its worktree,
+// returning the worktree's path (docs/SPEC.md, Commands: start). Claims,
+// branches and worktrees are keyed by the run, not the plan, so editing the
+// plan mid-run keeps them. repo is any folder inside
 // the main working tree. Every refusal comes before anything is created, and
 // a worktree that can't be made takes its claim with it. The same agent
 // starting the same task again gets the same worktree back.
-func Start(repo string, p *graph.Plan, id, agent string) (worktree string, err error) {
+func Start(repo, run string, p *graph.Plan, id, agent string) (worktree string, err error) {
+	if err := checkRun(run); err != nil {
+		return "", err
+	}
 	if repo, err = mainFolder(repo); err != nil {
 		return "", err
 	}
@@ -80,7 +85,7 @@ func Start(repo string, p *graph.Plan, id, agent string) (worktree string, err e
 
 	// The holder starting again gets its worktree back, before any other
 	// check: those were passed when it claimed.
-	h, err := History(repo, p.ID, id)
+	h, err := History(repo, run, id)
 	if err != nil {
 		return "", err
 	}
@@ -89,7 +94,7 @@ func Start(repo string, p *graph.Plan, id, agent string) (worktree string, err e
 	}
 
 	for _, dep := range task.DependsOn {
-		h, err := History(repo, p.ID, dep)
+		h, err := History(repo, run, dep)
 		if err != nil {
 			return "", err
 		}
@@ -107,11 +112,11 @@ func Start(repo string, p *graph.Plan, id, agent string) (worktree string, err e
 	// Worktrees live in .mellifera/ at the repo's root: inside .git, many
 	// test tools skip them, so checks there would find nothing to run.
 	key := hexID(id)
-	worktree = filepath.Join(repo, worktreeDir, p.ID, key)
-	runRef := "refs/heads/mellifera-work/" + p.ID + "/run"
-	branch := "mellifera-work/" + p.ID + "/" + key
+	worktree = filepath.Join(repo, worktreeDir, run, key)
+	runRef := "refs/heads/mellifera-work/" + run + "/run"
+	branch := "mellifera-work/" + run + "/" + key
 
-	err = Claim(repo, p.ID, Event{
+	err = Claim(repo, run, Event{
 		Task: id, Fingerprint: task.Fingerprint, Agent: agent,
 		Worktree: worktree, Branch: branch, Attempt: 1, State: StateClaimed,
 	})
@@ -128,12 +133,12 @@ func Start(repo string, p *graph.Plan, id, agent string) (worktree string, err e
 	// made it first, update-ref fails and that branch is the one we use.
 	if _, err := Git(repo, "update-ref", runRef, head, ""); err != nil {
 		if _, verr := Git(repo, "rev-parse", "--verify", "-q", runRef); verr != nil {
-			return "", dropClaim(repo, p.ID, id, err)
+			return "", dropClaim(repo, run, id, err)
 		}
 	}
 
 	if err := ignoreWorktrees(repo); err != nil {
-		return "", dropClaim(repo, p.ID, id, err)
+		return "", dropClaim(repo, run, id, err)
 	}
 
 	_, hadBranch := Git(repo, "rev-parse", "--verify", "-q", "refs/heads/"+branch)
@@ -142,15 +147,15 @@ func Start(repo string, p *graph.Plan, id, agent string) (worktree string, err e
 			// Git may have made the branch before failing.
 			_, _ = Git(repo, "branch", "-D", branch)
 		}
-		return "", dropClaim(repo, p.ID, id, err)
+		return "", dropClaim(repo, run, id, err)
 	}
 	return worktree, nil
 }
 
 // dropClaim deletes the task's claim after a failed start, and returns cause
 // (joined with the cleanup's own error, if that failed too).
-func dropClaim(repo, planID, task string, cause error) error {
-	ref := claimRef(planID, task)
+func dropClaim(repo, run, task string, cause error) error {
+	ref := claimRef(run, task)
 	commit, _, err := tip(repo, ref)
 	if err == nil && commit != "" {
 		_, err = Git(repo, "update-ref", "-d", ref, commit)
