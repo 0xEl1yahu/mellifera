@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "run": "r",
+  "tasks": [],
+  "records": [],
+  "totals": {
+    "tasks_landed": 0,
+    "tasks_failed": 0,
+    "tasks_running": 0,
+    "tasks_not_started": 0,
+    "attempts": 0,
+    "refusals": {}
+  }
+}

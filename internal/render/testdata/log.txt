@@ -1,0 +1,14 @@
+Run rate-limits
+
+TASK  ATTEMPT  RESULT       ERROR_TYPE    AGENT             MODEL         WORKTREE                             DURATION
+T1    1        failure      check-failed  claude-code-7f3a  claude-haiku  /repo/.mellifera/rate-limits/5431    1m35s
+T1    2        success      –             codex-91          gpt-6         /repo/.mellifera/rate-limits/5431-2  5m0s
+T2    1        running      –             codex-91          –             /repo/.mellifera/rate-limits/5432    running
+T3    –        not started  –             –                 –             –                                    –
+
+Refusals
+  not-ready  2
+
+Totals
+  tasks: 1 landed, 0 failed, 1 running, 1 not started
+  attempts: 3

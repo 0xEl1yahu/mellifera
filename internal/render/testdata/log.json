@@ -1,0 +1,102 @@
+{
+  "ok": true,
+  "run": "rate-limits",
+  "tasks": [
+    {
+      "task": "T1",
+      "attempts": [
+        {
+          "attempt": 1,
+          "gen_ai.agent.id": "claude-code-7f3a",
+          "gen_ai.agent.name": "claude-code",
+          "mellifera.worker": "T1-haiku",
+          "gen_ai.provider.name": "anthropic",
+          "gen_ai.request.model": "claude-haiku",
+          "mellifera.worktree.path": "/repo/.mellifera/rate-limits/5431",
+          "vcs.ref.head.name": "mellifera-work/rate-limits/5431",
+          "previous_branch": "",
+          "start_time": "2026-12-15T09:00:00Z",
+          "end_time": "2026-12-15T09:01:35Z",
+          "mellifera.task.run.result": "failure",
+          "error.type": "check-failed",
+          "error": "go test ./...\nFAIL"
+        },
+        {
+          "attempt": 2,
+          "gen_ai.agent.id": "codex-91",
+          "gen_ai.agent.name": "codex",
+          "mellifera.worker": "",
+          "gen_ai.provider.name": "openai",
+          "gen_ai.request.model": "gpt-6",
+          "mellifera.worktree.path": "/repo/.mellifera/rate-limits/5431-2",
+          "vcs.ref.head.name": "mellifera-work/rate-limits/5431-2",
+          "previous_branch": "mellifera-work/rate-limits/5431",
+          "start_time": "2026-12-15T09:02:00Z",
+          "end_time": "2026-12-15T09:07:00Z",
+          "mellifera.task.run.result": "success",
+          "error.type": "",
+          "error": ""
+        }
+      ]
+    },
+    {
+      "task": "T2",
+      "attempts": [
+        {
+          "attempt": 1,
+          "gen_ai.agent.id": "codex-91",
+          "gen_ai.agent.name": "codex",
+          "mellifera.worker": "",
+          "gen_ai.provider.name": "",
+          "gen_ai.request.model": "",
+          "mellifera.worktree.path": "/repo/.mellifera/rate-limits/5432",
+          "vcs.ref.head.name": "mellifera-work/rate-limits/5432",
+          "previous_branch": "",
+          "start_time": "2026-12-15T09:08:00Z",
+          "end_time": "",
+          "mellifera.task.run.result": "",
+          "error.type": "",
+          "error": ""
+        }
+      ]
+    },
+    {
+      "task": "T3",
+      "attempts": []
+    }
+  ],
+  "records": [
+    {
+      "time": "2026-12-15T09:01:00Z",
+      "severity_number": 13,
+      "severity_text": "WARN",
+      "trace_id": "run:rate-limits",
+      "span_id": "T2#1",
+      "attributes": {
+        "error.type": "not-ready"
+      },
+      "body": "T1 hasn't landed"
+    },
+    {
+      "time": "2026-12-15T09:09:00Z",
+      "severity_number": 13,
+      "severity_text": "WARN",
+      "trace_id": "run:rate-limits",
+      "span_id": "T3#1",
+      "attributes": {
+        "error.type": "not-ready"
+      },
+      "body": "T2 hasn't landed"
+    }
+  ],
+  "totals": {
+    "tasks_landed": 1,
+    "tasks_failed": 0,
+    "tasks_running": 1,
+    "tasks_not_started": 1,
+    "attempts": 3,
+    "refusals": {
+      "not-ready": 2
+    }
+  }
+}
