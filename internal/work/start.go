@@ -77,10 +77,14 @@ type Who struct {
 	Agent, Harness, Worker, Provider, Model string
 }
 
-// check says what Start needs of who: a session and a ref-safe harness.
+// check says what Start needs of who: a session, a ref-safe harness, and
+// the provider and model doing the work, so the record says who did it.
 func (w Who) check() error {
 	if w.Agent == "" || w.Harness == "" {
 		return fmt.Errorf("%w: start needs an agent and a harness", ErrBadEvent)
+	}
+	if w.Provider == "" || w.Model == "" {
+		return fmt.Errorf("%w: start needs the provider and model doing the work", ErrBadEvent)
 	}
 	if !refSafe(w.Harness) {
 		return fmt.Errorf("%w: harness %q (use letters, digits, '.', '_' and '-')", ErrBadEvent, w.Harness)

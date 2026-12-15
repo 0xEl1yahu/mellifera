@@ -452,3 +452,12 @@ func TestWorkHelp(t *testing.T) {
 		}
 	}
 }
+
+// TestMain gives every test a model and provider through the environment,
+// as a harness would set them once per session, so starts needn't repeat
+// them. Tests about missing values clear them.
+func TestMain(m *testing.M) {
+	os.Setenv("MELLIFERA_PROVIDER", "anthropic")
+	os.Setenv("MELLIFERA_MODEL", "claude-sonnet-5-5")
+	os.Exit(m.Run())
+}

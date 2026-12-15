@@ -325,8 +325,13 @@ change; `land` refuses a task whose fingerprint changed (`plan-changed`).
 | `--harness` | `gen_ai.agent.name` | Which harness: few distinct values | `claude-code`, `codex` |
 | `--agent` | `gen_ai.agent.id` | Which session: unique, chosen once per run by the harness, and the lock holder | `claude-code-7f3a` |
 | `--worker` | `mellifera.worker` | Which subagent made the attempt (optional) | `T2-sonnet` |
-| `--provider` | `gen_ai.provider.name` | Whose model (optional) | `anthropic` |
-| `--model` | `gen_ai.request.model` | Which model (optional) | `claude-sonnet-5-5` |
+| `--provider` | `gen_ai.provider.name` | Whose model (required on `start`) | `anthropic` |
+| `--model` | `gen_ai.request.model` | Which model (required on `start`) | `claude-sonnet-5-5` |
+
+A flag left out is taken from the environment, so a harness can set who it
+is once per session: `MELLIFERA_RUN`, `MELLIFERA_AGENT`, `MELLIFERA_HARNESS`,
+`MELLIFERA_WORKER`, `MELLIFERA_PROVIDER`, `MELLIFERA_MODEL`. A flag given
+wins. `start` refuses (exit 2) without a provider and a model from either.
 
 **The records form a tree**, like a trace:
 
@@ -474,9 +479,6 @@ can be opened in a trace viewer.
 Found while slice 6 ran through Mellifera's own worktrees. Each is small and
 should be patched as development goes on:
 
-- **Agents rarely record their model.** `--model` and `--provider` are
-  optional, and this run passed them once, so `log`'s model column is mostly
-  empty. Slice 7's instructions should make the harness always pass them.
 - **Records are only as good as the build running the run.** This run was
   driven by builds older than its own refusal records, so `log` shows no
   refusals although several happened. Drive a run with the current build.

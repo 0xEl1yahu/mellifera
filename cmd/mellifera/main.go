@@ -54,6 +54,10 @@ const usage = `Mellifera turns a plan's tasks into a task DAG.
   mellifera version   print the version
   mellifera help      print this
 
+start, land, release, clean and log take any of --run, --agent, --harness,
+--worker, --provider and --model left out from MELLIFERA_RUN, MELLIFERA_AGENT,
+MELLIFERA_HARNESS, MELLIFERA_WORKER, MELLIFERA_PROVIDER and MELLIFERA_MODEL.
+
 Exit codes: 0 valid, 1 invalid (the problems are on stdout, as JSON),
 2 can't run (the reason is on stderr), 3 refused by start, land or release
 (the reason is on stdout, as JSON).
@@ -304,12 +308,19 @@ type cmdSpec struct {
 var identity = []string{"--run", "--agent", "--harness"}
 
 var specs = map[string]cmdSpec{
-	"start": {2, []string{"--run", "--agent", "--harness", "--worker", "--provider", "--model"}, nil, identity},
-	"land":  {2, []string{"--run", "--agent", "--harness", "--worker", "--provider", "--model"}, nil, identity},
+	"start": {2, []string{"--run", "--agent", "--harness", "--worker", "--provider", "--model"}, nil,
+		[]string{"--run", "--agent", "--harness", "--provider", "--model"}},
+	"land": {2, []string{"--run", "--agent", "--harness", "--worker", "--provider", "--model"}, nil, identity},
 	"release": {2, []string{"--run", "--agent", "--harness", "--reason", "--error"}, []string{"--force"},
 		[]string{"--run", "--agent", "--harness", "--reason"}},
 	"clean": {1, []string{"--run"}, []string{"--force"}, []string{"--run"}},
 	"log":   {1, []string{"--run"}, []string{"--text"}, []string{"--run"}},
+}
+
+// fromEnv names the environment variable each flag falls back to.
+var fromEnv = map[string]string{
+	"--run": "MELLIFERA_RUN", "--agent": "MELLIFERA_AGENT", "--harness": "MELLIFERA_HARNESS",
+	"--worker": "MELLIFERA_WORKER", "--provider": "MELLIFERA_PROVIDER", "--model": "MELLIFERA_MODEL",
 }
 
 // cmdArgs are a work command's arguments: the file and task ID (ID is ""
@@ -359,6 +370,14 @@ func workArgs(cmd string, args []string) (cmdArgs, error) {
 		return a, fmt.Errorf("%s takes %s", cmd, takes)
 	case len(positional) < spec.positional || slices.Contains(positional, ""):
 		return a, fmt.Errorf("%s needs %s", cmd, needs)
+	}
+	// A flag left out can come from the environment, set once per session.
+	for _, f := range spec.values {
+		if _, ok := a.flags[f]; !ok {
+			if v := os.Getenv(fromEnv[f]); fromEnv[f] != "" && v != "" {
+				a.flags[f] = v
+			}
+		}
 	}
 	for _, f := range spec.required {
 		if _, ok := a.flags[f]; !ok {

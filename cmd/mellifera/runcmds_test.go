@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -206,6 +207,48 @@ func TestRunCommandsHelp(t *testing.T) {
 	} {
 		if !strings.Contains(help, want) {
 			t.Errorf("help lacks %q", want)
+		}
+	}
+}
+
+// Who's running can come from the environment, set once per session, so
+// every command needn't repeat it. A flag still wins.
+func TestWhoFromEnvironment(t *testing.T) {
+	file := newWorkRepo(t)
+	for k, v := range map[string]string{
+		"MELLIFERA_RUN": "r1", "MELLIFERA_AGENT": "env-session", "MELLIFERA_HARNESS": "codex",
+		"MELLIFERA_WORKER": "w1", "MELLIFERA_PROVIDER": "openai", "MELLIFERA_MODEL": "env-model",
+	} {
+		t.Setenv(k, v)
+	}
+	if code, _, stderr := runRaw("start", file, "T1", "--model", "flag-model"); code != 0 {
+		t.Fatalf("start with only the environment: exit %d, %s", code, stderr)
+	}
+	code, out, stderr := runRaw("log", file)
+	if code != 0 {
+		t.Fatalf("log: exit %d, %s", code, stderr)
+	}
+	for _, want := range []string{`"gen_ai.agent.id": "env-session"`, `"gen_ai.agent.name": "codex"`, `"mellifera.worker": "w1"`,
+		`"gen_ai.provider.name": "openai"`, `"gen_ai.request.model": "flag-model"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("log lacks %s:\n%s", want, out)
+		}
+	}
+}
+
+// start needs a model and a provider: the record of who did the work is
+// only useful if it says which model did it.
+func TestStartNeedsModel(t *testing.T) {
+	file := newWorkRepo(t)
+	t.Setenv("MELLIFERA_MODEL", "")
+	t.Setenv("MELLIFERA_PROVIDER", "")
+	base := []string{"start", file, "T1", "--run", "r1", "--agent", "a", "--harness", "h"}
+	for name, extra := range map[string][]string{
+		"no model":    {"--provider", "p"},
+		"no provider": {"--model", "m"},
+	} {
+		if code, _, _ := runRaw(append(slices.Clone(base), extra...)...); code != 2 {
+			t.Errorf("%s: exit %d, want 2", name, code)
 		}
 	}
 }

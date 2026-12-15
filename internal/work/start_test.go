@@ -118,7 +118,7 @@ func TestStartTask(t *testing.T) {
 		t.Fatalf("history = %+v, %v", h, err)
 	}
 	want := Event{
-		Task: "a", Fingerprint: p.Tasks[0].Fingerprint, Agent: "A", Harness: "claude-code", Worktree: wt,
+		Task: "a", Fingerprint: p.Tasks[0].Fingerprint, Agent: "A", Harness: "claude-code", Provider: "anthropic", Model: "claude-sonnet-5-5", Worktree: wt,
 		Branch: wantBranch, Attempt: 1, State: StateClaimed, Area: "src",
 	}
 	if h[0] != want {
@@ -417,7 +417,9 @@ func TestStartSeparateGitDir(t *testing.T) {
 }
 
 // who is a session with a harness and nothing else.
-func who(agent string) Who { return Who{Agent: agent, Harness: "claude-code"} }
+func who(agent string) Who {
+	return Who{Agent: agent, Harness: "claude-code", Provider: "anthropic", Model: "claude-sonnet-5-5"}
+}
 
 // A start records every field of Who on the claim.
 func TestStartRecordsWho(t *testing.T) {
@@ -453,15 +455,15 @@ func TestStartHolderIsTheSession(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	first, err := Start(repo, testRun, p, "a", Who{Agent: "s1", Harness: "h", Worker: "w1"})
+	first, err := Start(repo, testRun, p, "a", Who{Agent: "s1", Harness: "h", Worker: "w1", Provider: "p", Model: "m"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := Start(repo, testRun, p, "a", Who{Agent: "s1", Harness: "h", Worker: "w2"})
+	again, err := Start(repo, testRun, p, "a", Who{Agent: "s1", Harness: "h", Worker: "w2", Provider: "p", Model: "m"})
 	if err != nil || again != first {
 		t.Fatalf("same session, other worker = %q, %v; want %q", again, err, first)
 	}
-	if _, err := Start(repo, testRun, p, "a", Who{Agent: "s2", Harness: "h", Worker: "w1"}); !errors.Is(err, ErrClaimed) {
+	if _, err := Start(repo, testRun, p, "a", Who{Agent: "s2", Harness: "h", Worker: "w1", Provider: "p", Model: "m"}); !errors.Is(err, ErrClaimed) {
 		t.Fatalf("other session: err = %v, want ErrClaimed", err)
 	}
 }
@@ -472,7 +474,7 @@ func TestLandBySessionNotWorker(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	if _, err := Start(repo, testRun, p, "a", Who{Agent: "s1", Harness: "h", Worker: "w1"}); err != nil {
+	if _, err := Start(repo, testRun, p, "a", Who{Agent: "s1", Harness: "h", Worker: "w1", Provider: "p", Model: "m"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := Land(repo, testRun, p, "a", "s2"); !errors.Is(err, ErrNotHolder) {
@@ -491,11 +493,13 @@ func TestStartChecksWho(t *testing.T) {
 		who  Who
 	}{
 		{"no agent", Who{Harness: "h"}},
-		{"no harness", Who{Agent: "s1"}},
-		{"harness with a space", Who{Agent: "s1", Harness: "claude code"}},
-		{"harness with a slash", Who{Agent: "s1", Harness: "a/b"}},
-		{"harness starting with a dash", Who{Agent: "s1", Harness: "-x"}},
-		{"harness with dots", Who{Agent: "s1", Harness: "a..b"}},
+		{"no harness", Who{Agent: "s1", Provider: "p", Model: "m"}},
+		{"no model", Who{Agent: "s1", Harness: "h", Provider: "p"}},
+		{"no provider", Who{Agent: "s1", Harness: "h", Model: "m"}},
+		{"harness with a space", Who{Agent: "s1", Harness: "claude code", Provider: "p", Model: "m"}},
+		{"harness with a slash", Who{Agent: "s1", Harness: "a/b", Provider: "p", Model: "m"}},
+		{"harness starting with a dash", Who{Agent: "s1", Harness: "-x", Provider: "p", Model: "m"}},
+		{"harness with dots", Who{Agent: "s1", Harness: "a..b", Provider: "p", Model: "m"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

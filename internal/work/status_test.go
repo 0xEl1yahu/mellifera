@@ -27,7 +27,7 @@ func TestStatuses(t *testing.T) {
 		{
 			name: "claimed",
 			steps: func(t *testing.T, repo string, p *graph.Plan) {
-				w := Who{Agent: "A", Harness: "claude-code", Worker: "w1"}
+				w := Who{Agent: "A", Harness: "claude-code", Worker: "w1", Provider: "p", Model: "m"}
 				if _, err := Start(repo, testRun, p, "a", w); err != nil {
 					t.Fatal(err)
 				}
