@@ -304,12 +304,113 @@ on stdout as JSON, in the same shape as `errors`, so the harness can act on it.
   deliberate misuse.
 - A harness that never calls `start` and `land`.
 
+### Runs, agents and telemetry (slice 6)
+
+*Decided by Eli, 15 Dec.* Every run keeps a record of who did what, with
+which model, under which contract, where and when, and how each attempt ended.
+The shape follows OpenTelemetry's traces and logs, without using its code: the
+same field names where the meaning is the same, `mellifera.*` for the rest.
+Records stay in the repo's git references and are never pushed by Mellifera:
+check output can contain secrets.
+
+**A run has a name.** `--run NAME` on `start`, `land`, `release`, `clean`,
+`next` and `log`. Claims, branches and records are keyed by it, not by
+`plan_id`, so editing the plan mid-run keeps the claims of tasks that didn't
+change; `land` refuses a task whose fingerprint changed (`plan-changed`).
+
+**Agents are named in two parts**, as OpenTelemetry does:
+
+| Flag | Field | What it is | Example |
+|---|---|---|---|
+| `--harness` | `gen_ai.agent.name` | Which harness: few distinct values | `claude-code`, `codex` |
+| `--agent` | `gen_ai.agent.id` | Which session: unique, chosen once per run by the harness, and the lock holder | `claude-code-7f3a` |
+| `--worker` | `mellifera.worker` | Which subagent made the attempt (optional) | `T2-sonnet` |
+| `--provider` | `gen_ai.provider.name` | Whose model (optional) | `anthropic` |
+| `--model` | `gen_ai.request.model` | Which model (optional) | `claude-sonnet-5-5` |
+
+**The records form a tree**, like a trace:
+
+```
+run "rate-limits"                       trace: the run
+├── task T1                             span
+│   └── attempt T1#1                    span: one try, by one worker
+│       ├── event claimed
+│       ├── step merge                  span
+│       ├── step check "go test ./..."  span
+│       └── event landed
+└── task T2
+    ├── attempt T2#1  → failure, error.type check-failed
+    └── attempt T2#2  → success
+        links: T1#1 (depends_on)        why it started when it did
+```
+
+IDs are predictable, not random: the trace is `run:<name>`, a task
+`task:<id>`, an attempt `<id>#<attempt>`. Links record dependencies and
+waits for a shared area (`mellifera.link`: `depends_on` or `area`).
+
+**Every attempt records:**
+
+| Question | Fields |
+|---|---|
+| Which agent | `gen_ai.agent.name`, `gen_ai.agent.id`, `mellifera.worker` |
+| Which model | `gen_ai.provider.name`, `gen_ai.request.model`, and the plan's `mellifera.intelligence` tier |
+| Which contract | `mellifera.task.fingerprint` (the task's instructions, area and checks), `mellifera.plan.id`, and each check that ran, with its command and exit code |
+| Which worktree | `mellifera.worktree.path`, `vcs.ref.head.name` (the task's branch), `mellifera.base.revision` (the run commit it started from), `mellifera.landed.revision` |
+| When | `start_time` and `end_time`, from the git record's timestamp. Shown, and summed by `log`; never used to decide anything |
+| How it ended | `mellifera.task.run.result` and `error.type`, below; the detail (a check's last 64 KiB of output, the conflicting files) in the body |
+
+A run's first record also holds what's true for all of it, as
+OpenTelemetry's *resource* does: `mellifera.version`,
+`mellifera.schema.version` (1), `mellifera.run.name`, `mellifera.plan.id`
+and the plan line.
+
+**How an attempt ends**, after OpenTelemetry's CI/CD task results:
+
+| `mellifera.task.run.result` | Meaning | `error.type` |
+|---|---|---|
+| `success` | Landed | none |
+| `failure` | The work didn't pass | `check-failed`, `conflict`, `outside-area` |
+| `error` | Something other than the work broke | `agent-failed`, `out-of-credits`, `crashed` |
+| `skip` | Never started: a task it needs failed | `blocked-by` |
+| `cancellation` | Released by hand | `released` |
+
+There is no `timeout`: Mellifera has no time limits. `error.type` is always
+one of the values in this spec, so a harness can act on it: retry a
+`check-failed` with its output, switch provider after `out-of-credits`, pick
+another task after `claimed`.
+
+**Refusals are log records**, tied to the task they were about, with
+OpenTelemetry's severity numbers:
+
+| Severity | When | `error.type` |
+|---|---|---|
+| WARN (13) | A command refused, and nothing changed | `claimed`, `not-holder`, `not-ready`, `dirty-area`, `wrong-branch`, `land-running`, `already-landed`, `no-attempts-left`, `plan-changed`, `area-in-other-run`, `run-branch-checked-out` |
+| WARN (13) | `land` succeeded but couldn't clean up after itself | `cleanup-failed` |
+| ERROR (17) | `clean` found what a crash left behind (a landing lock, a worktree with no claim) | `crashed` |
+| INFO (9) | A claim forced away from its holder with `--force` | `forced` |
+
+Records live in `refs/mellifera/<run>/...`: one chain per task (the
+attempts and their events, as claims already are) and one per run for log
+records, which any agent in the run can add to.
+
+**`mellifera log FILE --run NAME [--text]`** reads them back: per task, each
+attempt with its agent, model, worktree, times, result and error; the
+refusals; and totals. Mid-run it's the progress view; at the end, the
+harness's report is built from it, so "checks passed" means Mellifera saw
+them pass.
+
+**Later, only if real use asks:** `mellifera stats` across runs (first-try
+results by intelligence tier, which errors retries fix, effort against time
+taken), and writing the same records as OpenTelemetry's JSON (OTLP) so a run
+can be opened in a trace viewer.
+
 ### Slices
 
 - **5 · Start and land:** claims, `start`, `land` with the area check, the
   checks and the merge. Tests first: two agents claiming one task at once, and
   one agent landing another's task.
-- **6 · Retries and cleanup:** `release`, attempts and errors, retries in a
+- **6 · Runs, retries and records:** named runs and agents, the records
+  above and `log`; `release`, attempts and errors, retries in a
   fresh worktree, `clean`, `next` reading claims. Tests first: an agent failing
   midway, and an out-of-credits release not using up the attempt. Also from
   slice 5's review:
