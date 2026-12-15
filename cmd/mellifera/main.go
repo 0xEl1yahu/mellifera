@@ -511,7 +511,6 @@ var refusals = []struct {
 	field string
 }{
 	{work.ErrNotApproved, "plan"},
-	{work.ErrUnknownTask, "id"},
 	{work.ErrNoCommits, "repo"},
 	{work.ErrNotReady, "depends_on"},
 	{work.ErrDirtyArea, "area"},
@@ -534,10 +533,10 @@ var refusals = []struct {
 // refusal prints a refusal as JSON and returns exit code 3. An error that
 // isn't one is returned as it is, for exit code 2. Not being able to run
 // git isn't a refusal, even where a refusal wraps it (no commits), and
-// neither is a bad run name or a bad event.
+// neither is a bad run name, a bad event or a task the plan doesn't have.
 func refusal(stdout io.Writer, id string, err error) (int, error) {
 	if errors.Is(err, work.ErrNoGit) || errors.Is(err, work.ErrNotRepo) || errors.Is(err, work.ErrUnsafeRepo) ||
-		errors.Is(err, work.ErrBadRun) || errors.Is(err, work.ErrBadEvent) {
+		errors.Is(err, work.ErrBadRun) || errors.Is(err, work.ErrBadEvent) || errors.Is(err, work.ErrUnknownTask) {
 		return exitUsage, err
 	}
 	for _, r := range refusals {

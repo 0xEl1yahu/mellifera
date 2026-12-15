@@ -359,8 +359,9 @@ func TestWorkRefusalsAndErrors(t *testing.T) {
 		stdout string
 		stderr string
 	}{
-		{"unknown task", []string{"start", "T9", "--agent", "a", "--harness", "h", "--run", "r1"}, "", 3, "id", "", ""},
-		{"unknown task on land", []string{"land", "T9", "--agent", "a", "--harness", "h", "--run", "r1"}, "", 3, "id", "", ""},
+		{"unknown task", []string{"start", "T9", "--agent", "a", "--harness", "h", "--run", "r1"}, "", 2, "", "", `unknown task: "T9"`},
+		{"unknown task on land", []string{"land", "T9", "--agent", "a", "--harness", "h", "--run", "r1"}, "", 2, "", "", `unknown task: "T9"`},
+		{"unknown task on release", []string{"release", "T9", "--agent", "a", "--harness", "h", "--run", "r1", "--reason", "released"}, "", 2, "", "", `unknown task: "T9"`},
 		{"land before start", []string{"land", "T1", "--agent", "a", "--harness", "h", "--run", "r1"}, "", 3, "claim", "", ""},
 		{"not ready", []string{"start", "T2", "--agent", "a", "--harness", "h", "--run", "r1"}, "", 3, "depends_on", "", ""},
 		{"no agent", []string{"start", "--run", "r1", "T1"}, "", 2, "", "", "--agent"},

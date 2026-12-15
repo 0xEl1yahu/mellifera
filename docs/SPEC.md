@@ -179,7 +179,8 @@ Invalid input, exit code 1:
   "warnings": [] }
 ```
 
-Exit code 2 means a usage error (bad flags, unreadable file); a message goes to
+Exit code 2 means a usage error (bad flags, unreadable file, a task ID the
+plan doesn't have, for every command); a message goes to
 stderr. Field names are a contract: a test fails if any of them changes.
 
 ## Commands
