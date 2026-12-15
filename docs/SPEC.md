@@ -174,20 +174,48 @@ stderr. Field names are a contract: a test fails if any of them changes.
 ```
 mellifera plan [FILE | -]   validate, compute, print the DAG ("-" reads stdin)
   --text                    a readable waves table, for showing to Eli
+mellifera next [FILE | -] [--passed IDS] [--running IDS] [--failed IDS]
+                            what to start now, given where the work stands
 mellifera version
 mellifera help
 ```
 
-Candidates for later, built only if real use asks for them: `next`,
-`explain`, `schema`, an MCP server.
+Candidates for later, built only if real use asks for them: `explain`,
+`schema`, an MCP server.
+
+### `next`
+
+`next` reads the same plan as `plan` and checks it the same way. IDS is a
+comma-separated list of task IDs, for example `--passed T1,T2`. A task named
+in none of the three lists hasn't started. `next` is pure: it keeps no state,
+so the caller passes the statuses every time.
+
+| Field | Meaning |
+|---|---|
+| `ok` | `true`, as in `plan` |
+| `run` | The IDs to start now, most important first (by `priority`). |
+| `skip` | The IDs of tasks that haven't started and are downstream of a failed task (in its `leads_to`), in `order`. They will never run. |
+| `done` | `true` when nothing is running, nothing is runnable, and nothing is left to wait for. |
+
+A task is runnable when it hasn't started, every task it depends on has
+passed, and its `area` overlaps neither a running task nor a more important
+task already in `run`. Overlap is the same test as for `waves`: one path equal
+to, or a prefix of, the other. A task that isn't runnable and isn't skipped is
+waiting. `done` is about what's left to schedule, not whether the work is
+right: Mellifera still never decides that.
+
+Exit codes are the same as for `plan`: 0 for valid input, 1 for invalid input
+(with `ok: false` and the errors, as in `plan`). An ID that isn't in the plan,
+or one given two statuses, is a usage error: exit 2, with a message on stderr.
 
 ## Architecture
 
 - `cmd/mellifera` is thin: it reads the arguments and input, calls the steps
   below, and writes the output. No logic lives here.
 - `internal/graph` is the core: `Load` parses and validates; `Compute` derives
-  everything in the table above.
-- `internal/render` holds the output JSON shape and the `--text` table.
+  everything in the table above, and the rule for what `next` starts.
+- `internal/render` holds the output JSON shapes (for `plan` and `next`) and the
+  `--text` table.
 
 ## How Eli uses it, end to end
 
