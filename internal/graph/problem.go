@@ -3,7 +3,7 @@ package graph
 import "errors"
 
 // Problem is one thing wrong with a plan. Load returns every Problem it finds,
-// joined; Problems takes them apart again.
+// joined, and so does Compute; Problems takes them apart again.
 type Problem struct {
 	Task  string // the task's ID; empty if it isn't about a task with one
 	Field string // the input field, like "depends_on" or "milestones[1].id"
@@ -41,9 +41,11 @@ var (
 	ErrBadIntelligence     = errors.New("bad intelligence")
 	ErrEmptyDoneWhen       = errors.New("empty done_when")
 	ErrBadResources        = errors.New("bad resources")
+
+	ErrDuplicateFingerprint = errors.New("duplicate fingerprint") // from Compute
 )
 
-// Problems lists the Problems in an error from Load, in the order found. It's
+// Problems lists the Problems in an error from Load or Compute, in the order found. It's
 // empty if err is about something else, such as a failed read.
 func Problems(err error) []Problem {
 	if joined, ok := err.(interface{ Unwrap() []error }); ok {
