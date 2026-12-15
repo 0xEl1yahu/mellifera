@@ -7,6 +7,7 @@ import (
 	"strings"
 	"text/tabwriter"
 	"time"
+	"unicode/utf8"
 
 	"github.com/0xEl1yahu/mellifera/internal/work"
 )
@@ -15,11 +16,12 @@ import (
 // are written there (docs/SPEC.md, Runs, agents and telemetry).
 
 type logJSON struct {
-	OK      bool          `json:"ok"`
-	Run     string        `json:"run"`
-	Tasks   []taskLogJSON `json:"tasks"`
-	Records []recordJSON  `json:"records"`
-	Totals  totalsJSON    `json:"totals"`
+	OK        bool          `json:"ok"`
+	Run       string        `json:"run"`
+	Tasks     []taskLogJSON `json:"tasks"`
+	Records   []recordJSON  `json:"records"`
+	Totals    totalsJSON    `json:"totals"`
+	Anomalies []anomalyJSON `json:"anomalies,omitempty"`
 }
 
 type taskLogJSON struct {
@@ -52,6 +54,33 @@ type recordJSON struct {
 	SpanID         string            `json:"span_id"`
 	Attributes     map[string]string `json:"attributes"`
 	Body           string            `json:"body"`
+	Truncated      bool              `json:"truncated,omitempty"` // only the body's end is kept
+}
+
+type anomalyJSON struct {
+	Kind   string `json:"kind"`
+	Task   string `json:"task"`
+	Ref    string `json:"ref"`
+	Index  int    `json:"index"`
+	Detail string `json:"detail"`
+}
+
+// maxBody is how much of a body is kept: its last 64 KiB (docs/SPEC.md,
+// Reading imperfect records).
+const maxBody = 64 << 10
+
+// tail keeps the last maxBody bytes of body, from the first whole
+// character, and reports whether it cut anything.
+func tail(body string) (string, bool) {
+	if len(body) <= maxBody {
+		return body, false
+	}
+	body = body[len(body)-maxBody:]
+	// A character is at most 4 bytes, so at most 3 belong to one cut in half.
+	for i := 0; i < utf8.UTFMax-1 && body != "" && !utf8.RuneStart(body[0]); i++ {
+		body = body[1:]
+	}
+	return body, true
 }
 
 type totalsJSON struct {
@@ -101,16 +130,22 @@ func Log(w io.Writer, l *work.Log) error {
 		if attrs == nil {
 			attrs = map[string]string{}
 		}
+		body, cut := tail(r.Body)
 		out.Records = append(out.Records, recordJSON{
 			Time: when(r.Time), SeverityNumber: int(r.SeverityNumber), SeverityText: r.SeverityText,
-			TraceID: r.TraceID, SpanID: r.SpanID, Attributes: attrs, Body: r.Body,
+			TraceID: r.TraceID, SpanID: r.SpanID, Attributes: attrs, Body: body, Truncated: cut,
+		})
+	}
+	for _, a := range l.Anomalies {
+		out.Anomalies = append(out.Anomalies, anomalyJSON{
+			Kind: string(a.Kind), Task: a.Task, Ref: a.Ref, Index: a.Index, Detail: a.Detail,
 		})
 	}
 	return write(w, out)
 }
 
 // LogText writes a run's log as a table of tasks and attempts, then the
-// refusals counted by error type, then the totals.
+// refusals counted by error type, then any anomalies, then the totals.
 func LogText(w io.Writer, l *work.Log) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Run %s\n\n", line(l.Run))
@@ -125,6 +160,9 @@ func LogText(w io.Writer, l *work.Log) error {
 			switch {
 			case a.End.IsZero():
 				result, duration = "running", "running"
+				if !l.Now.IsZero() && !a.Start.IsZero() && !l.Now.Before(a.Start) {
+					duration = l.Now.Sub(a.Start).Round(time.Second).String() + " so far"
+				}
 			case !a.End.Before(a.Start):
 				duration = a.End.Sub(a.Start).Round(time.Second).String()
 			}
@@ -148,6 +186,15 @@ func LogText(w io.Writer, l *work.Log) error {
 		fmt.Fprintf(table, "  %s\t%d\n", dash(line(e)), l.Totals.Refusals[work.ErrorType(e)])
 	}
 	table.Flush()
+
+	if len(l.Anomalies) > 0 {
+		fmt.Fprint(&b, "\nAnomalies\n")
+		for _, a := range l.Anomalies {
+			fmt.Fprintf(table, "  %s\t%s\t%s#%d\t%s\n", line(string(a.Kind)), dash(line(a.Task)),
+				line(a.Ref), a.Index, line(a.Detail))
+		}
+		table.Flush()
+	}
 
 	t := l.Totals
 	fmt.Fprintf(&b, "\nTotals\n  tasks: %d landed, %d failed, %d running, %d not started\n  attempts: %d\n",
