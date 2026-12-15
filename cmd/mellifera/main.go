@@ -26,10 +26,10 @@ const usage = `Mellifera turns a plan's tasks into a task DAG.
   mellifera next [FILE | -] [--passed IDS] [--running IDS] [--failed IDS]
                       what to start now, given where the work stands;
                       IDS is a comma-separated list of task IDs
-  mellifera start FILE ID --agent NAME
-                      claim a task and make its worktree;
+  mellifera start FILE ID --run NAME --agent NAME
+                      claim a task in the named run and make its worktree;
                       prints the worktree and branch as JSON
-  mellifera land FILE ID --agent NAME
+  mellifera land FILE ID --run NAME --agent NAME
                       check the task, merge it into the run's branch and
                       remove its worktree
   mellifera version   print the version
@@ -85,11 +85,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 		return code
 	case "start", "land":
-		file, id, agent, err := workArgs(cmd, rest)
+		file, id, flags, err := workArgs(cmd, rest)
 		if err != nil {
 			return usageError("%v", err)
 		}
-		code, err := startOrLand(cmd, file, id, agent, stdin, stdout)
+		code, err := startOrLand(cmd, file, id, flags["--run"], flags["--agent"], stdin, stdout)
 		if err != nil {
 			fmt.Fprintln(stderr, "mellifera:", err)
 		}
@@ -245,39 +245,41 @@ func next(file string, st map[string]graph.TaskStatus, stdin io.Reader, stdout i
 	return exitOK, nil
 }
 
-// workArgs reads start's and land's arguments: a file, a task ID and --agent.
-// As in plan, the flag may come before or after them.
-func workArgs(cmd string, args []string) (file, id, agent string, err error) {
+// workArgs reads start's and land's arguments: a file, a task ID, --run and
+// --agent, all required. As in plan, the flags may come before or after them.
+func workArgs(cmd string, args []string) (file, id string, flags map[string]string, err error) {
 	var positional []string
-	seen := false
+	flags = map[string]string{}
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch {
-		case a == "--agent":
-			if seen {
-				return "", "", "", fmt.Errorf("--agent given twice")
+		case a == "--run" || a == "--agent":
+			if _, seen := flags[a]; seen {
+				return "", "", nil, fmt.Errorf("%s given twice", a)
 			}
-			seen = true
 			if i+1 == len(args) || args[i+1] == "" || strings.HasPrefix(args[i+1], "--") {
-				return "", "", "", fmt.Errorf("--agent needs a name")
+				return "", "", nil, fmt.Errorf("%s needs a name", a)
 			}
 			i++
-			agent = args[i]
+			flags[a] = args[i]
 		case a != "-" && strings.HasPrefix(a, "-"):
-			return "", "", "", fmt.Errorf("unknown flag %q", a)
+			return "", "", nil, fmt.Errorf("unknown flag %q", a)
 		default:
 			positional = append(positional, a)
 		}
 	}
 	switch {
 	case len(positional) > 2:
-		return "", "", "", fmt.Errorf("%s takes a file and one task ID", cmd)
+		return "", "", nil, fmt.Errorf("%s takes a file and one task ID", cmd)
 	case len(positional) < 2 || positional[0] == "" || positional[1] == "":
-		return "", "", "", fmt.Errorf("%s needs a file and a task ID", cmd)
-	case !seen:
-		return "", "", "", fmt.Errorf("%s needs --agent NAME", cmd)
+		return "", "", nil, fmt.Errorf("%s needs a file and a task ID", cmd)
 	}
-	return positional[0], positional[1], agent, nil
+	for _, f := range []string{"--run", "--agent"} {
+		if _, ok := flags[f]; !ok {
+			return "", "", nil, fmt.Errorf("%s needs %s NAME", cmd, f)
+		}
+	}
+	return positional[0], positional[1], flags, nil
 }
 
 // refusals say which field of a task refused it, for each reason start or
@@ -305,7 +307,7 @@ var refusals = []struct {
 // startOrLand reads a plan and starts or lands one task in the repo around the
 // current directory. A refusal is a normal result, with its own exit code; an
 // error means it couldn't run.
-func startOrLand(cmd, file, id, agent string, stdin io.Reader, stdout io.Writer) (int, error) {
+func startOrLand(cmd, file, id, run, agent string, stdin io.Reader, stdout io.Writer) (int, error) {
 	_, p, problems, err := loadPlan(file, stdin)
 	if err == nil && len(problems) > 0 {
 		if err = render.Problems(stdout, problems); err != nil {
@@ -323,17 +325,17 @@ func startOrLand(cmd, file, id, agent string, stdin io.Reader, stdout io.Writer)
 
 	var worktree, branch string
 	if cmd == "start" {
-		worktree, err = work.Start(repo, p, id, agent)
+		worktree, err = work.Start(repo, run, p, id, agent)
 		if err == nil {
-			branch, err = claimBranch(repo, p.ID, id)
+			branch, err = claimBranch(repo, run, id)
 		}
 	} else {
-		err = work.Land(repo, p, id, agent)
+		err = work.Land(repo, run, p, id, agent)
 	}
 	if err != nil {
 		// Not being able to run git isn't a refusal, even where a refusal
-		// wraps it (no commits).
-		if errors.Is(err, work.ErrNoGit) || errors.Is(err, work.ErrNotRepo) {
+		// wraps it (no commits), and neither is a bad run name.
+		if errors.Is(err, work.ErrNoGit) || errors.Is(err, work.ErrNotRepo) || errors.Is(err, work.ErrBadRun) {
 			return exitUsage, err
 		}
 		for _, r := range refusals {
@@ -358,8 +360,8 @@ func startOrLand(cmd, file, id, agent string, stdin io.Reader, stdout io.Writer)
 }
 
 // claimBranch is the task's branch, as its claim records it.
-func claimBranch(repo, planID, id string) (string, error) {
-	h, err := work.History(repo, planID, id)
+func claimBranch(repo, run, id string) (string, error) {
+	h, err := work.History(repo, run, id)
 	if err != nil {
 		return "", err
 	}

@@ -60,11 +60,16 @@ func (e *CheckFailedError) Error() string {
 
 func (e *CheckFailedError) Is(target error) bool { return target == ErrCheckFailed }
 
-// Land checks the task's work and merges it into the run's branch, as the
-// agent holding its claim (docs/SPEC.md, Commands: land). nil means landed.
+// Land checks the task's work and merges it into the named run's branch, as
+// the agent holding its claim (docs/SPEC.md, Commands: land). nil means
+// landed. A task whose fingerprint changed since its claim is refused with
+// ErrPlanChanged.
 // A refusal records failed, keeps the worktree and never moves the run's
 // branch. The refusals before step 1 record nothing.
-func Land(repo string, p *graph.Plan, id, agent string) error {
+func Land(repo, run string, p *graph.Plan, id, agent string) error {
+	if err := checkRun(run); err != nil {
+		return err
+	}
 	repo, err := mainFolder(repo)
 	if err != nil {
 		return err
@@ -81,7 +86,7 @@ func Land(repo string, p *graph.Plan, id, agent string) error {
 	// One land of a task at a time: they'd commit in the same worktree and
 	// merge the same branch. The lock is a ref git creates only if it doesn't
 	// exist, like a claim, and is removed when this land ends.
-	lock := "refs/mellifera-landing/" + p.ID + "/" + hexID(id)
+	lock := "refs/mellifera-landing/" + run + "/" + hexID(id)
 	empty, err := Git(repo, "mktree") // any object will do: the empty tree
 	if err != nil {
 		return err
@@ -94,7 +99,7 @@ func Land(repo string, p *graph.Plan, id, agent string) error {
 	}
 	defer func() { _, _ = Git(repo, "update-ref", "-d", lock) }()
 
-	h, err := History(repo, p.ID, id)
+	h, err := History(repo, run, id)
 	if err != nil {
 		return err
 	}
@@ -121,7 +126,7 @@ func Land(repo string, p *graph.Plan, id, agent string) error {
 	refuse := func(reason string, refusal error) error {
 		e := claim
 		e.State, e.Reason, e.Error = StateFailed, reason, refusal.Error()
-		if err := Record(repo, p.ID, agent, e); err != nil {
+		if err := Record(repo, run, agent, e); err != nil {
 			return errors.Join(refusal, fmt.Errorf("recording the failure: %w", err))
 		}
 		return refusal
@@ -129,7 +134,7 @@ func Land(repo string, p *graph.Plan, id, agent string) error {
 
 	wt := claim.Worktree
 	branch := "refs/heads/" + claim.Branch
-	runRef := "refs/heads/mellifera-work/" + p.ID + "/run"
+	runRef := "refs/heads/mellifera-work/" + run + "/run"
 
 	// The worktree must still be on the task's branch: otherwise its work
 	// isn't on the branch that gets merged, and removing the worktree would
@@ -217,7 +222,7 @@ func Land(repo string, p *graph.Plan, id, agent string) error {
 	// 6. Record landed, then remove the worktree and the task's branch.
 	e := claim
 	e.State = StateLanded
-	if err := Record(repo, p.ID, agent, e); err != nil {
+	if err := Record(repo, run, agent, e); err != nil {
 		return err
 	}
 	if _, err := Git(repo, "worktree", "remove", "--force", wt); err != nil {
