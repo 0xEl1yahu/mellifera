@@ -13,7 +13,7 @@ import (
 )
 
 const good = `{"version":1,"plan":"Greet people","milestones":[{"id":"M1","name":"Greeter"}],"tasks":[
-	{"id":"T1","title":"Say hello","instructions":"Do it","milestone":"M1","effort":"S","intelligence":"low","done_when":["true"]}]}`
+	{"id":"T1","title":"Say hello","instructions":"Do it","milestone":"M1","effort":"S","intelligence":"low","area":["x/"],"done_when":["true"]}]}`
 
 func TestRun(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "tasks.json")

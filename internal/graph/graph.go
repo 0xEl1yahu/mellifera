@@ -175,6 +175,11 @@ func (c *checker) check() {
 				c.add(i, "resources.memory", ErrBadResources, "bad memory %q: want a whole number and a unit, like 512MiB or 2GiB", *r.Memory)
 			}
 		}
+		// Mellifera keeps parallel tasks apart, and lands them, by their area:
+		// a task with none could never land.
+		if len(t.Area) == 0 || slices.ContainsFunc(t.Area, blank) {
+			c.add(i, "area", ErrMissingField, "needs at least one path the task will change, and no empty ones")
+		}
 		if len(t.DoneWhen) == 0 || slices.ContainsFunc(t.DoneWhen, blank) {
 			c.add(i, "done_when", ErrEmptyDoneWhen, "needs at least one command that proves the task, and no empty ones")
 		}

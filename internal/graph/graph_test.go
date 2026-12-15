@@ -122,12 +122,12 @@ func TestLoadGood(t *testing.T) {
 // empty lists, so leaving one out and writing [] mean the same.
 func TestLoadOptionalLists(t *testing.T) {
 	raw := `{"version":1,"plan":"p","milestones":[{"id":"M1","name":"m"}],"tasks":[
-		{"id":"T1","title":"t","instructions":"i","milestone":"M1","effort":"S","intelligence":"low","done_when":["true"]}]}`
+		{"id":"T1","title":"t","instructions":"i","milestone":"M1","effort":"S","intelligence":"low","area":["x/"],"done_when":["true"]}]}`
 	g, err := Load(strings.NewReader(raw))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, list := range map[string][]string{"depends_on": g.Tasks[0].DependsOn, "creates": g.Tasks[0].Creates, "area": g.Tasks[0].Area} {
+	for name, list := range map[string][]string{"depends_on": g.Tasks[0].DependsOn, "creates": g.Tasks[0].Creates} {
 		if list == nil || len(list) != 0 {
 			t.Errorf("%s = %#v, want an empty list", name, list)
 		}
@@ -175,7 +175,7 @@ func TestLoadBad(t *testing.T) {
 		{name: "unknown milestone field", raw: swap(`"name"`, `"due":"soon","name"`), want: []problem{{"", "milestones[0].due", ErrUnknownField}}},
 		{name: "unknown task field", raw: swap(`"title"`, `"model":"x","title"`), want: []problem{{"T1", "model", ErrUnknownField}}},
 		{name: "unknown resources field", raw: swap(`"cpu"`, `"pids":512,"cpu"`), want: []problem{{"T1", "resources.pids", ErrUnknownField}}},
-		{name: "field in the wrong case", raw: swap(`"area"`, `"Area"`), want: []problem{{"T1", "Area", ErrUnknownField}}},
+		{name: "field in the wrong case", raw: swap(`"area"`, `"Area"`), want: []problem{{"T1", "Area", ErrUnknownField}, {"T1", "area", ErrMissingField}}},
 		{name: "blocks is computed, not stored", raw: swap(`"title"`, `"blocks":["T2"],"title"`), want: []problem{{"T1", "blocks", ErrUnknownField}}},
 		{name: "wrong type", raw: swap(`"version":1`, `"version":"1"`), want: []problem{{"", "version", ErrWrongType}}},
 		{name: "wrong type in a task", raw: swap(`"effort":"S"`, `"effort":1`), want: []problem{{"T1", "effort", ErrWrongType}}},
@@ -205,6 +205,8 @@ func TestLoadBad(t *testing.T) {
 		{name: "no milestone", edit: func(g *Graph) { g.Tasks[1].Milestone = "" }, want: []problem{{"T2", "milestone", ErrMissingField}}},
 		{name: "no effort", edit: func(g *Graph) { g.Tasks[1].Effort = "" }, want: []problem{{"T2", "effort", ErrMissingField}}},
 		{name: "no intelligence", edit: func(g *Graph) { g.Tasks[1].Intelligence = "" }, want: []problem{{"T2", "intelligence", ErrMissingField}}},
+		{name: "no area", edit: func(g *Graph) { g.Tasks[1].Area = nil }, want: []problem{{"T2", "area", ErrMissingField}}},
+		{name: "blank area path", edit: func(g *Graph) { g.Tasks[1].Area = []string{"internal/", " "} }, want: []problem{{"T2", "area", ErrMissingField}}},
 
 		// IDs and dependencies.
 		{name: "bad id", edit: func(g *Graph) { g.Tasks[2].ID = "T 3/x" }, want: []problem{{"T 3/x", "id", ErrBadID}}},
@@ -239,7 +241,7 @@ func TestLoadBad(t *testing.T) {
 		}, want: []problem{
 			{"T3", "title", ErrMissingField}, {"T3", "instructions", ErrMissingField},
 			{"T3", "milestone", ErrUndeclaredMilestone}, {"T3", "effort", ErrBadEffort},
-			{"T3", "intelligence", ErrBadIntelligence}, {"T3", "done_when", ErrEmptyDoneWhen},
+			{"T3", "intelligence", ErrBadIntelligence}, {"T3", "area", ErrMissingField}, {"T3", "done_when", ErrEmptyDoneWhen},
 		}},
 	}
 	for _, tt := range tests {

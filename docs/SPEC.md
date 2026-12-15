@@ -90,7 +90,7 @@ always puts the thin slice's tasks first.
 | `intelligence` | `low`, `standard` or `high`: tiers, not model names; each harness maps them to its own models |
 | `resources` | optional hints: `cpu` above 0, `memory` with units |
 | `creates` | what the task leaves behind (files, functions, endpoints) |
-| `area` | the paths the task touches; with `milestone`, this is "where it sits" |
+| `area` | the paths the task touches, at least one; required, because tasks are kept apart and landed by it; with `milestone`, this is "where it sits" |
 | `done_when` | at least one command that proves the task; the harness runs it, Mellifera never decides done |
 
 Unknown fields are refused.
@@ -108,6 +108,7 @@ Every problem is listed at once, and nothing partial is returned. Refuse:
 - an undeclared milestone;
 - a bad `effort` or `intelligence` value;
 - an empty `done_when`;
+- a missing or empty `area`, or an empty path in it;
 - bad `resources`;
 - two tasks with the same fingerprint.
 
