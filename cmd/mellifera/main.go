@@ -26,10 +26,14 @@ const usage = `Mellifera turns a plan's tasks into a task DAG.
   mellifera next [FILE | -] [--passed IDS] [--running IDS] [--failed IDS]
                       what to start now, given where the work stands;
                       IDS is a comma-separated list of task IDs
-  mellifera start FILE ID --run NAME --agent NAME
+  mellifera start FILE ID --run NAME --agent ID --harness NAME
+                      [--worker NAME] [--provider NAME] [--model NAME]
                       claim a task in the named run and make its worktree;
-                      prints the worktree and branch as JSON
-  mellifera land FILE ID --run NAME --agent NAME
+                      --agent is the session ID, --harness the harness
+                      (claude-code, codex); prints the worktree and branch
+                      as JSON
+  mellifera land FILE ID --run NAME --agent ID --harness NAME
+                      [--worker NAME] [--provider NAME] [--model NAME]
                       check the task, merge it into the run's branch and
                       remove its worktree
   mellifera version   print the version
@@ -89,7 +93,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		if err != nil {
 			return usageError("%v", err)
 		}
-		code, err := startOrLand(cmd, file, id, flags["--run"], flags["--agent"], stdin, stdout)
+		code, err := startOrLand(cmd, file, id, flags["--run"], work.Who{
+			Agent: flags["--agent"], Harness: flags["--harness"], Worker: flags["--worker"],
+			Provider: flags["--provider"], Model: flags["--model"],
+		}, stdin, stdout)
 		if err != nil {
 			fmt.Fprintln(stderr, "mellifera:", err)
 		}
@@ -245,15 +252,22 @@ func next(file string, st map[string]graph.TaskStatus, stdin io.Reader, stdout i
 	return exitOK, nil
 }
 
+// workFlags are the flags start and land take, each with one value.
+var workFlags = map[string]bool{
+	"--run": true, "--agent": true, "--harness": true,
+	"--worker": true, "--provider": true, "--model": true,
+}
+
 // workArgs reads start's and land's arguments: a file, a task ID, --run and
-// --agent, all required. As in plan, the flags may come before or after them.
+// --agent and --harness, all required, and the optional --worker, --provider
+// and --model. As in plan, the flags may come before or after them.
 func workArgs(cmd string, args []string) (file, id string, flags map[string]string, err error) {
 	var positional []string
 	flags = map[string]string{}
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch {
-		case a == "--run" || a == "--agent":
+		case workFlags[a]:
 			if _, seen := flags[a]; seen {
 				return "", "", nil, fmt.Errorf("%s given twice", a)
 			}
@@ -274,7 +288,7 @@ func workArgs(cmd string, args []string) (file, id string, flags map[string]stri
 	case len(positional) < 2 || positional[0] == "" || positional[1] == "":
 		return "", "", nil, fmt.Errorf("%s needs a file and a task ID", cmd)
 	}
-	for _, f := range []string{"--run", "--agent"} {
+	for _, f := range []string{"--run", "--agent", "--harness"} {
 		if _, ok := flags[f]; !ok {
 			return "", "", nil, fmt.Errorf("%s needs %s NAME", cmd, f)
 		}
@@ -307,7 +321,7 @@ var refusals = []struct {
 // startOrLand reads a plan and starts or lands one task in the repo around the
 // current directory. A refusal is a normal result, with its own exit code; an
 // error means it couldn't run.
-func startOrLand(cmd, file, id, run, agent string, stdin io.Reader, stdout io.Writer) (int, error) {
+func startOrLand(cmd, file, id, run string, who work.Who, stdin io.Reader, stdout io.Writer) (int, error) {
 	_, p, problems, err := loadPlan(file, stdin)
 	if err == nil && len(problems) > 0 {
 		if err = render.Problems(stdout, problems); err != nil {
@@ -325,12 +339,12 @@ func startOrLand(cmd, file, id, run, agent string, stdin io.Reader, stdout io.Wr
 
 	var worktree, branch string
 	if cmd == "start" {
-		worktree, err = work.Start(repo, run, p, id, agent)
+		worktree, err = work.StartAs(repo, run, p, id, who)
 		if err == nil {
 			branch, err = claimBranch(repo, run, id)
 		}
 	} else {
-		err = work.Land(repo, run, p, id, agent)
+		err = work.Land(repo, run, p, id, who.Agent)
 	}
 	if err != nil {
 		// Not being able to run git isn't a refusal, even where a refusal

@@ -43,7 +43,11 @@ var (
 type Event struct {
 	Task        string `json:"task"`
 	Fingerprint string `json:"fingerprint"`
-	Agent       string `json:"agent"`
+	Agent       string `json:"agent"` // the session ID, the claim's holder
+	Harness     string `json:"harness"`
+	Worker      string `json:"worker"`
+	Provider    string `json:"provider"`
+	Model       string `json:"model"`
 	Worktree    string `json:"worktree"`
 	Branch      string `json:"branch"`
 	Attempt     int    `json:"attempt"`
@@ -75,6 +79,15 @@ var identity = []string{
 // digits, '.', '_' and '-', not starting with '.' or '-', with no "..", and
 // not ending in ".lock".
 func checkRun(run string) error {
+	if !refSafe(run) {
+		return fmt.Errorf("%w: %q (use letters, digits, '.', '_' and '-')", ErrBadRun, run)
+	}
+	return nil
+}
+
+// refSafe reports whether name can be one part of a git ref name (see
+// checkRun for the rules).
+func refSafe(run string) bool {
 	bad := run == "" || run[0] == '.' || run[0] == '-' ||
 		strings.Contains(run, "..") || strings.HasSuffix(run, ".lock")
 	for _, c := range run {
@@ -82,10 +95,7 @@ func checkRun(run string) error {
 			c == '.' || c == '_' || c == '-'
 		bad = bad || !ok
 	}
-	if bad {
-		return fmt.Errorf("%w: %q (use letters, digits, '.', '_' and '-')", ErrBadRun, run)
-	}
-	return nil
+	return !bad
 }
 
 // claimRef is the task's claim reference in the run. The ID is hex-encoded,
