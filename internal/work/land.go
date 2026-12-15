@@ -3,6 +3,7 @@ package work
 import (
 	"errors"
 	"fmt"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -13,6 +14,9 @@ var (
 	// ErrPlanChanged means the task's fingerprint isn't the one it was
 	// claimed with: the task changed since.
 	ErrPlanChanged = errors.New("task changed since it was claimed")
+	// ErrWrongBranch means the task's worktree isn't on the task's branch,
+	// so landing would merge nothing and lose the work.
+	ErrWrongBranch = errors.New("worktree isn't on the task's branch")
 	// ErrOutsideArea means the task changed files outside its area. The
 	// error is an *OutsideAreaError listing them.
 	ErrOutsideArea = errors.New("changed files outside the task's area")
@@ -98,6 +102,21 @@ func Land(repo string, p *graph.Plan, id, agent string) error {
 	wt := claim.Worktree
 	branch := "refs/heads/" + claim.Branch
 	runRef := "refs/heads/mellifera-work/" + p.ID + "/run"
+
+	// The worktree must still be on the task's branch: otherwise its work
+	// isn't on the branch that gets merged, and removing the worktree would
+	// lose it. Nothing is recorded, so the agent can switch back and land.
+	head, err := Git(wt, "symbolic-ref", "-q", "HEAD")
+	var exit *exec.ExitError
+	switch {
+	case errors.As(err, &exit) && exit.ExitCode() == 1: // -q: exit 1 means detached
+		head = "a detached HEAD"
+	case err != nil:
+		return err
+	}
+	if head != branch {
+		return fmt.Errorf("%w: %q is on %s, not %s", ErrWrongBranch, id, head, branch)
+	}
 
 	// 1. Commit anything uncommitted in the worktree.
 	if _, err := Git(wt, "add", "-A"); err != nil {

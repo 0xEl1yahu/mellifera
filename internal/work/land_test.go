@@ -327,3 +327,44 @@ func TestLandRace(t *testing.T) {
 		}
 	}
 }
+
+// An agent that leaves the task's branch in its worktree must not lose its
+// work: land refuses, records nothing, and keeps the worktree.
+func TestLandWrongBranch(t *testing.T) {
+	tests := []struct {
+		name  string
+		leave []string // git arguments run in the worktree
+	}{
+		{"another branch", []string{"switch", "-q", "-c", "fix"}},
+		{"detached", []string{"switch", "-q", "--detach"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			needGit(t)
+			repo := commitRepo(t)
+			p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+			wt, err := Start(repo, p, "a", "A")
+			if err != nil {
+				t.Fatal(err)
+			}
+			before := revParse(t, repo, runRefOf(p))
+			if _, err := Git(wt, tt.leave...); err != nil {
+				t.Fatal(err)
+			}
+			write(t, wt, "src/new.txt", "new\n")
+
+			if err := Land(repo, p, "a", "A"); !errors.Is(err, ErrWrongBranch) {
+				t.Fatalf("err = %v, want ErrWrongBranch", err)
+			}
+			if got := revParse(t, repo, runRefOf(p)); got != before {
+				t.Fatal("the run branch moved")
+			}
+			if got := lastEvent(t, repo, p, "a"); got.State != StateClaimed {
+				t.Fatalf("last event = %+v, want still claimed", got)
+			}
+			if _, err := os.Stat(filepath.Join(wt, "src/new.txt")); err != nil {
+				t.Fatalf("the work is gone: %v", err)
+			}
+		})
+	}
+}
