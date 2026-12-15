@@ -494,8 +494,6 @@ should be patched as development goes on:
   its area; each time `land` refused it, correctly. Candidates: `plan` warns
   when an area lists `x.go` but not `x_test.go`, and the instructions say to
   include the tests of everything whose behaviour changes.
-- **"Not a repo" by exit code** also catches other refusals of the same
-  check, such as git's "dubious ownership".
 - **Flags are uneven:** `land` requires `--harness` but doesn't validate it,
   and `release` takes no `--worker`, `--provider` or `--model`.
 - **The area check across runs skips claims made before claims recorded

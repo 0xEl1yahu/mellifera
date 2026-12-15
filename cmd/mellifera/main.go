@@ -430,7 +430,7 @@ var refusals = []struct {
 // git isn't a refusal, even where a refusal wraps it (no commits), and
 // neither is a bad run name or a bad event.
 func refusal(stdout io.Writer, id string, err error) (int, error) {
-	if errors.Is(err, work.ErrNoGit) || errors.Is(err, work.ErrNotRepo) ||
+	if errors.Is(err, work.ErrNoGit) || errors.Is(err, work.ErrNotRepo) || errors.Is(err, work.ErrUnsafeRepo) ||
 		errors.Is(err, work.ErrBadRun) || errors.Is(err, work.ErrBadEvent) {
 		return exitUsage, err
 	}
