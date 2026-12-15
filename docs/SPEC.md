@@ -179,7 +179,8 @@ Invalid input, exit code 1:
   "warnings": [] }
 ```
 
-Exit code 2 means a usage error (bad flags, unreadable file); a message goes to
+Exit code 2 means a usage error (bad flags, unreadable file, a task ID the
+plan doesn't have, for every command); a message goes to
 stderr. Field names are a contract: a test fails if any of them changes.
 
 ## Commands
@@ -286,14 +287,17 @@ From slice 7, FILE is dropped from these: the run's approved plan is the plan
      conflict (`conflict`);
   4. runs every `done_when` command there, in order, and refuses on the first
      that exits with anything but 0 (`check failed`);
-  5. moves the run's branch to the merge, only if it hasn't moved since step 3;
-     if it has, starts again from step 3;
-  6. records `landed`, and removes the worktree and the task's branch.
+  5. moves the run's branch to the merge, only if it hasn't moved since step 3
+     (if it has, starts again from step 3), and records `landed`, only if the
+     claim hasn't changed since it was read: one git transaction, so the
+     branch never moves without the record, nor the record without the branch;
+  6. removes the worktree and the task's branch.
   A refusal records `failed` with its reason and error, leaves the run's branch
   untouched, and keeps the worktree for inspection. The branch only moves in
-  step 5, in one step, so an interrupted `land` changes nothing.
+  step 5, so an interrupted `land` changes nothing.
 - **`release`** gives a claim up, by its holder, or by anyone with `--force`;
-  the record says who forced it. `agent failed` uses up the attempt.
+  the record says who forced it. It holds the same landing lock as `land`, so
+  it is refused (`land-running`) while the task is landing. `agent failed` uses up the attempt.
   `out of credits` and `blocked by` don't: the task can be claimed again as the
   same attempt.
 - **`clean`** removes the worktrees of landed and released tasks. It keeps one
@@ -344,6 +348,9 @@ A flag left out is taken from the environment, so a harness can set who it
 is once per session: `MELLIFERA_RUN`, `MELLIFERA_AGENT`, `MELLIFERA_HARNESS`,
 `MELLIFERA_WORKER`, `MELLIFERA_PROVIDER`, `MELLIFERA_MODEL`. A flag given
 wins. `start` refuses (exit 2) without a provider and a model from either.
+`start` and `release` take all five; `land` takes `--agent` and `--harness`
+only (the attempt's worker, provider and model are the claim's), and its
+refusal and cleanup records name both, as `start`'s do.
 
 **The records form a tree**, like a trace:
 
@@ -404,7 +411,7 @@ OpenTelemetry's severity numbers:
 
 | Severity | When | `error.type` |
 |---|---|---|
-| WARN (13) | A command refused, and nothing changed | `claimed`, `not-holder`, `not-ready`, `dirty-area`, `wrong-branch`, `land-running`, `already-landed`, `no-attempts-left`, `plan-changed`, `area-in-other-run`, `run-branch-checked-out`, `not-approved` (slice 7: the run has no approved plan yet) |
+| WARN (13) | A command refused, and nothing changed | `claimed`, `not-holder`, `not-ready`, `dirty-area`, `wrong-branch`, `land-running`, `already-landed`, `no-attempts-left`, `plan-changed`, `area-in-other-run`, `run-branch-checked-out` |
 | WARN (13) | `land` succeeded but couldn't clean up after itself | `cleanup-failed` |
 | ERROR (17) | `clean` found what a crash left behind (a landing lock, a worktree with no claim) | `crashed` |
 | INFO (9) | A claim forced away from its holder with `--force` | `forced` |
@@ -453,7 +460,14 @@ Mellifera, by a crash, by hand, or read while agents are still writing.
 - **Commands that act on a claim don't guess either.** If a record in a task's
   claim can't be read, `start`, `land` and `release` refuse it (exit 3, field
   `claim`), naming the record and pointing at `mellifera log`; `clean` keeps
-  that task's work, even with `--force`, and says why.
+  that task's work, even with `--force`, and says why. In another run, an
+  unreadable claim can't be compared, so `start` refuses as for any claim that
+  may overlap (`area-in-other-run`), naming that run and how to end it.
+- **Ending an unreadable claim is explicit:** `release --force` in its run.
+  It appends a release after the claim's last record, so every record is kept,
+  the unreadable one too, writes the INFO `forced` record, and leaves the
+  worktree for `clean`. That task still can't be started again in its run,
+  since its history can't be read whole; other runs can start again.
 - **Mellifera never writes what it would flag.** Writers check every field
   against this spec first, and a write retried after a race never lands
   twice.
@@ -548,8 +562,11 @@ harness: Mellifera only names the commands to run around them.
   again after the run started freezes a new version; the `plan-changed` rule
   refuses the tasks whose fingerprints changed, and the rest keep their
   claims.
-- **Before any approval,** every command that reads the run refuses, with
-  `error.type` `not-approved` (WARN, exit 3).
+- **Before any approval,** every command that reads the run refuses
+  `not-approved` (exit 3, field `plan`). It is the one refusal shown only in
+  the command's output, never written to the run's log: before approval
+  there may be no log yet, and a refusal record would name a plan that
+  doesn't exist.
 
 **Command shape.** With a run, FILE is not given: the run's frozen plan is the
 plan, and the only positional argument is the task ID where the command takes
@@ -612,7 +629,12 @@ one per task that needs one, each `{task, do, why, commands}`, listed by the
 task's `priority`. `commands` are the exact `mellifera` commands, in order,
 with the run's name filled in. `why` names the state, the last `error.type`
 and the attempts, for example "check-failed, attempt 1 of 2". `done` stays as
-it is. The first row that fits a task decides its action:
+it is. Everything `next --run` prints comes from one read of each task's
+records, so a task's status, claim and action agree. Tasks are read one after
+another, not at one instant (git can't read many refs at once), so a land
+finishing mid-read can leave an earlier task's line older than a later one's:
+`next` only advises, and `start` and `land` check again for themselves. The
+first row that fits a task decides its action:
 
 | Task's state | `do` | `commands` |
 |---|---|---|

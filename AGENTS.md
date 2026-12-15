@@ -40,9 +40,12 @@ yes. Errors are typed and checked with `errors.Is` / `errors.As`, never by
 matching strings. Tests are table-driven.
 
 **R7 · Pure where it can be.** No network and no model calls, ever. `plan` and
-`next` write nothing and keep no state: the same input always gives the same
-output. Commands that change the repo keep its state in git references only,
-and nothing depends on the clock.
+`next` write nothing: given a FILE, the same input always gives the same
+output; with `--run` they also read the run's records. Commands that change
+the repo keep its state in git references, except the one file the spec
+allows: the draft plan `run new` writes to `.mellifera/<run>/plan.json`.
+Nothing decides anything by the clock (`log --text` reads it only to show
+how long ago an attempt started).
 
 **R8 · Four packages:** `cmd/mellifera` (thin), `internal/graph` (the core),
 `internal/render` (output), `internal/work` (git, worktrees and checks: the

@@ -31,7 +31,7 @@ func startA(t *testing.T, repo string, p *graph.Plan, name string) {
 func landDep(t *testing.T, repo string, p *graph.Plan, name string) {
 	t.Helper()
 	startA(t, repo, p, name)
-	_ = Land(repo, testRun, p, "a", "A")
+	_ = Land(repo, testRun, p, "a", who("A"))
 }
 
 // releaseA starts a and releases it with reason.
@@ -171,7 +171,7 @@ func TestNextActions(t *testing.T) {
 				}
 				p = &changed
 			}
-			got, err := NextActions(repo, testRun, p)
+			_, _, got, err := NextActions(repo, testRun, p)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -199,7 +199,7 @@ func TestNextActionsOrder(t *testing.T) {
 		graph.Task{ID: "z", Area: []string{"src/deep"}, DependsOn: []string{"x"}},
 		graph.Task{ID: "w", Area: []string{"src/a.txt"}},
 	)
-	got, err := NextActions(repo, testRun, p)
+	_, _, got, err := NextActions(repo, testRun, p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,5 +217,36 @@ func TestNextActionsOrder(t *testing.T) {
 	ready := graph.Ready(p, nil)
 	if !reflect.DeepEqual(ids, ready) {
 		t.Fatalf("actions for %v, want the ready tasks %v", ids, ready)
+	}
+}
+
+// One next reads each task once, so its statuses, claims and actions agree
+// even when a task changes while it reads: here a release slips in right
+// after the first read of a, and all three still say a is running.
+func TestNextActionsOneRead(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+	if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
+		t.Fatal(err)
+	}
+	reads := 0
+	afterReadTask = func(string) {
+		if reads++; reads == 1 {
+			if err := Release(repo, testRun, p, "a", who("A"), ErrorTypeOutOfCredits, "", false); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	defer func() { afterReadTask = nil }()
+	st, claims, acts, err := NextActions(repo, testRun, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reads != 1 {
+		t.Errorf("a was read %d times, want once", reads)
+	}
+	if st["a"] != graph.StatusRunning || len(claims) != 1 || len(acts) != 1 || acts[0].Do != DoLand {
+		t.Errorf("status %v, claims %+v, actions %+v: want running, its claim, land", st["a"], claims, acts)
 	}
 }

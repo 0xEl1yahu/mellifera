@@ -54,13 +54,19 @@ func (e *DirtyAreaError) Is(target error) bool { return target == ErrDirtyArea }
 // AreaInOtherRunError names the other run and its running task, and the
 // area it recorded.
 type AreaInOtherRunError struct {
-	Task  string // the task being started
-	Run   string
-	Other string // the other run's task
-	Area  []string
+	Task       string // the task being started
+	Run        string
+	Other      string // the other run's task
+	Area       []string
+	Unreadable bool // the other claim has a record that can't be read
 }
 
 func (e *AreaInOtherRunError) Error() string {
+	if e.Unreadable {
+		return fmt.Sprintf("task %q: %q in run %q has an unreadable claim, so it may overlap; "+
+			"see mellifera log --run %s, then end it with mellifera release %s --run %s --force",
+			e.Task, e.Other, e.Run, e.Run, e.Other, e.Run)
+	}
 	if len(e.Area) == 0 {
 		return fmt.Sprintf("task %q: %q in run %q is still running and its area is not recorded, so it may overlap",
 			e.Task, e.Other, e.Run)
@@ -300,6 +306,10 @@ func otherRunHolding(repo, run string, task *graph.Planned) error {
 			continue
 		}
 		_, last, err := tip(repo, ref)
+		var ue *UnreadableClaimError
+		if errors.As(err, &ue) { // can't be compared, so it blocks, saying how to end it
+			return &AreaInOtherRunError{Task: task.ID, Run: parts[0], Other: ue.Task, Unreadable: true}
+		}
 		if err != nil {
 			return err
 		}

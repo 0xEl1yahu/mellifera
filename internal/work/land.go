@@ -40,6 +40,11 @@ var (
 // worktree is removed. Tests use it to make the cleanup fail.
 var beforeCleanup func(repo, wt string)
 
+// beforeLandCommit, if set, runs once the merge has passed its checks, just
+// before the run's branch and the landed record are written. Tests use it to
+// move the claim under a land.
+var beforeLandCommit func()
+
 // OutsideAreaError lists the changed files outside the task's area.
 type OutsideAreaError struct{ Files []string }
 
@@ -74,7 +79,8 @@ func (e *CheckFailedError) Is(target error) bool { return target == ErrCheckFail
 // A refusal after step 1 records failed with its result and error type, keeps
 // the worktree and never moves the run's branch. Every refusal before it
 // writes a WARN log record and nothing else.
-func Land(repo, run string, p *graph.Plan, id, agent string) error {
+func Land(repo, run string, p *graph.Plan, id string, who Who) error {
+	agent := who.Agent
 	if err := checkRun(run); err != nil {
 		return err
 	}
@@ -94,22 +100,14 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 	if task == nil {
 		return fmt.Errorf("%w: %q", ErrUnknownTask, id)
 	}
-	refuse := func(err error) error { return logRefusal(repo, run, id, agent, "", err) }
-	// One land of a task at a time: they'd commit in the same worktree and
-	// merge the same branch. The lock is a ref git creates only if it doesn't
-	// exist, like a claim, and is removed when this land ends.
-	lock := "refs/mellifera-landing/" + run + "/" + hexID(id)
-	empty, err := Git(repo, "mktree") // any object will do: the empty tree
-	if err != nil {
+	refuse := func(err error) error { return logRefusal(repo, run, id, agent, who.Harness, err) }
+	unlock, err := takeLandingLock(repo, run, id)
+	if errors.Is(err, ErrLandRunning) {
+		return refuse(err)
+	} else if err != nil {
 		return err
 	}
-	if _, err := Git(repo, "update-ref", lock, empty, ""); err != nil {
-		if _, rerr := Git(repo, "rev-parse", "--verify", "-q", lock); rerr == nil {
-			return refuse(fmt.Errorf("%w: %q", ErrLandRunning, id))
-		}
-		return err
-	}
-	defer func() { _, _ = Git(repo, "update-ref", "-d", lock) }()
+	defer unlock()
 
 	h, err := History(repo, run, id)
 	if err != nil {
@@ -140,7 +138,7 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 		e := claim
 		e.State, e.Result, e.ErrorType = StateFailed, ResultFailure, typ
 		e.Reason, e.Error = string(typ), refusal.Error()
-		if err := Record(repo, run, agent, e); err != nil {
+		if err := appendAfter(repo, run, claim, e); err != nil {
 			return errors.Join(refusal, fmt.Errorf("recording the failure: %w", err))
 		}
 		return refusal
@@ -174,11 +172,8 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 		rec := LogRecord{
 			SeverityNumber: SeverityWarn, SeverityText: "WARN",
 			TraceID: TraceID(run), SpanID: TaskSpanID(id),
-			Attributes: map[string]string{
-				"error.type":      string(ErrorTypeRunBranchCheckedOut),
-				"gen_ai.agent.id": agent,
-			},
-			Body: refusal.Error(),
+			Attributes: agentAttrs(ErrorTypeRunBranchCheckedOut, who),
+			Body:       refusal.Error(),
 		}
 		if err := AppendLog(repo, run, rec); err != nil {
 			return errors.Join(refusal, fmt.Errorf("recording the refusal: %w", err))
@@ -221,6 +216,23 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 		return fail(ErrorTypeOutsideArea, &OutsideAreaError{Files: outside})
 	}
 
+	// The landed record, written now and moved into place in step 5 together
+	// with the run's branch, so neither moves without the other.
+	cref := claimRef(run, id)
+	claimCommit, last, err := tip(repo, cref)
+	if err != nil {
+		return err
+	}
+	if last == nil || *last != claim {
+		return &movedError{task: id, last: last}
+	}
+	e := claim
+	e.State = StateLanded
+	landed, err := writeEvent(repo, e, claimCommit)
+	if err != nil {
+		return err
+	}
+
 	// 3 to 5, again from 3 whenever another land moved the run's branch.
 	for stuck := 0; ; {
 		merge, tip, steps, refusal, err := mergeAndCheck(repo, wt+"-land", runRef, branch, task)
@@ -237,10 +249,24 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 		case refusal != nil:
 			return fail(ErrorTypeCheckFailed, refusal)
 		}
-		// 5. Move the run's branch, only if it's still where step 3 found it.
-		_, err = Git(repo, "update-ref", runRef, merge, tip)
+		if beforeLandCommit != nil {
+			beforeLandCommit()
+		}
+		// 5. Move the run's branch, only if it's still where step 3 found it,
+		// and record landed, only if the claim is still the one read above:
+		// one transaction, so both move or neither does.
+		txn := "start\n" +
+			"update " + runRef + " " + merge + " " + tip + "\n" +
+			"update " + cref + " " + landed + " " + claimCommit + "\n" +
+			"prepare\ncommit\n"
+		_, err = GitWith(repo, nil, txn, "update-ref", "--stdin")
 		if err == nil {
 			break
+		}
+		if now, rerr := refTip(repo, cref); rerr != nil {
+			return errors.Join(err, rerr)
+		} else if now != claimCommit {
+			return &movedError{task: id}
 		}
 		now, rerr := Git(repo, "rev-parse", "--verify", runRef)
 		if rerr != nil {
@@ -257,13 +283,7 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 		time.Sleep(10 * time.Millisecond)
 	}
 
-	// 6. Record landed, then remove the worktree and the task's branch.
-	e := claim
-	e.State = StateLanded
-	if err := Record(repo, run, agent, e); err != nil {
-		return err
-	}
-	// Landed is recorded, so a cleanup problem can't undo it: it is a WARN
+	// 6. Remove the worktree and the task's branch. Landed is recorded, so a cleanup problem can't undo it: it is a WARN
 	// record, and land still succeeds.
 	if beforeCleanup != nil {
 		beforeCleanup(repo, wt)
@@ -281,11 +301,8 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 	return AppendLog(repo, run, LogRecord{
 		SeverityNumber: SeverityWarn, SeverityText: "WARN",
 		TraceID: TraceID(run), SpanID: TaskSpanID(id),
-		Attributes: map[string]string{
-			"error.type":      string(ErrorTypeCleanupFailed),
-			"gen_ai.agent.id": agent,
-		},
-		Body: errors.Join(problems...).Error(),
+		Attributes: agentAttrs(ErrorTypeCleanupFailed, who),
+		Body:       errors.Join(problems...).Error(),
 	})
 }
 
@@ -361,4 +378,34 @@ func mergeAndCheck(repo, tmp, runRef, branch string, task *graph.Planned) (merge
 		return "", "", steps, nil, err
 	}
 	return merge, tip, steps, nil, nil
+}
+
+// takeLandingLock takes the task's landing lock: a ref git creates only if
+// it doesn't exist, like a claim. land holds it from start to end, so two
+// lands of a task can't commit in the same worktree or merge the same
+// branch, and release holds it too, so a claim can't end under a land.
+// ErrLandRunning means somebody holds it. unlock removes it.
+func takeLandingLock(repo, run, id string) (unlock func(), err error) {
+	lock := "refs/mellifera-landing/" + run + "/" + hexID(id)
+	empty, err := Git(repo, "mktree") // any object will do: the empty tree
+	if err != nil {
+		return nil, err
+	}
+	if _, err := Git(repo, "update-ref", lock, empty, ""); err != nil {
+		if _, rerr := Git(repo, "rev-parse", "--verify", "-q", lock); rerr == nil {
+			return nil, fmt.Errorf("%w: %q", ErrLandRunning, id)
+		}
+		return nil, err
+	}
+	return func() { _, _ = Git(repo, "update-ref", "-d", lock) }, nil
+}
+
+// agentAttrs are a land record's attributes: its error.type and who landed,
+// with the harness when it's known.
+func agentAttrs(typ ErrorType, who Who) map[string]string {
+	attrs := map[string]string{"error.type": string(typ), "gen_ai.agent.id": who.Agent}
+	if who.Harness != "" {
+		attrs["gen_ai.agent.name"] = who.Harness
+	}
+	return attrs
 }

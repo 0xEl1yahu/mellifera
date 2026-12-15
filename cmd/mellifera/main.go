@@ -56,7 +56,6 @@ refused with not-approved.
                       the brief to hand a claimed task's subagent, as JSON
                       (or --text as a plain prompt)
   mellifera land ID --run NAME --agent ID --harness NAME
-                      [--worker NAME] [--provider NAME] [--model NAME]
                       check the task, merge it into the run's branch and
                       remove its worktree
   mellifera release ID --run NAME --agent ID --harness NAME --reason TYPE
@@ -351,14 +350,11 @@ func next(file string, st map[string]graph.TaskStatus, runName string, stdin io.
 			return refusal(stdout, "", err)
 		}
 		var infos []work.ClaimInfo
-		if st, infos, err = work.Statuses(repo, runName, p); err != nil {
+		if st, infos, actions, err = work.NextActions(repo, runName, p); err != nil {
 			return exitUsage, err
 		}
 		for _, c := range infos {
 			claims = append(claims, render.NextClaim{Task: c.Task, Agent: c.Agent, Attempt: c.Attempt, Worktree: c.Worktree})
-		}
-		if actions, err = work.NextActions(repo, runName, p); err != nil {
-			return exitUsage, err
 		}
 	} else {
 		_, planned, problems, err := loadPlan(file, stdin)
@@ -410,7 +406,7 @@ var specs = map[string]cmdSpec{
 	"start": {1, []string{"--run", "--agent", "--harness", "--worker", "--provider", "--model"}, nil,
 		[]string{"--run", "--agent", "--harness", "--provider", "--model"}},
 	"brief": {1, []string{"--run"}, []string{"--text"}, []string{"--run"}},
-	"land":  {1, []string{"--run", "--agent", "--harness", "--worker", "--provider", "--model"}, nil, identity},
+	"land":  {1, []string{"--run", "--agent", "--harness"}, nil, identity},
 	"release": {1, []string{"--run", "--agent", "--harness", "--reason", "--error", "--worker", "--provider", "--model"}, []string{"--force"},
 		[]string{"--run", "--agent", "--harness", "--reason"}},
 	"clean":  {0, []string{"--run"}, []string{"--force"}, []string{"--run"}},
@@ -514,7 +510,6 @@ var refusals = []struct {
 	field string
 }{
 	{work.ErrNotApproved, "plan"},
-	{work.ErrUnknownTask, "id"},
 	{work.ErrNoCommits, "repo"},
 	{work.ErrNotReady, "depends_on"},
 	{work.ErrDirtyArea, "area"},
@@ -537,10 +532,10 @@ var refusals = []struct {
 // refusal prints a refusal as JSON and returns exit code 3. An error that
 // isn't one is returned as it is, for exit code 2. Not being able to run
 // git isn't a refusal, even where a refusal wraps it (no commits), and
-// neither is a bad run name or a bad event.
+// neither is a bad run name, a bad event or a task the plan doesn't have.
 func refusal(stdout io.Writer, id string, err error) (int, error) {
 	if errors.Is(err, work.ErrNoGit) || errors.Is(err, work.ErrNotRepo) || errors.Is(err, work.ErrUnsafeRepo) ||
-		errors.Is(err, work.ErrBadRun) || errors.Is(err, work.ErrBadEvent) {
+		errors.Is(err, work.ErrBadRun) || errors.Is(err, work.ErrBadEvent) || errors.Is(err, work.ErrUnknownTask) {
 		return exitUsage, err
 	}
 	for _, r := range refusals {
@@ -604,7 +599,7 @@ func workCommand(cmd string, a cmdArgs, stdin io.Reader, stdout io.Writer) (int,
 			}
 		}
 	case "land":
-		if err = work.Land(repo, run, p, id, who.Agent); err == nil {
+		if err = work.Land(repo, run, p, id, who); err == nil {
 			err = render.Landed(stdout, id)
 		}
 	case "release":

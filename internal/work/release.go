@@ -51,19 +51,31 @@ func Release(repo, run string, p *graph.Plan, id string, who Who, reason ErrorTy
 		return fmt.Errorf("%w: %q", ErrUnknownTask, id)
 	}
 
+	// Its refusals are WARN records, as start's and land's are.
+	refuse := func(err error) error { return logRefusal(repo, run, id, who.Agent, who.Harness, err) }
+	// A claim mustn't end under a land: hold the landing lock while releasing.
+	unlock, err := takeLandingLock(repo, run, id)
+	if err != nil {
+		return refuse(err)
+	}
+	defer unlock()
+
 	h, err := History(repo, run, id)
+	if errors.Is(err, ErrUnreadableClaim) && force {
+		return refuse(endUnreadable(repo, run, id, who, reason, result, errText))
+	}
 	if err != nil {
 		return err
 	}
 	if n := len(h); n > 0 && h[n-1].State == StateLanded {
-		return fmt.Errorf("%w: %q", ErrAlreadyLanded, id)
+		return refuse(fmt.Errorf("%w: %q", ErrAlreadyLanded, id))
 	}
 	if len(h) == 0 || h[len(h)-1].State != StateClaimed {
 		return fmt.Errorf("%w: %q", ErrNotClaimed, id)
 	}
 	claim := h[len(h)-1]
 	if claim.Agent != who.Agent && !force {
-		return fmt.Errorf("%w: %q is held by %s, not %s", ErrNotHolder, id, claim.Agent, who.Agent)
+		return refuse(fmt.Errorf("%w: %q is held by %s, not %s", ErrNotHolder, id, claim.Agent, who.Agent))
 	}
 
 	e := claim
@@ -108,6 +120,69 @@ func Release(repo, run string, p *graph.Plan, id string, who Who, reason ErrorTy
 	return errors.Join(errs...)
 }
 
+// endUnreadable ends a claim that has a record that can't be read, which
+// only release --force does: it can't tell who holds the claim. It appends
+// the release after the chain's last record, so every record is kept, the
+// unreadable one too, and writes the INFO forced record. The worktree stays
+// for clean, which keeps an unreadable claim's work.
+func endUnreadable(repo, run, id string, who Who, reason ErrorType, result Result, errText string) error {
+	ref := claimRef(run, id)
+	switch _, last, err := tip(repo, ref); {
+	case errors.Is(err, ErrUnreadableClaim): // the claim's state can't be read: end it
+	case err != nil:
+		return err
+	case last.State == StateLanded:
+		return fmt.Errorf("%w: %q", ErrAlreadyLanded, id)
+	case last.State != StateClaimed:
+		return fmt.Errorf("%w: %q", ErrNotClaimed, id)
+	}
+	raws, bad, err := readRaw(repo, ref)
+	if err != nil {
+		return err
+	}
+	if bad != "" {
+		return fmt.Errorf("%w: %s: %s", ErrUnreadableClaim, ref, bad) // not a chain to append to
+	}
+	// The release carries what the last readable event says about the
+	// attempt: its number, worktree and branch.
+	e := Event{Attempt: 1}
+	if c := readEvents(id, ref, raws); len(c.shown) > 0 {
+		e = c.shown[len(c.shown)-1].Event
+	}
+	e.Task, e.Agent, e.State = id, who.Agent, StateReleased
+	for _, f := range []struct {
+		to   *string
+		from string
+	}{
+		{&e.Harness, who.Harness}, {&e.Worker, who.Worker}, {&e.Provider, who.Provider}, {&e.Model, who.Model},
+	} {
+		if f.from != "" {
+			*f.to = f.from
+		}
+	}
+	e.Reason, e.ErrorType, e.Result, e.Error = string(reason), reason, result, errText
+	old, err := refTip(repo, ref)
+	if err != nil {
+		return err
+	}
+	commit, err := writeEvent(repo, e, old)
+	if err != nil {
+		return err
+	}
+	if _, err := Git(repo, "update-ref", ref, commit, old); err != nil {
+		return &movedError{task: id}
+	}
+	attrs := map[string]string{"error.type": string(ErrorTypeForced), "gen_ai.agent.id": who.Agent}
+	if who.Harness != "" {
+		attrs["gen_ai.agent.name"] = who.Harness
+	}
+	return AppendLog(repo, run, LogRecord{
+		SeverityNumber: SeverityInfo, SeverityText: "INFO",
+		TraceID: TraceID(run), SpanID: SpanID(id, e.Attempt), Attributes: attrs,
+		Body: fmt.Sprintf("unreadable claim on %q ended by %s; every record is kept", id, who.Agent),
+	})
+}
+
 // Attempts: the first try and the one retry.
 
 // ErrNoAttemptsLeft means the task has used both its attempts: the first
@@ -130,11 +205,14 @@ func usesAttempt(e Event) bool {
 	return false
 }
 
-// usedAttempts counts the attempts the history has used up.
+// usedAttempts counts the attempts the history has used up. It is the one
+// count: start, next, log and report all come here. An event with a value
+// the spec doesn't list counts as forStatus reads it, so a run can't retry
+// forever.
 func usedAttempts(h []Event) int {
 	n := 0
 	for _, e := range h {
-		if usesAttempt(e) {
+		if usesAttempt(forStatus(e)) {
 			n++
 		}
 	}

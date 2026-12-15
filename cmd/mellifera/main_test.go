@@ -359,8 +359,9 @@ func TestWorkRefusalsAndErrors(t *testing.T) {
 		stdout string
 		stderr string
 	}{
-		{"unknown task", []string{"start", "T9", "--agent", "a", "--harness", "h", "--run", "r1"}, "", 3, "id", "", ""},
-		{"unknown task on land", []string{"land", "T9", "--agent", "a", "--harness", "h", "--run", "r1"}, "", 3, "id", "", ""},
+		{"unknown task", []string{"start", "T9", "--agent", "a", "--harness", "h", "--run", "r1"}, "", 2, "", "", `unknown task: "T9"`},
+		{"unknown task on land", []string{"land", "T9", "--agent", "a", "--harness", "h", "--run", "r1"}, "", 2, "", "", `unknown task: "T9"`},
+		{"unknown task on release", []string{"release", "T9", "--agent", "a", "--harness", "h", "--run", "r1", "--reason", "released"}, "", 2, "", "", `unknown task: "T9"`},
 		{"land before start", []string{"land", "T1", "--agent", "a", "--harness", "h", "--run", "r1"}, "", 3, "claim", "", ""},
 		{"not ready", []string{"start", "T2", "--agent", "a", "--harness", "h", "--run", "r1"}, "", 3, "depends_on", "", ""},
 		{"no agent", []string{"start", "--run", "r1", "T1"}, "", 2, "", "", "--agent"},
@@ -373,7 +374,8 @@ func TestWorkRefusalsAndErrors(t *testing.T) {
 		{"harness with no name", []string{"start", "--run", "r1", "T1", "--agent", "a", "--harness"}, "", 2, "", "", "--harness needs"},
 		{"harness twice", []string{"start", "--run", "r1", "T1", "--agent", "a", "--harness", "h", "--harness", "i"}, "", 2, "", "", "--harness given twice"},
 		{"worker with no name", []string{"start", "--run", "r1", "T1", "--agent", "a", "--harness", "h", "--worker"}, "", 2, "", "", "--worker needs"},
-		{"worker twice", []string{"land", "--run", "r1", "T1", "--agent", "a", "--harness", "h", "--worker", "w", "--worker", "x"}, "", 2, "", "", "--worker given twice"},
+		{"worker twice", []string{"start", "--run", "r1", "T1", "--agent", "a", "--harness", "h", "--worker", "w", "--worker", "x"}, "", 2, "", "", "--worker given twice"},
+		{"land takes no worker", []string{"land", "--run", "r1", "T1", "--agent", "a", "--harness", "h", "--worker", "w"}, "", 2, "", "", `unknown flag "--worker"`},
 		{"provider with no name", []string{"start", "--run", "r1", "T1", "--agent", "a", "--harness", "h", "--provider", "--model", "m"}, "", 2, "", "", "--provider needs"},
 		{"model twice", []string{"start", "--run", "r1", "T1", "--agent", "a", "--harness", "h", "--model", "m", "--model", "n"}, "", 2, "", "", "--model given twice"},
 		{"bad harness name", []string{"start", "--run", "r1", "T1", "--agent", "a", "--harness", "a b"}, "", 2, "", "", "bad claim event"},
@@ -449,11 +451,12 @@ func TestStartRecordsNames(t *testing.T) {
 	if got != want {
 		t.Errorf("claim has %+v, want %+v", got, want)
 	}
-	if code, out, _ := runWork(t, "land", "--run", "r1", "T1", "--agent", "s2", "--harness", "codex", "--worker", "other"); code != 3 || out.OK {
+	// The holder is the session, whichever worker started the task.
+	if code, out, _ := runWork(t, "land", "--run", "r1", "T1", "--agent", "s2", "--harness", "codex"); code != 3 || out.OK {
 		t.Errorf("land by another session: code %d, %+v", code, out)
 	}
-	if code, _, stderr := runWork(t, "land", "--run", "r1", "T1", "--agent", "s1", "--harness", "codex", "--worker", "other"); code != 0 {
-		t.Errorf("land by the same session, other worker: code %d, %s", code, stderr)
+	if code, _, stderr := runWork(t, "land", "--run", "r1", "T1", "--agent", "s1", "--harness", "codex"); code != 0 {
+		t.Errorf("land by the same session: code %d, %s", code, stderr)
 	}
 }
 

@@ -188,3 +188,28 @@ func TestNotRun(t *testing.T) {
 		})
 	}
 }
+
+// FailedAbove names why a task is NotRun: the first failed task, in order,
+// that leads to it.
+func TestFailedAbove(t *testing.T) {
+	tests := []struct {
+		name, graph, st, id, want string
+	}{
+		{"a failed parent", "T1; T2:T1", "T1=failed", "T2", "T1"},
+		{"a failed task further up", "T1; T2:T1; T3:T2", "T1=failed", "T3", "T1"},
+		{"two failed: the first in order", "A; B; C:A,B", "A=failed B=failed", "C", "A"},
+		{"nothing failed above", "T1; T2:T1", "T1=passed", "T2", ""},
+		{"a failed task elsewhere", "A; B; C:A", "B=failed", "C", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p, err := Compute(mk(tt.graph))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := FailedAbove(p, sts(t, tt.st), tt.id); got != tt.want {
+				t.Errorf("FailedAbove = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

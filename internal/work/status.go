@@ -43,6 +43,7 @@ type Attempt struct {
 type TaskLog struct {
 	Task     string
 	Attempts []Attempt
+	Status   graph.TaskStatus // where the task stands: work's one rule, for report
 }
 
 // Totals count a run's tasks, attempts and refusals. NotStarted counts the
@@ -266,12 +267,19 @@ type chain struct {
 	anomalies []Anomaly
 }
 
+// afterReadTask, if set, runs each time a task's chain has been read. Tests
+// use it to change a chain between two reads.
+var afterReadTask func(task string)
+
 // readTask reads the task's chain at ref. Only git itself failing is an
 // error.
 func readTask(repo, task, ref string) (chain, error) {
 	raws, bad, err := readRaw(repo, ref)
 	if err != nil {
 		return chain{}, err
+	}
+	if afterReadTask != nil {
+		afterReadTask(task)
 	}
 	if bad != "" {
 		return chain{anomalies: []Anomaly{{Kind: AnomalyUnreadable, Task: task, Ref: ref, Detail: bad}}}, nil
@@ -435,20 +443,30 @@ func status(h []Event) graph.TaskStatus {
 // pending, so it is left out of the map. Claims lists the claimed tasks in
 // the plan's order. A record it can't use is skipped, never an error.
 func Statuses(repo, run string, p *graph.Plan) (map[string]graph.TaskStatus, []ClaimInfo, error) {
+	st, claims, _, err := readRun(repo, run, p)
+	return st, claims, err
+}
+
+// readRun is Statuses, keeping each task's chain too: one read of every
+// task, so all that's worked out from it agrees. Tasks are read one after
+// another, not at one instant: git can't read many refs at once.
+func readRun(repo, run string, p *graph.Plan) (map[string]graph.TaskStatus, []ClaimInfo, map[string]chain, error) {
 	repo, err := mainFolder(repo)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if err := checkRun(run); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	st := map[string]graph.TaskStatus{}
 	var claims []ClaimInfo
+	chains := map[string]chain{}
 	for _, t := range p.Tasks {
 		c, err := readTask(repo, t.ID, claimRef(run, t.ID))
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
+		chains[t.ID] = c
 		s := status(c.status)
 		if s == graph.StatusPending {
 			continue
@@ -462,7 +480,7 @@ func Statuses(repo, run string, p *graph.Plan) (map[string]graph.TaskStatus, []C
 			})
 		}
 	}
-	return st, claims, nil
+	return st, claims, chains, nil
 }
 
 // RunLog reads everything the log shows about the run: each task's attempts,
@@ -486,7 +504,8 @@ func RunLog(repo, run string, p *graph.Plan) (*Log, error) {
 			return nil, err
 		}
 		l.Anomalies = append(l.Anomalies, c.anomalies...)
-		switch status(c.status) {
+		s := status(c.status)
+		switch s {
 		case graph.StatusPassed:
 			l.Totals.Landed++
 		case graph.StatusFailed:
@@ -501,7 +520,7 @@ func RunLog(repo, run string, p *graph.Plan) (*Log, error) {
 		default:
 			l.Totals.NotStarted++
 		}
-		tl := TaskLog{Task: t.ID, Attempts: attempts(c.shown)}
+		tl := TaskLog{Task: t.ID, Attempts: attempts(c.shown), Status: s}
 		l.Totals.Attempts += len(tl.Attempts)
 		l.Tasks = append(l.Tasks, tl)
 	}
@@ -529,7 +548,7 @@ func RunLog(repo, run string, p *graph.Plan) (*Log, error) {
 			return nil, err
 		}
 		l.Anomalies = append(l.Anomalies, c.anomalies...)
-		l.Tasks = append(l.Tasks, TaskLog{Task: task, Attempts: attempts(c.shown)})
+		l.Tasks = append(l.Tasks, TaskLog{Task: task, Attempts: attempts(c.shown), Status: status(c.status)})
 	}
 
 	raws, bad, err := readRaw(repo, logRef(run))

@@ -3,7 +3,6 @@ package render
 import (
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 
 	"github.com/0xEl1yahu/mellifera/internal/graph"
@@ -50,35 +49,6 @@ type skippedJSON struct {
 	Because string `json:"because"` // the failed task it needs
 }
 
-// maxAttempts is how many attempts a task has: the first try and one retry.
-const maxAttempts = 2
-
-// usesAttempt reports whether an ended attempt used one up: a land that
-// failed, or a release for agent-failed. Out of credits, blocked by and
-// released by hand don't.
-func usesAttempt(a work.Attempt) bool {
-	return a.Result == work.ResultFailure || a.ErrorType == work.ErrorTypeAgentFailed
-}
-
-// taskStatus says where a task stands from its attempts.
-func taskStatus(as []work.Attempt) graph.TaskStatus {
-	used := 0
-	for _, a := range as {
-		switch {
-		case a.Result == work.ResultSuccess:
-			return graph.StatusPassed
-		case a.End.IsZero():
-			return graph.StatusRunning
-		case usesAttempt(a):
-			used++
-		}
-	}
-	if used >= maxAttempts {
-		return graph.StatusFailed
-	}
-	return graph.StatusPending
-}
-
 // buildReport sorts the plan's tasks into the report's sections, in the
 // plan's order. Tasks the plan doesn't have are left to the anomalies.
 func buildReport(l *work.Log, p *graph.Plan) reportJSON {
@@ -87,13 +57,12 @@ func buildReport(l *work.Log, p *graph.Plan) reportJSON {
 		Failed: []failedJSON{}, Skipped: []skippedJSON{},
 	}
 	attempts := map[string][]work.Attempt{}
+	st := map[string]graph.TaskStatus{} // where each task stands, as work decides it
 	for _, t := range l.Tasks {
-		attempts[t.Task] = t.Attempts
+		attempts[t.Task], st[t.Task] = t.Attempts, t.Status
 	}
-	st := map[string]graph.TaskStatus{}
 	for _, t := range p.Tasks {
 		as := attempts[t.ID]
-		st[t.ID] = taskStatus(as)
 		for _, a := range as {
 			for _, s := range a.Steps {
 				if s.Name == "check" && s.ExitCode == 0 {
@@ -115,12 +84,7 @@ func buildReport(l *work.Log, p *graph.Plan) reportJSON {
 		}
 	}
 	for _, id := range graph.NotRun(p.Graph, st) {
-		for _, f := range p.Tasks { // the first failed task, in order, that leads to it
-			if st[f.ID] == graph.StatusFailed && slices.Contains(f.LeadsTo, id) {
-				r.Skipped = append(r.Skipped, skippedJSON{Task: id, Because: f.ID})
-				break
-			}
-		}
+		r.Skipped = append(r.Skipped, skippedJSON{Task: id, Because: graph.FailedAbove(p, st, id)})
 	}
 	for _, a := range l.Anomalies {
 		r.Anomalies = append(r.Anomalies, anomalyJSON{

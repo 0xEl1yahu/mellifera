@@ -14,7 +14,7 @@ func TestStatuses(t *testing.T) {
 	needGit(t)
 	failLand := func(t *testing.T, repo string, p *graph.Plan, a string) {
 		t.Helper()
-		if err := Land(repo, testRun, p, "a", a); !errors.Is(err, ErrCheckFailed) {
+		if err := Land(repo, testRun, p, "a", who(a)); !errors.Is(err, ErrCheckFailed) {
 			t.Fatalf("land: err = %v, want ErrCheckFailed", err)
 		}
 	}
@@ -44,7 +44,7 @@ func TestStatuses(t *testing.T) {
 					t.Fatal(err)
 				}
 				commitWork(t, wt, "src/new.txt", "new\n")
-				if err := Land(repo, testRun, p, "a", "A"); err != nil {
+				if err := Land(repo, testRun, p, "a", who("A")); err != nil {
 					t.Fatal(err)
 				}
 			},
@@ -162,7 +162,7 @@ func TestRunLog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Land(repo, testRun, p, "a", "A"); !errors.Is(err, ErrCheckFailed) {
+	if err := Land(repo, testRun, p, "a", who("A")); !errors.Is(err, ErrCheckFailed) {
 		t.Fatalf("land: err = %v, want ErrCheckFailed", err)
 	}
 	// A refusal: b can't start before a has landed. start logs it.
@@ -174,7 +174,7 @@ func TestRunLog(t *testing.T) {
 		t.Fatal(err)
 	}
 	commitWork(t, wt2, "src/new.txt", "new\n")
-	if err := Land(repo, testRun, p, "a", "B"); err != nil {
+	if err := Land(repo, testRun, p, "a", who("B")); err != nil {
 		t.Fatal(err)
 	}
 
