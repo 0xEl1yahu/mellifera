@@ -1,0 +1,227 @@
+package work
+
+import (
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/0xEl1yahu/mellifera/internal/graph"
+)
+
+func TestStatuses(t *testing.T) {
+	needGit(t)
+	failLand := func(t *testing.T, repo string, p *graph.Plan, a string) {
+		t.Helper()
+		if err := Land(repo, testRun, p, "a", a); !errors.Is(err, ErrCheckFailed) {
+			t.Fatalf("land: err = %v, want ErrCheckFailed", err)
+		}
+	}
+	tests := []struct {
+		name   string
+		steps  func(t *testing.T, repo string, p *graph.Plan)
+		want   graph.TaskStatus
+		claims []ClaimInfo // the claims of a, with Worktree left out
+	}{
+		{name: "no records", steps: func(*testing.T, string, *graph.Plan) {}, want: graph.StatusPending},
+		{
+			name: "claimed",
+			steps: func(t *testing.T, repo string, p *graph.Plan) {
+				w := Who{Agent: "A", Harness: "claude-code", Worker: "w1"}
+				if _, err := StartAs(repo, testRun, p, "a", w); err != nil {
+					t.Fatal(err)
+				}
+			},
+			want:   graph.StatusRunning,
+			claims: []ClaimInfo{{Task: "a", Agent: "A", Harness: "claude-code", Worker: "w1", Attempt: 1}},
+		},
+		{
+			name: "landed",
+			steps: func(t *testing.T, repo string, p *graph.Plan) {
+				wt, err := StartAs(repo, testRun, p, "a", who("A"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				commitWork(t, wt, "src/new.txt", "new\n")
+				if err := Land(repo, testRun, p, "a", "A"); err != nil {
+					t.Fatal(err)
+				}
+			},
+			want: graph.StatusPassed,
+		},
+		{
+			name: "failed with attempts left",
+			steps: func(t *testing.T, repo string, p *graph.Plan) {
+				if _, err := StartAs(repo, testRun, p, "a", who("A")); err != nil {
+					t.Fatal(err)
+				}
+				failLand(t, repo, p, "A")
+			},
+			want: graph.StatusPending,
+		},
+		{
+			name: "failed twice",
+			steps: func(t *testing.T, repo string, p *graph.Plan) {
+				for _, a := range []string{"A", "B"} {
+					if _, err := StartAs(repo, testRun, p, "a", who(a)); err != nil {
+						t.Fatal(err)
+					}
+					failLand(t, repo, p, a)
+				}
+			},
+			want: graph.StatusFailed,
+		},
+		{
+			name: "released out of credits, twice",
+			steps: func(t *testing.T, repo string, p *graph.Plan) {
+				for i := 0; i < 3; i++ {
+					if _, err := StartAs(repo, testRun, p, "a", who("A")); err != nil {
+						t.Fatal(err)
+					}
+					err := Release(repo, testRun, p, "a", who("A"), ErrorTypeOutOfCredits, "429", false)
+					if err != nil {
+						t.Fatal(err)
+					}
+				}
+			},
+			want: graph.StatusPending, // out of credits uses no attempt
+		},
+		{
+			name: "agent failed twice",
+			steps: func(t *testing.T, repo string, p *graph.Plan) {
+				for _, a := range []string{"A", "B"} {
+					if _, err := StartAs(repo, testRun, p, "a", who(a)); err != nil {
+						t.Fatal(err)
+					}
+					if err := Release(repo, testRun, p, "a", who(a), ErrorTypeAgentFailed, "stopped", false); err != nil {
+						t.Fatal(err)
+					}
+				}
+			},
+			want: graph.StatusFailed,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := commitRepo(t)
+			// a's check passes only once src/new.txt exists.
+			p := landPlan(t,
+				graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"test -f src/new.txt"}},
+				graph.Task{ID: "b", Area: []string{"docs"}})
+			tt.steps(t, repo, p)
+			st, claims, err := Statuses(repo, testRun, p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := st["a"]; got != tt.want {
+				t.Errorf("status of a = %v, want %v", got, tt.want)
+			}
+			if _, ok := st["b"]; ok {
+				t.Errorf("b has no records but is in the map: %v", st)
+			}
+			if _, ok := st["a"]; ok == (tt.want == graph.StatusPending) {
+				t.Errorf("a is in the map = %v, but its status is %v", ok, tt.want)
+			}
+			if len(claims) != len(tt.claims) {
+				t.Fatalf("claims = %+v, want %+v", claims, tt.claims)
+			}
+			for i, c := range claims {
+				if c.Worktree == "" {
+					t.Errorf("claim %+v has no worktree", c)
+				}
+				c.Worktree = ""
+				if c != tt.claims[i] {
+					t.Errorf("claim = %+v, want %+v", c, tt.claims[i])
+				}
+			}
+		})
+	}
+}
+
+func TestRunLog(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := landPlan(t,
+		graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"test -f src/new.txt"}},
+		graph.Task{ID: "b", Area: []string{"docs"}, DependsOn: []string{"a"}})
+
+	first := Who{Agent: "A", Harness: "claude-code", Worker: "a-haiku", Provider: "anthropic", Model: "claude-haiku"}
+	second := Who{Agent: "B", Harness: "codex", Provider: "openai", Model: "gpt-6"}
+
+	// Attempt 1 runs out of credits, is claimed again as the same attempt,
+	// and fails its check. Attempt 2 lands.
+	wt1, err := StartAs(repo, testRun, p, "a", first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Release(repo, testRun, p, "a", first, ErrorTypeOutOfCredits, "429", false); err != nil {
+		t.Fatal(err)
+	}
+	wt1b, err := StartAs(repo, testRun, p, "a", first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Land(repo, testRun, p, "a", "A"); !errors.Is(err, ErrCheckFailed) {
+		t.Fatalf("land: err = %v, want ErrCheckFailed", err)
+	}
+	// A refusal: b can't start before a has landed. start logs it.
+	if _, err := StartAs(repo, testRun, p, "b", second); !errors.Is(err, ErrNotReady) {
+		t.Fatalf("start b: err = %v, want ErrNotReady", err)
+	}
+	wt2, err := StartAs(repo, testRun, p, "a", second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	commitWork(t, wt2, "src/new.txt", "new\n")
+	if err := Land(repo, testRun, p, "a", "B"); err != nil {
+		t.Fatal(err)
+	}
+
+	l, err := RunLog(repo, testRun, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.Run != testRun || len(l.Tasks) != 2 || l.Tasks[0].Task != "a" || l.Tasks[1].Task != "b" {
+		t.Fatalf("log = %+v", l)
+	}
+	if len(l.Tasks[1].Attempts) != 0 {
+		t.Errorf("b was never started, but has attempts: %+v", l.Tasks[1].Attempts)
+	}
+	got := l.Tasks[0].Attempts
+	if len(got) != 3 {
+		t.Fatalf("a's attempts = %+v, want 3", got)
+	}
+	br := "mellifera-work/" + testRun + "/" + hexID("a")
+	want := []Attempt{
+		{Number: 1, Agent: "A", Harness: "claude-code", Worker: "a-haiku", Provider: "anthropic", Model: "claude-haiku",
+			Worktree: wt1, Branch: br, Result: ResultError, ErrorType: ErrorTypeOutOfCredits, Error: "429"},
+		{Number: 1, Agent: "A", Harness: "claude-code", Worker: "a-haiku", Provider: "anthropic", Model: "claude-haiku",
+			Worktree: wt1b, Branch: br + "-2", PreviousBranch: br, Result: ResultFailure, ErrorType: ErrorTypeCheckFailed},
+		{Number: 2, Agent: "B", Harness: "codex", Provider: "openai", Model: "gpt-6",
+			Worktree: wt2, Branch: br + "-3", PreviousBranch: br + "-2", Result: ResultSuccess},
+	}
+	for i, a := range got {
+		if a.Start.IsZero() || a.End.IsZero() || a.End.Before(a.Start) {
+			t.Errorf("attempt %d times = %v to %v", i, a.Start, a.End)
+		}
+		if i == 1 && !strings.Contains(a.Error, "src/new.txt") {
+			t.Errorf("the failed check's error = %q, want the command", a.Error)
+		}
+		a.Start, a.End = time.Time{}, time.Time{}
+		if i == 1 {
+			a.Error = ""
+		}
+		if a != want[i] {
+			t.Errorf("attempt %d = %+v\nwant %+v", i, a, want[i])
+		}
+	}
+
+	if len(l.Records) != 1 || l.Records[0].Attributes["error.type"] != string(ErrorTypeNotReady) {
+		t.Errorf("records = %+v, want one not-ready refusal", l.Records)
+	}
+	wantTotals := Totals{Landed: 1, NotStarted: 1, Attempts: 3, Refusals: map[ErrorType]int{ErrorTypeNotReady: 1}}
+	if l.Totals.Landed != 1 || l.Totals.Failed != 0 || l.Totals.Running != 0 || l.Totals.NotStarted != 1 ||
+		l.Totals.Attempts != 3 || len(l.Totals.Refusals) != 1 || l.Totals.Refusals[ErrorTypeNotReady] != 1 {
+		t.Errorf("totals = %+v, want %+v", l.Totals, wantTotals)
+	}
+}
