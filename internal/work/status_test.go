@@ -249,3 +249,43 @@ func TestTotalsCountRefusalsOnly(t *testing.T) {
 		t.Errorf("refusals = %v, want only claimed: 1", r)
 	}
 }
+
+// An approved plan's chain, refs/mellifera/<run>/_plan, isn't a task's
+// reference and isn't an orphan.
+func TestRunLogSkipsPlanChain(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+	if _, _, err := approveRaw(repo, testRun, []byte(planJSON("A", "a")), "Eli"); err != nil {
+		t.Fatal(err)
+	}
+	l, err := RunLog(repo, testRun, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range l.Anomalies {
+		if a.Kind == AnomalyOrphaned {
+			t.Errorf("anomaly = %+v, want no orphaned for the plan chain", a)
+		}
+	}
+}
+
+// An approval record has no error.type, and isn't incomplete for it.
+func TestApprovalRecordIsComplete(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+	rec := ApprovalRecord(testRun, PlanVersion{PlanID: "pl_abc", Version: 1, ApprovedBy: "Eli"})
+	if err := AppendLog(repo, testRun, rec); err != nil {
+		t.Fatal(err)
+	}
+	l, err := RunLog(repo, testRun, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range l.Anomalies {
+		if a.Kind == AnomalyIncomplete {
+			t.Errorf("anomaly = %+v, want no incomplete for an approval", a)
+		}
+	}
+}

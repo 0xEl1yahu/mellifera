@@ -373,7 +373,7 @@ func readRecords(run, ref string, raws []rawRecord) ([]TimedRecord, []Anomaly, m
 			is   bool
 		}{
 			{"severity_number", lr.SeverityNumber == 0}, {"severity_text", lr.SeverityText == ""},
-			{"trace_id", lr.TraceID == ""}, {"span_id", lr.SpanID == ""}, {"error.type", typ == "" && !isResource(lr) && !isStep(lr)},
+			{"trace_id", lr.TraceID == ""}, {"span_id", lr.SpanID == ""}, {"error.type", typ == "" && !isResource(lr) && !isStep(lr) && !isApproval(lr)},
 		} {
 			if missing.is {
 				ck.add(AnomalyIncomplete, i, "missing %s", missing.name)
@@ -513,7 +513,7 @@ func RunLog(repo, run string, p *graph.Plan) (*Log, error) {
 		return nil, err
 	}
 	for _, ref := range strings.Split(out, "\n") {
-		if ref == "" || ref == logRef(run) || inPlan[ref] {
+		if ref == "" || ref == logRef(run) || ref == planRef(run) || inPlan[ref] {
 			continue
 		}
 		id, err := hex.DecodeString(strings.TrimPrefix(ref, prefix))
