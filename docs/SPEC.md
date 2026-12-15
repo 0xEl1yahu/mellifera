@@ -226,7 +226,8 @@ edit the same folder. Mellifera enforces how work gets in and out of them.
 ### Claims
 
 A task is claimed before anyone works on it. The claim is a git reference,
-`refs/mellifera/<plan_id>/<id>`, which git creates only if it doesn't exist
+`refs/mellifera/<plan_id>/<hex of the ID>` (IDs may hold characters git
+refuses in a name), which git creates only if it doesn't exist
 yet, in one step: if two agents claim the same task at once, exactly one wins.
 It points to a chain of commits, one per event (claimed, landed, released),
 each holding a JSON record:
@@ -256,8 +257,10 @@ mellifera clean FILE [--force]           remove what crashed runs left behind
 - **`start`** refuses if the task is claimed by another agent, if any task it
   depends on hasn't landed, if it's in a failed task's `leads_to`, if it has
   used both attempts, or if another plan's claimed task shares its `area`. It
-  creates the run's branch, `mellifera/<plan_id>`, from the current commit if it
-  doesn't exist yet, then the task's branch and worktree from the run's branch.
+  creates the run's branch, `mellifera-work/<plan_id>/run`, from the current commit
+  if it doesn't exist yet, then the task's branch, `mellifera-work/<plan_id>/<hex of
+  the ID>`, and its worktree from the run's branch. Worktrees live inside the
+  repo's git folder, so nothing is written outside the repo.
   The same agent starting the same task again gets the same worktree back.
 - **`land`**, by the agent holding the claim only:
   1. commits anything uncommitted in the worktree;
