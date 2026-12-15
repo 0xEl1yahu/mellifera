@@ -400,3 +400,31 @@ func TestFromInsideAWorktree(t *testing.T) {
 		t.Fatalf("run branch src/new.txt = %q, %v", got, err)
 	}
 }
+
+// The repo's own hooks and signing settings are for people's commits, not
+// for the commits and merges mellifera makes: a hook that fails, or signing
+// that can't run, must not stop a land.
+func TestLandIgnoresHooksAndSigning(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	for _, hook := range []string{"pre-commit", "commit-msg", "pre-merge-commit", "post-checkout"} {
+		write(t, repo, ".git/hooks/"+hook, "#!/bin/sh\nexit 1\n")
+		if err := os.Chmod(filepath.Join(repo, ".git/hooks", hook), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, kv := range [][2]string{{"commit.gpgsign", "true"}, {"gpg.program", "false"}} {
+		if _, err := Git(repo, "config", kv[0], kv[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"test -f src/new.txt"}})
+	wt, err := Start(repo, p, "a", "A")
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	write(t, wt, "src/new.txt", "new\n")
+	if err := Land(repo, p, "a", "A"); err != nil {
+		t.Fatalf("land: %v", err)
+	}
+}

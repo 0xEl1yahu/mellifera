@@ -41,8 +41,15 @@ func Git(dir string, args ...string) (string, error) {
 // GitWith is Git with extra environment ("KEY=value", added to the current
 // environment) and text fed to git's stdin.
 func GitWith(dir string, env []string, stdin string, args ...string) (string, error) {
-	// -c gc.auto=0 stops git from running a background gc under us.
-	full := append([]string{"-c", "gc.auto=0"}, args...)
+	// gc.auto=0 stops git from running a background gc under us. The repo's
+	// hooks and signing are for people's commits, not the ones mellifera makes
+	// (claims, worktrees, merges): a failing hook or a passphrase prompt must
+	// not break or hang a run. The task's own checks are its done_when.
+	full := append([]string{
+		"-c", "gc.auto=0",
+		"-c", "core.hooksPath=/dev/null",
+		"-c", "commit.gpgsign=false",
+	}, args...)
 	cmd := exec.Command("git", full...)
 	cmd.Dir = dir
 	// LC_ALL=C keeps git's messages the same on every machine.
