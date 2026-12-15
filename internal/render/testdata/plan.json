@@ -6,7 +6,8 @@
   "critical_path": [
     "T1",
     "T2",
-    "T4"
+    "T4",
+    "T5"
   ],
   "waves": [
     [
@@ -149,7 +150,7 @@
       "leads_to": [],
       "wave": 4,
       "priority": 5,
-      "on_critical_path": false
+      "on_critical_path": true
     },
     {
       "id": "T4",

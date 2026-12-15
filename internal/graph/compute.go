@@ -92,16 +92,18 @@ func Compute(g *Graph) (*Plan, error) {
 		}
 	}
 
-	p.CriticalPath = criticalPath(g, chain)
-	for _, id := range p.CriticalPath {
-		byID[id].OnCriticalPath = true
-	}
 	ranked := rank(g, byID, chain)
 	for i, t := range ranked {
 		t.Priority = i + 1
 	}
 	var moved map[string]string
-	p.Waves, moved = waves(ranked, byID)
+	var waited map[string][]string
+	p.Waves, moved, waited = waves(ranked, byID)
+
+	p.CriticalPath = criticalPath(g, byID, p.Waves, waited)
+	for _, id := range p.CriticalPath {
+		byID[id].OnCriticalPath = true
+	}
 
 	for _, t := range p.Tasks {
 		if text := moved[t.ID]; text != "" {
@@ -118,9 +120,41 @@ func Compute(g *Graph) (*Plan, error) {
 // weight is how much each effort counts for in a chain.
 var weight = map[string]int{"S": 1, "M": 2, "L": 4}
 
-// criticalPath follows the longest chain from its start to its end. Ties go
-// to the task that comes first in the file.
-func criticalPath(g *Graph, chain map[string]int) []string {
+// criticalPath follows the longest chain of effort from its start to its end.
+// A link is a dependency, or a wait for a shared area: a task moved to a
+// later wave can't start until the tasks that kept it out have finished. Ties
+// go to the task that comes first in the file.
+func criticalPath(g *Graph, byID map[string]*Planned, waves [][]string, waited map[string][]string) []string {
+	// after lists what follows each task: what it blocks and what waited for
+	// it, in file order.
+	after := make(map[string][]string, len(g.Tasks))
+	for _, t := range g.Tasks {
+		for _, before := range waited[t.ID] {
+			after[before] = append(after[before], t.ID)
+		}
+	}
+	for _, t := range g.Tasks {
+		next := slices.Clone(byID[t.ID].Blocks)
+		for _, id := range after[t.ID] {
+			if !slices.Contains(next, id) {
+				next = append(next, id)
+			}
+		}
+		slices.SortStableFunc(next, func(a, b string) int { return cmp.Compare(fileIndex(g, a), fileIndex(g, b)) })
+		after[t.ID] = next
+	}
+	// chain: a task's effort plus the longest chain after it. Every link goes
+	// to a later wave, so the last wave first is an order that works.
+	chain := make(map[string]int, len(g.Tasks))
+	for w := len(waves) - 1; w >= 0; w-- {
+		for _, id := range waves[w] {
+			longest := 0
+			for _, next := range after[id] {
+				longest = max(longest, chain[next])
+			}
+			chain[id] = weight[byID[id].Effort] + longest
+		}
+	}
 	var out []string
 	next := make([]string, len(g.Tasks))
 	for i, t := range g.Tasks {
@@ -134,9 +168,14 @@ func criticalPath(g *Graph, chain map[string]int) []string {
 			}
 		}
 		out = append(out, longest)
-		next = g.Blocks(longest)
+		next = after[longest]
 	}
 	return out
+}
+
+// fileIndex is where a task is in the file.
+func fileIndex(g *Graph, id string) int {
+	return slices.IndexFunc(g.Tasks, func(t Task) bool { return t.ID == id })
 }
 
 // rank lists every task, most important first: by milestone, then the longest
@@ -180,7 +219,10 @@ func rank(g *Graph, byID map[string]*Planned, chain map[string]int) []*Planned {
 // earlier waves. The due tasks are taken most important first, and one that
 // shares an area with a task already in the wave waits for the next. The first
 // due task always gets in, so this ends.
-func waves(ranked []*Planned, byID map[string]*Planned) (out [][]string, moved map[string]string) {
+//
+// waited lists, for each moved task, the tasks that kept it out.
+func waves(ranked []*Planned, byID map[string]*Planned) (out [][]string, moved map[string]string, waited map[string][]string) {
+	waited = map[string][]string{}
 	due := map[string]int{}         // the wave each task was first due in
 	why := map[string]string{}      // what kept a task out, like "x/ with A, B; y/ with C"
 	lastArea := map[string]string{} // the last area named in why
@@ -208,6 +250,7 @@ func waves(ranked []*Planned, byID map[string]*Planned) (out [][]string, moved m
 						why[t.ID] += "; " + area + " with " + other.ID
 					}
 					lastArea[t.ID] = area
+					waited[t.ID] = append(waited[t.ID], other.ID)
 					continue next
 				}
 			}
@@ -225,7 +268,7 @@ func waves(ranked []*Planned, byID map[string]*Planned) (out [][]string, moved m
 	for id, areas := range why {
 		moved[id] = fmt.Sprintf("moved from wave %d to wave %d: shares %s", due[id], byID[id].Wave, areas)
 	}
-	return out, moved
+	return out, moved, waited
 }
 
 // sharedArea finds the first of mine that overlaps one of theirs: the same
