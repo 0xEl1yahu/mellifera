@@ -195,14 +195,50 @@ func dirtyInArea(repo string, area []string) ([]string, error) {
 // their own worktree, but the dirty-area check and HEAD must be the main
 // folder's.
 func mainFolder(dir string) (string, error) {
+	gitDir, err := Git(dir, "rev-parse", "--path-format=absolute", "--git-dir")
+	if err != nil {
+		return "", err
+	}
 	common, err := Git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
 		return "", err
 	}
-	if filepath.Base(common) != ".git" {
-		return "", fmt.Errorf("%w: %s has no main working folder (a bare repo?)", ErrNotRepo, common)
+	if gitDir == common {
+		// dir is in the main folder itself, wherever its git folder is.
+		top, err := Git(dir, "rev-parse", "--show-toplevel")
+		if err != nil {
+			return "", fmt.Errorf("%w: %s has no main working folder (a bare repo?)", ErrNotRepo, dir)
+		}
+		return top, nil
 	}
-	return filepath.Dir(common), nil
+	// dir is in a linked worktree. Git lists the main one first, except that
+	// with a separate git folder it lists the git folder there instead.
+	out, err := Git(dir, "worktree", "list", "--porcelain")
+	if err != nil {
+		return "", err
+	}
+	first, _, _ := strings.Cut(out, "\n\n")
+	main, bare := "", false
+	for _, line := range strings.Split(first, "\n") {
+		if p, ok := strings.CutPrefix(line, "worktree "); ok {
+			main = p
+		}
+		bare = bare || line == "bare"
+	}
+	if main != "" && !bare && main != common {
+		return main, nil
+	}
+	// Mellifera's own worktrees live in <main folder>/.mellifera/.
+	top, err := Git(dir, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return "", err
+	}
+	for d := top; d != filepath.Dir(d); d = filepath.Dir(d) {
+		if filepath.Base(d) == worktreeDir {
+			return filepath.Dir(d), nil
+		}
+	}
+	return "", fmt.Errorf("%w: can't find the main working folder from %s", ErrNotRepo, dir)
 }
 
 // worktreeDir is the folder, at the repo's root, that holds the worktrees.

@@ -388,3 +388,30 @@ func TestStartAgainWithDirtyArea(t *testing.T) {
 		t.Fatal("another agent's start succeeded")
 	}
 }
+
+// A repo whose git folder isn't named .git (a submodule, or a clone made with
+// --separate-git-dir) is a normal repo, not a bare one.
+func TestStartSeparateGitDir(t *testing.T) {
+	needGit(t)
+	root := t.TempDir()
+	repo, gitDir := filepath.Join(root, "work"), filepath.Join(root, "elsewhere.git")
+	if _, err := Git(root, "init", "-q", "--separate-git-dir", gitDir, repo); err != nil {
+		t.Fatal(err)
+	}
+	write(t, repo, "src/a.txt", "a\n")
+	if _, err := Git(repo, "add", "."); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := GitWith(repo, testIdentity, "", "commit", "-q", "-m", "first"); err != nil {
+		t.Fatal(err)
+	}
+	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"test -f src/new.txt"}})
+	wt, err := Start(repo, p, "a", "A")
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	write(t, wt, "src/new.txt", "new\n")
+	if err := Land(wt, p, "a", "A"); err != nil {
+		t.Fatalf("land: %v", err)
+	}
+}
