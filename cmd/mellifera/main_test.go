@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -95,5 +96,107 @@ func TestInstructionsExample(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), `"warnings": []`) {
 		t.Errorf("the example gets warnings:\n%s", stdout.String())
+	}
+}
+
+const fixture = "../../internal/render/testdata/input.json"
+
+type nextOut struct {
+	OK   bool     `json:"ok"`
+	Run  []string `json:"run"`
+	Skip []string `json:"skip"`
+	Done bool     `json:"done"`
+}
+
+// A run of the rate-limiting plan in which T2 fails but T3 and T5 still finish.
+func TestNext(t *testing.T) {
+	steps := []struct {
+		name                    string
+		passed, running, failed string
+		wantRun, wantSkip       []string
+		wantDone                bool
+	}{
+		{"start", "", "", "", []string{"T1"}, []string{}, false},
+		{"T1 running", "", "T1", "", []string{}, []string{}, false},
+		{"T1 passed", "T1", "", "", []string{"T2", "T3"}, []string{}, false},
+		{"T2, T3 running", "T1", "T2,T3", "", []string{}, []string{}, false},
+		{"T2 failed", "T1", "T3", "T2", []string{"T5"}, []string{"T4"}, false},
+		{"T5 running too", "T1", "T3,T5", "T2", []string{}, []string{"T4"}, false},
+		{"T3 passed", "T1,T3", "T5", "T2", []string{}, []string{"T4"}, false},
+		{"all finished", "T1,T3,T5", "", "T2", []string{}, []string{"T4"}, true},
+	}
+	for _, s := range steps {
+		t.Run(s.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			args := []string{"next", fixture, "--passed", s.passed, "--running", s.running, "--failed", s.failed}
+			if code := run(args, strings.NewReader(""), &stdout, &stderr); code != 0 {
+				t.Fatalf("exit code %d\n%s%s", code, stdout.String(), stderr.String())
+			}
+			var got nextOut
+			if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
+				t.Fatalf("stdout isn't JSON: %v\n%s", err, stdout.String())
+			}
+			want := nextOut{true, s.wantRun, s.wantSkip, s.wantDone}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("got %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+func TestNextArgs(t *testing.T) {
+	plan, err := os.ReadFile(fixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := strings.Replace(string(plan), `"M1", "name"`, `"M9", "name"`, 1)
+	bad = strings.Replace(bad, `"effort": "S"`, `"effort": "XL"`, 1)
+	tests := []struct {
+		name   string
+		args   []string
+		stdin  string
+		code   int
+		stdout string
+		stderr string
+	}{
+		{"stdin", []string{"next", "-", "--passed", "T1"}, string(plan), 0, `"T2"`, ""},
+		{"no file reads stdin", []string{"next"}, string(plan), 0, `"T1"`, ""},
+		{"flags before the file", []string{"next", "--passed", "T1", fixture}, "", 0, `"T2"`, ""},
+		{"spaces around IDs", []string{"next", fixture, "--passed", " T1 , T3 "}, "", 0, `"T2"`, ""},
+		{"same ID twice in a list", []string{"next", fixture, "--passed", "T1,T1"}, "", 0, `"T2"`, ""},
+		{"unknown ID", []string{"next", fixture, "--passed", "T9"}, "", 2, "", `unknown task "T9"`},
+		{"IDs are case-sensitive", []string{"next", fixture, "--passed", "t1"}, "", 2, "", `unknown task "t1"`},
+		{"ID in two lists", []string{"next", fixture, "--passed", "T1", "--failed", "T1"}, "", 2, "", `"T1" is in both`},
+		{"flag twice", []string{"next", fixture, "--passed", "T1", "--passed", "T2"}, "", 2, "", "--passed given twice"},
+		{"flag with no value", []string{"next", fixture, "--passed"}, "", 2, "", "--passed needs"},
+		{"flag followed by a flag", []string{"next", fixture, "--passed", "--failed", "T1"}, "", 2, "", "--passed needs"},
+		{"unknown flag", []string{"next", fixture, "--text"}, "", 2, "", `unknown flag "--text"`},
+		{"two files", []string{"next", fixture, fixture}, "", 2, "", "one file"},
+		{"no such file", []string{"next", fixture + ".nope"}, "", 2, "", "input.json.nope"},
+		{"invalid plan", []string{"next", "-"}, bad, 1, `"ok": false`, ""},
+		{"invalid plan beats unknown ID", []string{"next", "-", "--passed", "T9"}, bad, 1, `"ok": false`, ""},
+		{"not JSON", []string{"next", "-"}, "hello", 1, `"ok": false`, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if code := run(tt.args, strings.NewReader(tt.stdin), &stdout, &stderr); code != tt.code {
+				t.Errorf("exit code = %d, want %d\n%s%s", code, tt.code, stdout.String(), stderr.String())
+			}
+			check := func(stream, got, want string) {
+				if (want == "") != (got == "") || !strings.Contains(got, want) {
+					t.Errorf("%s = %q, want %q in it", stream, got, want)
+				}
+			}
+			check("stdout", stdout.String(), tt.stdout)
+			check("stderr", stderr.String(), tt.stderr)
+		})
+	}
+}
+
+func TestNextCannotWrite(t *testing.T) {
+	var stderr bytes.Buffer
+	if code := run([]string{"next", fixture}, strings.NewReader(""), fullDisk{}, &stderr); code != 2 || !strings.Contains(stderr.String(), "disk full") {
+		t.Errorf("exit code %d, stderr %q", code, stderr.String())
 	}
 }
