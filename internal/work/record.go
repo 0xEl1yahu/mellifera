@@ -49,7 +49,6 @@ const (
 	ErrorTypePlanChanged         ErrorType = "plan-changed"
 	ErrorTypeAreaInOtherRun      ErrorType = "area-in-other-run"
 	ErrorTypeRunBranchCheckedOut ErrorType = "run-branch-checked-out"
-	ErrorTypeNotApproved         ErrorType = "not-approved" // the run has no approved plan yet
 	// land landed but couldn't clean up (WARN), and a claim forced away (INFO).
 	ErrorTypeCleanupFailed ErrorType = "cleanup-failed"
 	ErrorTypeForced        ErrorType = "forced"
@@ -77,7 +76,6 @@ var logTypes = map[ErrorType]Severity{
 	ErrorTypePlanChanged:         SeverityWarn,
 	ErrorTypeAreaInOtherRun:      SeverityWarn,
 	ErrorTypeRunBranchCheckedOut: SeverityWarn,
-	ErrorTypeNotApproved:         SeverityWarn,
 	ErrorTypeCleanupFailed:       SeverityWarn,
 	ErrorTypeCrashed:             SeverityError,
 	ErrorTypeForced:              SeverityInfo,

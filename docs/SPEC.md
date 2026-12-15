@@ -407,7 +407,7 @@ OpenTelemetry's severity numbers:
 
 | Severity | When | `error.type` |
 |---|---|---|
-| WARN (13) | A command refused, and nothing changed | `claimed`, `not-holder`, `not-ready`, `dirty-area`, `wrong-branch`, `land-running`, `already-landed`, `no-attempts-left`, `plan-changed`, `area-in-other-run`, `run-branch-checked-out`, `not-approved` (slice 7: the run has no approved plan yet) |
+| WARN (13) | A command refused, and nothing changed | `claimed`, `not-holder`, `not-ready`, `dirty-area`, `wrong-branch`, `land-running`, `already-landed`, `no-attempts-left`, `plan-changed`, `area-in-other-run`, `run-branch-checked-out` |
 | WARN (13) | `land` succeeded but couldn't clean up after itself | `cleanup-failed` |
 | ERROR (17) | `clean` found what a crash left behind (a landing lock, a worktree with no claim) | `crashed` |
 | INFO (9) | A claim forced away from its holder with `--force` | `forced` |
@@ -558,8 +558,11 @@ harness: Mellifera only names the commands to run around them.
   again after the run started freezes a new version; the `plan-changed` rule
   refuses the tasks whose fingerprints changed, and the rest keep their
   claims.
-- **Before any approval,** every command that reads the run refuses, with
-  `error.type` `not-approved` (WARN, exit 3).
+- **Before any approval,** every command that reads the run refuses
+  `not-approved` (exit 3, field `plan`). It is the one refusal shown only in
+  the command's output, never written to the run's log: before approval
+  there may be no log yet, and a refusal record would name a plan that
+  doesn't exist.
 
 **Command shape.** With a run, FILE is not given: the run's frozen plan is the
 plan, and the only positional argument is the task ID where the command takes

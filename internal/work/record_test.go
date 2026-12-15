@@ -72,7 +72,7 @@ func TestErrorTypesClosed(t *testing.T) {
 		"blocked-by", "released",
 		"claimed", "not-holder", "not-ready", "dirty-area", "wrong-branch",
 		"land-running", "already-landed", "no-attempts-left", "plan-changed",
-		"area-in-other-run", "run-branch-checked-out", "not-approved",
+		"area-in-other-run", "run-branch-checked-out",
 		"cleanup-failed", "forced",
 	}
 	for _, e := range listed {
@@ -80,7 +80,8 @@ func TestErrorTypesClosed(t *testing.T) {
 			t.Errorf("ValidErrorType(%q) = false, want true", e)
 		}
 	}
-	for _, e := range []ErrorType{"", "timeout", "Check-Failed", "check_failed", "claimed "} {
+	// not-approved is refused on output only, never recorded (docs/SPEC.md).
+	for _, e := range []ErrorType{"", "timeout", "Check-Failed", "check_failed", "claimed ", "not-approved"} {
 		if ValidErrorType(e) {
 			t.Errorf("ValidErrorType(%q) = true, want false", e)
 		}
