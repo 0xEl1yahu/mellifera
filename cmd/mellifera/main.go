@@ -26,6 +26,9 @@ const usage = `Mellifera turns a plan's tasks into a task DAG.
   mellifera next [FILE | -] [--passed IDS] [--running IDS] [--failed IDS]
                       what to start now, given where the work stands;
                       IDS is a comma-separated list of task IDs
+  mellifera next [FILE | -] --run NAME
+                      the same, reading where the work stands from the
+                      run's claims; also lists each claimed task
   mellifera start FILE ID --run NAME --agent ID --harness NAME
                       [--worker NAME] [--provider NAME] [--model NAME]
                       claim a task in the named run and make its worktree;
@@ -36,11 +39,23 @@ const usage = `Mellifera turns a plan's tasks into a task DAG.
                       [--worker NAME] [--provider NAME] [--model NAME]
                       check the task, merge it into the run's branch and
                       remove its worktree
+  mellifera release FILE ID --run NAME --agent ID --harness NAME --reason TYPE
+                      [--error TEXT] [--force]
+                      give a claim up; TYPE is agent-failed, out-of-credits,
+                      blocked-by or released; --force releases another
+                      session's claim
+  mellifera clean FILE --run NAME [--force]
+                      remove the worktrees, branches and locks that landed,
+                      released or crashed work left behind; --force also
+                      removes unlanded work
+  mellifera log FILE --run NAME [--text]
+                      every task's attempts, with agent, model, worktree and
+                      result, as JSON (or --text as a table)
   mellifera version   print the version
   mellifera help      print this
 
 Exit codes: 0 valid, 1 invalid (the problems are on stdout, as JSON),
-2 can't run (the reason is on stderr), 3 refused by start or land
+2 can't run (the reason is on stderr), 3 refused by start, land or release
 (the reason is on stdout, as JSON).
 `
 
@@ -79,24 +94,21 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 		return code
 	case "next":
-		file, st, err := nextArgs(rest)
+		file, st, runName, err := nextArgs(rest)
 		if err != nil {
 			return usageError("%v", err)
 		}
-		code, err := next(file, st, stdin, stdout)
+		code, err := next(file, st, runName, stdin, stdout)
 		if err != nil {
 			fmt.Fprintln(stderr, "mellifera:", err)
 		}
 		return code
-	case "start", "land":
-		file, id, flags, err := workArgs(cmd, rest)
+	case "start", "land", "release", "clean", "log":
+		a, err := workArgs(cmd, rest)
 		if err != nil {
 			return usageError("%v", err)
 		}
-		code, err := startOrLand(cmd, file, id, flags["--run"], work.Who{
-			Agent: flags["--agent"], Harness: flags["--harness"], Worker: flags["--worker"],
-			Provider: flags["--provider"], Model: flags["--model"],
-		}, stdin, stdout)
+		code, err := workCommand(cmd, a, stdin, stdout)
 		if err != nil {
 			fmt.Fprintln(stderr, "mellifera:", err)
 		}
@@ -180,7 +192,7 @@ func plan(file string, text bool, stdin io.Reader, stdout io.Writer) (int, error
 
 // nextArgs reads next's arguments into the file and a status for each task
 // named. As in plan, the flags may come before or after the file.
-func nextArgs(args []string) (file string, st map[string]graph.TaskStatus, err error) {
+func nextArgs(args []string) (file string, st map[string]graph.TaskStatus, runName string, err error) {
 	flags := map[string]graph.TaskStatus{
 		"--passed":  graph.StatusPassed,
 		"--running": graph.StatusRunning,
@@ -192,13 +204,22 @@ func nextArgs(args []string) (file string, st map[string]graph.TaskStatus, err e
 		a := args[i]
 		status, isFlag := flags[a]
 		switch {
+		case a == "--run":
+			if runName != "" {
+				return "", nil, "", fmt.Errorf("--run given twice")
+			}
+			if i+1 == len(args) || args[i+1] == "" || strings.HasPrefix(args[i+1], "--") {
+				return "", nil, "", fmt.Errorf("--run needs a name")
+			}
+			i++
+			runName = args[i]
 		case isFlag:
 			if seen[a] {
-				return "", nil, fmt.Errorf("%s given twice", a)
+				return "", nil, "", fmt.Errorf("%s given twice", a)
 			}
 			seen[a] = true
 			if i+1 == len(args) || strings.HasPrefix(args[i+1], "--") {
-				return "", nil, fmt.Errorf("%s needs a list of task IDs", a)
+				return "", nil, "", fmt.Errorf("%s needs a list of task IDs", a)
 			}
 			i++
 			for _, id := range strings.Split(args[i], ",") {
@@ -207,24 +228,29 @@ func nextArgs(args []string) (file string, st map[string]graph.TaskStatus, err e
 					continue
 				}
 				if prev, ok := st[id]; ok && prev != status {
-					return "", nil, fmt.Errorf("task %q is in both %s and another list", id, a)
+					return "", nil, "", fmt.Errorf("task %q is in both %s and another list", id, a)
 				}
 				st[id] = status
 			}
 		case a != "-" && strings.HasPrefix(a, "-"):
-			return "", nil, fmt.Errorf("unknown flag %q", a)
+			return "", nil, "", fmt.Errorf("unknown flag %q", a)
 		case file != "":
-			return "", nil, fmt.Errorf("next takes one file")
+			return "", nil, "", fmt.Errorf("next takes one file")
 		default:
 			file = a
 		}
 	}
-	return file, st, nil
+	if runName != "" && len(seen) > 0 {
+		return "", nil, "", fmt.Errorf("--run reads the statuses from the run's claims, so it can't be used with --passed, --running or --failed")
+	}
+	return file, st, runName, nil
 }
 
-// next reads a plan and prints what to start now. An error means it couldn't
-// read or write, or a status names a task the plan doesn't have.
-func next(file string, st map[string]graph.TaskStatus, stdin io.Reader, stdout io.Writer) (int, error) {
+// next reads a plan and prints what to start now. With a run name, the
+// statuses and claims come from the run's claims in the repo around the
+// current directory. An error means it couldn't read or write, or a status
+// names a task the plan doesn't have.
+func next(file string, st map[string]graph.TaskStatus, runName string, stdin io.Reader, stdout io.Writer) (int, error) {
 	g, p, problems, err := loadPlan(file, stdin)
 	if err == nil && len(problems) > 0 {
 		if err = render.Problems(stdout, problems); err != nil {
@@ -234,6 +260,20 @@ func next(file string, st map[string]graph.TaskStatus, stdin io.Reader, stdout i
 	}
 	if err != nil {
 		return exitUsage, err
+	}
+	var claims []render.NextClaim
+	if runName != "" {
+		repo, err := os.Getwd()
+		if err != nil {
+			return exitUsage, err
+		}
+		var infos []work.ClaimInfo
+		if st, infos, err = work.Statuses(repo, runName, p); err != nil {
+			return exitUsage, err
+		}
+		for _, c := range infos {
+			claims = append(claims, render.NextClaim{Task: c.Task, Agent: c.Agent, Attempt: c.Attempt, Worktree: c.Worktree})
+		}
 	}
 	known := make(map[string]bool, len(g.Tasks))
 	for _, t := range g.Tasks {
@@ -246,58 +286,94 @@ func next(file string, st map[string]graph.TaskStatus, stdin io.Reader, stdout i
 	}
 	run, skip := graph.Ready(p, st), graph.NotRun(g, st)
 	running := slices.ContainsFunc(g.Tasks, func(t graph.Task) bool { return st[t.ID] == graph.StatusRunning })
-	if err := render.Next(stdout, run, skip, len(run) == 0 && !running); err != nil {
+	if err := render.NextWithClaims(stdout, run, skip, len(run) == 0 && !running, claims); err != nil {
 		return exitUsage, err
 	}
 	return exitOK, nil
 }
 
-// workFlags are the flags start and land take, each with one value.
-var workFlags = map[string]bool{
-	"--run": true, "--agent": true, "--harness": true,
-	"--worker": true, "--provider": true, "--model": true,
+// cmdSpec says what a command takes: positional arguments, flags with one
+// value, flags with none, and which of the valued flags are required.
+type cmdSpec struct {
+	positional int
+	values     []string
+	bools      []string
+	required   []string
 }
 
-// workArgs reads start's and land's arguments: a file, a task ID, --run and
-// --agent and --harness, all required, and the optional --worker, --provider
-// and --model. As in plan, the flags may come before or after them.
-func workArgs(cmd string, args []string) (file, id string, flags map[string]string, err error) {
+var identity = []string{"--run", "--agent", "--harness"}
+
+var specs = map[string]cmdSpec{
+	"start": {2, []string{"--run", "--agent", "--harness", "--worker", "--provider", "--model"}, nil, identity},
+	"land":  {2, []string{"--run", "--agent", "--harness", "--worker", "--provider", "--model"}, nil, identity},
+	"release": {2, []string{"--run", "--agent", "--harness", "--reason", "--error"}, []string{"--force"},
+		[]string{"--run", "--agent", "--harness", "--reason"}},
+	"clean": {1, []string{"--run"}, []string{"--force"}, []string{"--run"}},
+	"log":   {1, []string{"--run"}, []string{"--text"}, []string{"--run"}},
+}
+
+// cmdArgs are a work command's arguments: the file and task ID (ID is ""
+// for the commands that take no task), the valued flags and the bool flags
+// given.
+type cmdArgs struct {
+	file, id string
+	flags    map[string]string
+	set      map[string]bool
+}
+
+// workArgs reads the arguments of start, land, release, clean and log. As in
+// plan, the flags may come before or after the positional arguments.
+func workArgs(cmd string, args []string) (cmdArgs, error) {
+	spec := specs[cmd]
 	var positional []string
-	flags = map[string]string{}
+	a := cmdArgs{flags: map[string]string{}, set: map[string]bool{}}
 	for i := 0; i < len(args); i++ {
-		a := args[i]
+		arg := args[i]
 		switch {
-		case workFlags[a]:
-			if _, seen := flags[a]; seen {
-				return "", "", nil, fmt.Errorf("%s given twice", a)
+		case slices.Contains(spec.values, arg):
+			if _, seen := a.flags[arg]; seen {
+				return a, fmt.Errorf("%s given twice", arg)
 			}
 			if i+1 == len(args) || args[i+1] == "" || strings.HasPrefix(args[i+1], "--") {
-				return "", "", nil, fmt.Errorf("%s needs a name", a)
+				return a, fmt.Errorf("%s needs a name", arg)
 			}
 			i++
-			flags[a] = args[i]
-		case a != "-" && strings.HasPrefix(a, "-"):
-			return "", "", nil, fmt.Errorf("unknown flag %q", a)
+			a.flags[arg] = args[i]
+		case slices.Contains(spec.bools, arg):
+			if a.set[arg] {
+				return a, fmt.Errorf("%s given twice", arg)
+			}
+			a.set[arg] = true
+		case arg != "-" && strings.HasPrefix(arg, "-"):
+			return a, fmt.Errorf("unknown flag %q", arg)
 		default:
-			positional = append(positional, a)
+			positional = append(positional, arg)
 		}
+	}
+	takes, needs := "a file and one task ID", "a file and a task ID"
+	if spec.positional == 1 {
+		takes, needs = "a file", "a file"
 	}
 	switch {
-	case len(positional) > 2:
-		return "", "", nil, fmt.Errorf("%s takes a file and one task ID", cmd)
-	case len(positional) < 2 || positional[0] == "" || positional[1] == "":
-		return "", "", nil, fmt.Errorf("%s needs a file and a task ID", cmd)
+	case len(positional) > spec.positional:
+		return a, fmt.Errorf("%s takes %s", cmd, takes)
+	case len(positional) < spec.positional || slices.Contains(positional, ""):
+		return a, fmt.Errorf("%s needs %s", cmd, needs)
 	}
-	for _, f := range []string{"--run", "--agent", "--harness"} {
-		if _, ok := flags[f]; !ok {
-			return "", "", nil, fmt.Errorf("%s needs %s NAME", cmd, f)
+	for _, f := range spec.required {
+		if _, ok := a.flags[f]; !ok {
+			return a, fmt.Errorf("%s needs %s NAME", cmd, f)
 		}
 	}
-	return positional[0], positional[1], flags, nil
+	a.file = positional[0]
+	if spec.positional == 2 {
+		a.id = positional[1]
+	}
+	return a, nil
 }
 
-// refusals say which field of a task refused it, for each reason start or
-// land can turn a task down.
+// refusals say which field of a task refused it, for each reason start,
+// land or release can turn a task down.
 var refusals = []struct {
 	err   error
 	field string
@@ -307,22 +383,45 @@ var refusals = []struct {
 	{work.ErrNotReady, "depends_on"},
 	{work.ErrDirtyArea, "area"},
 	{work.ErrOutsideArea, "area"},
+	{work.ErrAreaInOtherRun, "area"},
 	{work.ErrClaimed, "claim"},
 	{work.ErrNotHolder, "claim"},
 	{work.ErrNotClaimed, "claim"},
+	{work.ErrNoAttemptsLeft, "claim"},
 	{work.ErrPlanChanged, "fingerprint"},
 	{work.ErrWrongBranch, "branch"},
+	{work.ErrRunBranchCheckedOut, "branch"},
 	{work.ErrAlreadyLanded, "claim"},
 	{work.ErrLandRunning, "claim"},
 	{work.ErrConflict, "merge"},
 	{work.ErrCheckFailed, "done_when"},
 }
 
-// startOrLand reads a plan and starts or lands one task in the repo around the
-// current directory. A refusal is a normal result, with its own exit code; an
-// error means it couldn't run.
-func startOrLand(cmd, file, id, run string, who work.Who, stdin io.Reader, stdout io.Writer) (int, error) {
-	_, p, problems, err := loadPlan(file, stdin)
+// refusal prints a refusal as JSON and returns exit code 3. An error that
+// isn't one is returned as it is, for exit code 2. Not being able to run
+// git isn't a refusal, even where a refusal wraps it (no commits), and
+// neither is a bad run name or a bad event.
+func refusal(stdout io.Writer, id string, err error) (int, error) {
+	if errors.Is(err, work.ErrNoGit) || errors.Is(err, work.ErrNotRepo) ||
+		errors.Is(err, work.ErrBadRun) || errors.Is(err, work.ErrBadEvent) {
+		return exitUsage, err
+	}
+	for _, r := range refusals {
+		if errors.Is(err, r.err) {
+			if err := render.Refused(stdout, id, r.field, err.Error()); err != nil {
+				return exitUsage, err
+			}
+			return exitRefused, nil
+		}
+	}
+	return exitUsage, err
+}
+
+// workCommand reads a plan and carries out start, land, release, clean or
+// log in the repo around the current directory. A refusal is a normal
+// result, with its own exit code; an error means it couldn't run.
+func workCommand(cmd string, a cmdArgs, stdin io.Reader, stdout io.Writer) (int, error) {
+	_, p, problems, err := loadPlan(a.file, stdin)
 	if err == nil && len(problems) > 0 {
 		if err = render.Problems(stdout, problems); err != nil {
 			return exitUsage, err
@@ -336,39 +435,54 @@ func startOrLand(cmd, file, id, run string, who work.Who, stdin io.Reader, stdou
 	if err != nil {
 		return exitUsage, err
 	}
+	run, id, f := a.flags["--run"], a.id, a.flags
+	who := work.Who{
+		Agent: f["--agent"], Harness: f["--harness"], Worker: f["--worker"],
+		Provider: f["--provider"], Model: f["--model"],
+	}
 
-	var worktree, branch string
-	if cmd == "start" {
+	switch cmd {
+	case "start":
+		var worktree, branch string
 		worktree, err = work.StartAs(repo, run, p, id, who)
 		if err == nil {
 			branch, err = claimBranch(repo, run, id)
 		}
-	} else {
-		err = work.Land(repo, run, p, id, who.Agent)
-	}
-	if err != nil {
-		// Not being able to run git isn't a refusal, even where a refusal
-		// wraps it (no commits), and neither is a bad run name.
-		if errors.Is(err, work.ErrNoGit) || errors.Is(err, work.ErrNotRepo) || errors.Is(err, work.ErrBadRun) {
-			return exitUsage, err
+		if err == nil {
+			err = render.Started(stdout, id, worktree, branch)
 		}
-		for _, r := range refusals {
-			if errors.Is(err, r.err) {
-				if err := render.Refused(stdout, id, r.field, err.Error()); err != nil {
-					return exitUsage, err
-				}
-				return exitRefused, nil
+	case "land":
+		if err = work.Land(repo, run, p, id, who.Agent); err == nil {
+			err = render.Landed(stdout, id)
+		}
+	case "release":
+		err = work.Release(repo, run, p, id, who, work.ErrorType(f["--reason"]), f["--error"], a.set["--force"])
+		if err == nil {
+			err = printJSON(stdout, releasedJSON{OK: true, Task: id, Released: true})
+		}
+	case "clean":
+		var c *work.Cleaned
+		if c, err = work.Clean(repo, run, a.set["--force"]); c != nil {
+			// What was cleaned is shown even when a step failed.
+			if perr := printJSON(stdout, cleanedOut(c)); perr != nil {
+				return exitUsage, perr
 			}
 		}
-		return exitUsage, err
-	}
-	if cmd == "start" {
-		err = render.Started(stdout, id, worktree, branch)
-	} else {
-		err = render.Landed(stdout, id)
+	case "log":
+		var l *work.Log
+		if l, err = work.RunLog(repo, run, p); err == nil {
+			if a.set["--text"] {
+				err = render.LogText(stdout, l)
+			} else {
+				err = render.Log(stdout, l)
+			}
+		}
 	}
 	if err != nil {
-		return exitUsage, err
+		if cmd == "clean" {
+			return exitUsage, err
+		}
+		return refusal(stdout, id, err)
 	}
 	return exitOK, nil
 }
