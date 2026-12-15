@@ -3,7 +3,7 @@ name: mellifera
 description: Use when Eli asks for work that splits into several parts, such as a feature with a few pieces, a multi-step change or a small project. Turns your task list into a checked order of waves, gets one approval, then runs it through to a report. Skip it for a single fix, a question or a one-part change.
 ---
 
-# Mellifera: plan in waves, then run them
+# Mellifera: plan in waves, then run the tasks
 
 `mellifera` is a command that takes your list of tasks and returns the order to
 run them in: waves that can run side by side, what matters most, and what each
@@ -128,43 +128,84 @@ have at the end. Then ask once whether to go ahead, and wait for his yes.
 If he wants changes ("drop T3", "split T2"), edit the tasks yourself, go back to
 step 2 and show the new table. Nothing starts before he approves.
 
-## 4. Run every wave, without stopping
+## 4. Run the tasks, without stopping
 
-His yes covers the whole plan. Don't pause between waves or milestones. Use the
-JSON from the plan he approved, and track tasks by `fingerprint`: the labels are
-for people.
+His yes covers the whole plan. Don't pause between tasks or milestones, and
+don't wait for a whole wave to finish: `mellifera next` says what can start as
+soon as it can. It reads the same FILE, so don't change that now.
 
 First note where the repo stands (the current commit, and any uncommitted
 changes), so that the report can show what this run changed.
 
-For each wave in `waves`, in order:
+`next` remembers nothing. Keep a note of every task you've started, by `id`,
+with one status each:
 
-1. **Give each task to its own subagent, all at the same time.** If you can only
-   run a few at once, start them in the order listed: most important first. If
-   you have no subagents, do the tasks yourself, in that order.
-2. **Match the model to `intelligence`:** your fastest model for `low`, your
+- **running:** from its start until it has passed or failed. That includes
+  waiting for its check and being retried, so nothing else starts in its area.
+- **passed:** you ran its `done_when` and every command exited with 0.
+- **failed:** it failed again after its retry.
+
+Repeat these steps until `done` is true:
+
+1. **Ask what to start,** leaving out any list that's empty:
+
+   ```
+   mellifera next FILE --passed T1 --running T2,T3 --failed T4
+   ```
+
+   Start what is in `run`. Never start what is in `skip`: something it depends
+   on failed. If there's nothing to start, go to 5.
+2. **Give each task to its own subagent, all at the same time.** If you can only
+   run a few at once, start them in the order listed: most important first. Only
+   the ones you start are running; `next` will list the rest again. If you have
+   no subagents, do the first task yourself.
+3. **Match the model to `intelligence`:** your fastest model for `low`, your
    everyday one for `standard`, your strongest for `high`. If you can't choose,
    use the one you have.
-3. **Tell each subagent** its `instructions`, its `area` and its `done_when`, and
+4. **Tell each subagent** its `instructions`, its `area` and its `done_when`, and
    what the tasks it depends on created. It must stay inside its area, and must
    not commit or switch branches, because others are working in the same folder.
    If it can't finish without touching something else, it should stop and say so.
-4. **When the whole wave has finished, run each task's `done_when` yourself.** A
-   subagent saying it's done isn't proof. A task passes only if every command
-   exits with 0. Never weaken a check to make it pass.
+5. **As soon as any one task finishes, run its `done_when` yourself,** if the
+   rule below lets you. A subagent saying it's done isn't proof. A task passes
+   only if every command exits with 0. Never weaken a check to make it pass.
+   If it fails, start its retry (see "When a task fails"). Then go back to 1.
 
-Start the next wave once every task in this one has passed, failed or been
-skipped.
+**When a check can run.** A neighbour's half-finished edit can break a check
+that reaches beyond its own task.
+
+- **It covers only the task's own area,** and things no running task may change,
+  counting all it builds or imports: run it straight away.
+- **It reaches further, or you aren't sure:** wait until no subagent is working.
+  Until it has run, start nothing from `run`, only retries. Otherwise new tasks
+  could keep it waiting for ever.
+
+With the three tasks above, if T3 finishes before T2:
+
+```
+mellifera next FILE                               start T1
+mellifera next FILE --passed T1                   start T2 and T3
+mellifera next FILE --passed T1,T3 --running T2   nothing to start: wait for T2
+mellifera next FILE --passed T1,T2,T3             done
+```
+
+T3's check covers only its own area, so it didn't wait. Had it been
+`go test ./...`, T3 would have stayed in `--running` until T2's subagent
+finished and the check could run.
 
 ## 5. When a task fails
 
 - **Retry it once.** Give a subagent the same task plus exactly what the failed
   check printed, then run its `done_when` again.
-- **If it fails again, mark it failed.** Skip every task in its `leads_to`, and
-  don't try a third time.
+- **If it fails again, mark it failed.** `next` will put every task in its
+  `leads_to` in `skip`. Don't try a third time.
 - **Carry on with everything else.** Tasks that don't depend on it still run.
 - **Leave its changes in place**, unless they break another task's check. Then
-  undo only that task's changes. Say which you did in the report.
+  undo only the failed task's changes. Say which you did in the report. If a
+  later task shares its area, tell that subagent what was left there.
+- **Blame the right task.** If a check fails only because of another task that
+  is failing, that isn't a try. Run it again once the other task has passed or
+  its changes are undone.
 
 ## 6. Report
 
