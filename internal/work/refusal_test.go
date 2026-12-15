@@ -92,6 +92,41 @@ func TestRefusalsRecorded(t *testing.T) {
 			act: func(repo string, p *graph.Plan) error { return Land(repo, testRun, p, "a", who("B")) },
 		},
 		{
+			name: "release by another agent", plan: task(), want: ErrNotHolder, typ: ErrorTypeNotHolder, agent: "A",
+			setup: func(t *testing.T, repo string, p *graph.Plan) { started(t, repo, p) },
+			act: func(repo string, p *graph.Plan) error {
+				return Release(repo, testRun, p, "a", who("A"), ErrorTypeReleased, "", false)
+			},
+		},
+		{
+			name: "release after landing", plan: task(), want: ErrAlreadyLanded, typ: ErrorTypeAlreadyLanded, agent: "B",
+			setup: func(t *testing.T, repo string, p *graph.Plan) {
+				started(t, repo, p)
+				if err := Land(repo, testRun, p, "a", who("B")); err != nil {
+					t.Fatal(err)
+				}
+			},
+			act: func(repo string, p *graph.Plan) error {
+				return Release(repo, testRun, p, "a", who("B"), ErrorTypeReleased, "", false)
+			},
+		},
+		{
+			name: "release while landing", plan: task(), want: ErrLandRunning, typ: ErrorTypeLandRunning, agent: "B",
+			setup: func(t *testing.T, repo string, p *graph.Plan) {
+				started(t, repo, p)
+				empty, err := Git(repo, "mktree") // a land holds the lock
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := Git(repo, "update-ref", "refs/mellifera-landing/"+testRun+"/"+hexID("a"), empty); err != nil {
+					t.Fatal(err)
+				}
+			},
+			act: func(repo string, p *graph.Plan) error {
+				return Release(repo, testRun, p, "a", who("B"), ErrorTypeReleased, "", false)
+			},
+		},
+		{
 			name: "plan changed", plan: task(), want: ErrPlanChanged, typ: ErrorTypePlanChanged, agent: "B",
 			setup: func(t *testing.T, repo string, p *graph.Plan) { started(t, repo, p) },
 			act: func(repo string, p *graph.Plan) error {

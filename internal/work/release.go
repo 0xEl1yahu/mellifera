@@ -51,29 +51,31 @@ func Release(repo, run string, p *graph.Plan, id string, who Who, reason ErrorTy
 		return fmt.Errorf("%w: %q", ErrUnknownTask, id)
 	}
 
+	// Its refusals are WARN records, as start's and land's are.
+	refuse := func(err error) error { return logRefusal(repo, run, id, who.Agent, who.Harness, err) }
 	// A claim mustn't end under a land: hold the landing lock while releasing.
 	unlock, err := takeLandingLock(repo, run, id)
 	if err != nil {
-		return err
+		return refuse(err)
 	}
 	defer unlock()
 
 	h, err := History(repo, run, id)
 	if errors.Is(err, ErrUnreadableClaim) && force {
-		return endUnreadable(repo, run, id, who, reason, result, errText)
+		return refuse(endUnreadable(repo, run, id, who, reason, result, errText))
 	}
 	if err != nil {
 		return err
 	}
 	if n := len(h); n > 0 && h[n-1].State == StateLanded {
-		return fmt.Errorf("%w: %q", ErrAlreadyLanded, id)
+		return refuse(fmt.Errorf("%w: %q", ErrAlreadyLanded, id))
 	}
 	if len(h) == 0 || h[len(h)-1].State != StateClaimed {
 		return fmt.Errorf("%w: %q", ErrNotClaimed, id)
 	}
 	claim := h[len(h)-1]
 	if claim.Agent != who.Agent && !force {
-		return fmt.Errorf("%w: %q is held by %s, not %s", ErrNotHolder, id, claim.Agent, who.Agent)
+		return refuse(fmt.Errorf("%w: %q is held by %s, not %s", ErrNotHolder, id, claim.Agent, who.Agent))
 	}
 
 	e := claim
