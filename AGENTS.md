@@ -61,7 +61,8 @@ not check.
 
 ## Anti-goals (stop if work drifts towards any of these)
 
-- Anyone writes graph JSON by hand.
+- Nobody has to write the plan by hand: the agent drafts it, and editing the
+  draft is Eli's option.
 - Infrastructure grows that real use hasn't asked for.
 - The output only works with one harness.
 - Mellifera judges the work itself, beyond running a task's own `done_when`.
