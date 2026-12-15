@@ -61,6 +61,10 @@ type AreaInOtherRunError struct {
 }
 
 func (e *AreaInOtherRunError) Error() string {
+	if len(e.Area) == 0 {
+		return fmt.Sprintf("task %q: %q in run %q is still running and its area is not recorded, so it may overlap",
+			e.Task, e.Other, e.Run)
+	}
 	return fmt.Sprintf("task %q: its area overlaps %q in run %q, which is still running (%s)",
 		e.Task, e.Other, e.Run, strings.Join(e.Area, ", "))
 }
@@ -299,7 +303,12 @@ func otherRunHolding(repo, run string, task *graph.Planned) error {
 		if err != nil {
 			return err
 		}
-		if last == nil || last.State != StateClaimed || !areasOverlap(task.Area, splitArea(last.Area)) {
+		if last == nil || last.State != StateClaimed {
+			continue
+		}
+		// A claim from before claims recorded their area can't be ruled
+		// out, so it blocks too.
+		if last.Area != "" && !areasOverlap(task.Area, splitArea(last.Area)) {
 			continue
 		}
 		return &AreaInOtherRunError{Task: task.ID, Run: parts[0], Other: last.Task, Area: splitArea(last.Area)}
