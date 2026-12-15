@@ -260,8 +260,10 @@ mellifera clean FILE [--force]           remove what crashed runs left behind
   used both attempts, or if another plan's claimed task shares its `area`. It
   creates the run's branch, `mellifera-work/<plan_id>/run`, from the current commit
   if it doesn't exist yet, then the task's branch, `mellifera-work/<plan_id>/<hex of
-  the ID>`, and its worktree from the run's branch. Worktrees live inside the
-  repo's git folder, so nothing is written outside the repo.
+  the ID>`, and its worktree from the run's branch. Worktrees live in
+  `.mellifera/` at the repo's root, which holds a `.gitignore` that ignores
+  everything in it, so the main folder stays clean and nothing is written
+  outside the repo. (Not inside `.git`: many test tools skip that folder.)
   The same agent starting the same task again gets the same worktree back.
 - **`land`**, by the agent holding the claim only:
   1. commits anything uncommitted in the worktree;
@@ -308,7 +310,13 @@ on stdout as JSON, in the same shape as `errors`, so the harness can act on it.
   one agent landing another's task.
 - **6 · Retries and cleanup:** `release`, attempts and errors, retries in a
   fresh worktree, `clean`, `next` reading claims. Tests first: an agent failing
-  midway, and an out-of-credits release not using up the attempt.
+  midway, and an out-of-credits release not using up the attempt. Also from
+  slice 5's review:
+  - **Editing the plan mid-run loses its claims.** Claims are keyed by
+    `plan_id`, which changes when any task does. Decide what a run is keyed
+    by, so unchanged tasks keep their claims.
+  - **`start`'s area check across plans** (refuse a task whose `area`
+    overlaps another plan's claimed task) isn't built yet.
 - **7 · Instructions:** the harness uses worktrees, switches provider when one
   runs out, and a live run with tasks side by side.
 

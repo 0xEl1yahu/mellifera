@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -103,15 +104,10 @@ func Start(repo string, p *graph.Plan, id, agent string) (worktree string, err e
 		return "", &DirtyAreaError{Task: id, Files: files}
 	}
 
-	common, err := Git(repo, "rev-parse", "--git-common-dir")
-	if err != nil {
-		return "", err
-	}
-	if !filepath.IsAbs(common) {
-		common = filepath.Join(repo, common)
-	}
+	// Worktrees live in .mellifera/ at the repo's root: inside .git, many
+	// test tools skip them, so checks there would find nothing to run.
 	key := hexID(id)
-	worktree = filepath.Join(common, "mellifera", p.ID, key)
+	worktree = filepath.Join(repo, worktreeDir, p.ID, key)
 	runRef := "refs/heads/mellifera-work/" + p.ID + "/run"
 	branch := "mellifera-work/" + p.ID + "/" + key
 
@@ -134,6 +130,10 @@ func Start(repo string, p *graph.Plan, id, agent string) (worktree string, err e
 		if _, verr := Git(repo, "rev-parse", "--verify", "-q", runRef); verr != nil {
 			return "", dropClaim(repo, p.ID, id, err)
 		}
+	}
+
+	if err := ignoreWorktrees(repo); err != nil {
+		return "", dropClaim(repo, p.ID, id, err)
 	}
 
 	_, hadBranch := Git(repo, "rev-parse", "--verify", "-q", "refs/heads/"+branch)
@@ -203,4 +203,22 @@ func mainFolder(dir string) (string, error) {
 		return "", fmt.Errorf("%w: %s has no main working folder (a bare repo?)", ErrNotRepo, common)
 	}
 	return filepath.Dir(common), nil
+}
+
+// worktreeDir is the folder, at the repo's root, that holds the worktrees.
+const worktreeDir = ".mellifera"
+
+// ignoreWorktrees makes git ignore worktreeDir with a .gitignore inside it
+// that ignores everything, itself included, so the main folder stays clean
+// and nothing in the repo's own files changes.
+func ignoreWorktrees(repo string) error {
+	dir := filepath.Join(repo, worktreeDir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	ignore := filepath.Join(dir, ".gitignore")
+	if _, err := os.Stat(ignore); err == nil {
+		return nil
+	}
+	return os.WriteFile(ignore, []byte("# Mellifera's worktrees: not part of the repo.\n*\n"), 0o644)
 }

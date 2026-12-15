@@ -95,7 +95,7 @@ func TestStartTask(t *testing.T) {
 	if _, err := Git(repo, "rev-parse", "--verify", "refs/heads/mellifera-work/"+p.ID+"/run"); err != nil {
 		t.Fatalf("run branch missing: %v", err)
 	}
-	common, err := Git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	top, err := Git(repo, "rev-parse", "--show-toplevel")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,8 +104,14 @@ func TestStartTask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(real, filepath.Join(common, "mellifera", p.ID)+string(filepath.Separator)) {
-		t.Fatalf("worktree %q is not inside %q", real, common)
+	// Worktrees live in .mellifera/ at the repo's root, not inside .git,
+	// where many test tools won't look.
+	if want := filepath.Join(top, ".mellifera", p.ID) + string(filepath.Separator); !strings.HasPrefix(real, want) {
+		t.Fatalf("worktree %q is not inside %q", real, want)
+	}
+	// ...and git ignores that folder, so the main folder stays clean.
+	if st, err := Git(repo, "status", "--porcelain", "--ignored=no", "-uall"); err != nil || st != "" {
+		t.Fatalf("main folder status = %q, %v; want clean", st, err)
 	}
 	h, err := History(repo, p.ID, "a")
 	if err != nil || len(h) != 1 {
@@ -286,12 +292,12 @@ func TestStartWorktreeFails(t *testing.T) {
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
 
-	common, err := Git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	top, err := Git(repo, "rev-parse", "--show-toplevel")
 	if err != nil {
 		t.Fatal(err)
 	}
 	// A non-empty file where the worktree should go.
-	blocker := filepath.Join(common, "mellifera", p.ID, hex.EncodeToString([]byte("a")))
+	blocker := filepath.Join(top, ".mellifera", p.ID, hex.EncodeToString([]byte("a")))
 	write(t, blocker, "", "in the way\n")
 
 	_, err = Start(repo, p, "a", "A")
