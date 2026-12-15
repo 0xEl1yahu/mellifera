@@ -54,6 +54,13 @@ type Event struct {
 	State       State  `json:"state"`
 	Reason      string `json:"reason"`
 	Error       string `json:"error"`
+	// How the attempt ended, on a release: mellifera.task.run.result and
+	// error.type (Reason holds the same error.type).
+	Result    Result    `json:"result,omitempty"`
+	ErrorType ErrorType `json:"error_type,omitempty"`
+	// On a later attempt's claim: the branch the attempt before it worked
+	// on, kept so its diff stays available.
+	PreviousBranch string `json:"previous_branch,omitempty"`
 }
 
 // ClaimedError says who holds a task's claim, and in what state.
@@ -176,6 +183,74 @@ func Record(repo, run, agent string, e Event) error {
 		}
 	}
 	return fmt.Errorf("%w: %q", ErrClaimMoved, e.Task)
+}
+
+// Reclaim starts the task's next attempt: it appends e, a claimed event, to
+// the claim's chain, only if the chain still ends with prev, an ended
+// attempt (failed or released). Of many agents reclaiming at once exactly
+// one wins; the rest get a *ClaimedError, or ErrAlreadyHeld if the winner
+// was the same agent.
+func Reclaim(repo, run string, prev, e Event) error {
+	if err := checkRun(run); err != nil {
+		return err
+	}
+	if e.Task == "" || e.Agent == "" || e.State != StateClaimed {
+		return fmt.Errorf("%w: claim needs a task, an agent and state %q", ErrBadEvent, StateClaimed)
+	}
+	if prev.State != StateFailed && prev.State != StateReleased {
+		return fmt.Errorf("%w: only an ended attempt can be claimed again, not %q", ErrBadEvent, prev.State)
+	}
+	err := appendAfter(repo, run, prev, e)
+	var moved *movedError
+	if !errors.As(err, &moved) {
+		return err
+	}
+	if last := moved.last; last != nil && last.State == StateClaimed {
+		if last.Agent == e.Agent {
+			return fmt.Errorf("%w: %q by %s", ErrAlreadyHeld, e.Task, e.Agent)
+		}
+		return &ClaimedError{Task: e.Task, Agent: last.Agent, State: last.State}
+	}
+	return err
+}
+
+// movedError says the claim's chain no longer ends with the event the
+// caller saw; last is the event it ends with now (nil if there's no claim).
+type movedError struct {
+	task string
+	last *Event
+}
+
+func (e *movedError) Error() string { return fmt.Sprintf("%s: %q", ErrClaimMoved, e.task) }
+
+func (e *movedError) Is(target error) bool { return target == ErrClaimMoved }
+
+// appendAfter appends e to the task's chain only if the chain still ends
+// with prev, moving the ref from the tip it read. A lost lock race is tried
+// again; a chain that moved on gives a *movedError.
+func appendAfter(repo, run string, prev, e Event) error {
+	ref := claimRef(run, e.Task)
+	for try := 0; ; try++ {
+		old, last, err := tip(repo, ref)
+		if err != nil {
+			return err
+		}
+		if last == nil || *last != prev {
+			return &movedError{task: e.Task, last: last}
+		}
+		commit, err := writeEvent(repo, e, old)
+		if err != nil {
+			return err
+		}
+		_, err = Git(repo, "update-ref", ref, commit, old)
+		if err == nil {
+			return nil
+		}
+		if try == 4 {
+			return err
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 // History returns the task's events, oldest first. A task with no claim has

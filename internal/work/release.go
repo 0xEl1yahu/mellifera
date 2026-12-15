@@ -1,0 +1,128 @@
+package work
+
+import (
+	"errors"
+	"fmt"
+	"os"
+
+	"github.com/0xEl1yahu/mellifera/internal/graph"
+)
+
+// releaseResults gives each reason a release may have the result it ends
+// the attempt with (docs/SPEC.md, How an attempt ends).
+var releaseResults = map[ErrorType]Result{
+	ErrorTypeAgentFailed:  ResultError, // uses up the attempt
+	ErrorTypeOutOfCredits: ResultError,
+	ErrorTypeBlockedBy:    ResultSkip,
+	ErrorTypeReleased:     ResultCancellation, // released by hand
+}
+
+// Release gives up the task's claim in the named run, ending its attempt
+// with reason (docs/SPEC.md, Commands: release). Only the holder may
+// release, unless force; a claim forced away from another agent also writes
+// an INFO forced log record naming both. The worktree is removed, but the
+// task's branch stays, so the attempt's work can still be seen. start may
+// then claim the task again: as the next attempt after agent-failed, as the
+// same attempt after any other reason.
+func Release(repo, run string, p *graph.Plan, id string, who Who, reason ErrorType, errText string, force bool) error {
+	if err := checkRun(run); err != nil {
+		return err
+	}
+	if who.Agent == "" {
+		return fmt.Errorf("%w: release needs an agent", ErrBadEvent)
+	}
+	result, ok := releaseResults[reason]
+	if !ok || !ValidResult(result, reason) {
+		return fmt.Errorf("%w: a release's reason is %s, %s, %s or %s, not %q", ErrBadEvent,
+			ErrorTypeAgentFailed, ErrorTypeOutOfCredits, ErrorTypeBlockedBy, ErrorTypeReleased, reason)
+	}
+	repo, err := mainFolder(repo)
+	if err != nil {
+		return err
+	}
+	known := false
+	for _, t := range p.Tasks {
+		known = known || t.ID == id
+	}
+	if !known {
+		return fmt.Errorf("%w: %q", ErrUnknownTask, id)
+	}
+
+	h, err := History(repo, run, id)
+	if err != nil {
+		return err
+	}
+	if n := len(h); n > 0 && h[n-1].State == StateLanded {
+		return fmt.Errorf("%w: %q", ErrAlreadyLanded, id)
+	}
+	if len(h) == 0 || h[len(h)-1].State != StateClaimed {
+		return fmt.Errorf("%w: %q", ErrNotClaimed, id)
+	}
+	claim := h[len(h)-1]
+	if claim.Agent != who.Agent && !force {
+		return fmt.Errorf("%w: %q is held by %s, not %s", ErrNotHolder, id, claim.Agent, who.Agent)
+	}
+
+	e := claim
+	e.Agent, e.State = who.Agent, StateReleased
+	e.Reason, e.ErrorType, e.Result, e.Error = string(reason), reason, result, errText
+	if err := appendAfter(repo, run, claim, e); err != nil {
+		return err
+	}
+
+	var errs []error
+	if claim.Agent != who.Agent {
+		attrs := map[string]string{"error.type": string(ErrorTypeForced), "gen_ai.agent.id": who.Agent}
+		if who.Harness != "" {
+			attrs["gen_ai.agent.name"] = who.Harness
+		}
+		err := AppendLog(repo, run, LogRecord{
+			SeverityNumber: SeverityInfo, SeverityText: "INFO",
+			TraceID: TraceID(run), SpanID: SpanID(id, claim.Attempt), Attributes: attrs,
+			Body: fmt.Sprintf("claim on %q taken from %s by %s", id, claim.Agent, who.Agent),
+		})
+		if err != nil {
+			errs = append(errs, fmt.Errorf("logging the forced release: %w", err))
+		}
+	}
+	// Remove the worktree, if it's still there; the branch stays.
+	if _, err := os.Stat(claim.Worktree); err == nil {
+		if _, err := Git(repo, "worktree", "remove", "--force", claim.Worktree); err != nil {
+			errs = append(errs, fmt.Errorf("removing the worktree: %w", err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// Attempts: the first try and the one retry.
+
+// ErrNoAttemptsLeft means the task has used both its attempts: the first
+// try and the one retry.
+var ErrNoAttemptsLeft = errors.New("task has no attempts left")
+
+// maxAttempts is the first try and the spec's one retry.
+const maxAttempts = 2
+
+// usesAttempt reports whether e ends an attempt and uses it up: every land
+// failure (state failed, whatever its reason), and a release because the
+// agent failed. Out of credits, blocked by and released by hand don't.
+func usesAttempt(e Event) bool {
+	switch e.State {
+	case StateFailed:
+		return true
+	case StateReleased:
+		return e.ErrorType == ErrorTypeAgentFailed
+	}
+	return false
+}
+
+// usedAttempts counts the attempts the history has used up.
+func usedAttempts(h []Event) int {
+	n := 0
+	for _, e := range h {
+		if usesAttempt(e) {
+			n++
+		}
+	}
+	return n
+}
