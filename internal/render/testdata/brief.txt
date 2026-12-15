@@ -1,0 +1,31 @@
+Task T3: Add the limiter (attempt 2)
+
+Instructions
+Add a token bucket in internal/limit.
+Keep it free of the clock.
+
+Work here
+  worktree: /repo/.mellifera/rate-limits/5433
+  branch: mellifera-work/rate-limits/5433
+
+You may change only these paths
+  - internal/limit
+  - docs/limit.md
+
+Checks that run when it lands, in order
+  1. gofmt -l .
+  2. go test ./internal/limit/
+
+Tasks it depends on
+  - T1 creates: internal/limit/limit.go
+  - T2 creates: nothing listed
+
+The previous attempt (1) ended with check-failed
+go test ./internal/limit/
+FAIL
+
+Rules
+  - Work only in the worktree above, never in the main folder.
+  - Change only the paths in your area. If the work needs more, stop and say so.
+  - Say when you are finished.
+  - Do not run `land`: the harness does.

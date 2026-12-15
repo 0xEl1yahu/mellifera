@@ -1,0 +1,43 @@
+Report for run rate-limits
+
+Built
+  T1  creates internal/limit/bucket.go, go:limit.Bucket
+  T3
+
+Checks passed
+  T1  go test ./internal/limit/...
+  T3  go test ./internal/config/...
+
+Failed
+  T2
+    attempt 1  check-failed
+      go test ./internal/api/...
+      FAIL
+    attempt 2  agent-failed
+      (5 earlier lines cut)
+      line 6
+      line 7
+      line 8
+      line 9
+      line 10
+      line 11
+      line 12
+      line 13
+      line 14
+      line 15
+      line 16
+      line 17
+      line 18
+      line 19
+      line 20
+      line 21
+      line 22
+      line 23
+      line 24
+      line 25
+
+Skipped
+  T4  because T2 failed
+
+Anomalies
+  duplicate  T2  refs/mellifera/rate-limits/54#3  same as record 2
