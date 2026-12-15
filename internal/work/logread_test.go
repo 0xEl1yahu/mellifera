@@ -83,6 +83,7 @@ func read(t *testing.T, repo string, p *graph.Plan) (*work.Log, map[string]graph
 
 func checkAnomalies(t *testing.T, got, want []work.Anomaly) {
 	t.Helper()
+	got = withoutOldBuild(got)
 	same := len(got) == len(want)
 	for i := 0; same && i < len(got); i++ {
 		same = got[i] == want[i]
@@ -300,8 +301,8 @@ func TestLogChaotic(t *testing.T) {
 				t.Errorf("read %d: %v", reads, err)
 				return
 			}
-			if len(l.Anomalies) != 0 {
-				t.Errorf("read %d: anomalies %+v", reads, l.Anomalies)
+			if a := withoutOldBuild(l.Anomalies); len(a) != 0 {
+				t.Errorf("read %d: anomalies %+v", reads, a)
 				return
 			}
 			for _, r := range l.Records {
@@ -417,7 +418,7 @@ func TestLogNoisy(t *testing.T) {
 	}
 
 	for _, re := range []string{
-		`(?m)^a +1 +success +– +ev\[31mil agent end +ev\[31mil agent end +/tmp/x y +1m0s$`,
+		`(?m)^a +1 +success +– +ev\[31mil agent end +ev\[31mil agent end +– +/tmp/x y +1m0s$`,
 		`(?m)^  claimed +6002$`, `(?m)^  not-ready +4000$`,
 		`(?m)^  unreadable +– +refs/mellifera/r1/_log#2 +not a record: "garbage\\x00\\x00\\xff"$`,
 	} {
@@ -574,4 +575,17 @@ func FuzzLogRecord(f *testing.F) {
 		}
 		noControl(t, x.String())
 	})
+}
+
+// withoutOldBuild drops the old-build anomaly. These tests write claims by
+// hand, with no build record, so every run here is an old build's; that kind
+// has its own test (TestOldBuildFlagged).
+func withoutOldBuild(as []work.Anomaly) []work.Anomaly {
+	var out []work.Anomaly
+	for _, a := range as {
+		if a.Kind != work.AnomalyOldBuild {
+			out = append(out, a)
+		}
+	}
+	return out
 }

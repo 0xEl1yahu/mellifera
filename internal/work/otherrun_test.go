@@ -2,6 +2,7 @@ package work
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/0xEl1yahu/mellifera/internal/graph"
@@ -33,7 +34,7 @@ func TestOtherRun(t *testing.T) {
 			if tt.sameRun {
 				run = testRun
 			}
-			if _, err := StartAs(repo, run, startPlan(t, graph.Task{ID: "x", Area: tt.theirs}), "x", who("B")); err != nil {
+			if _, err := Start(repo, run, startPlan(t, graph.Task{ID: "x", Area: tt.theirs}), "x", who("B")); err != nil {
 				t.Fatal(err)
 			}
 			if tt.end != "" {
@@ -41,8 +42,8 @@ func TestOtherRun(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			_, err := StartAs(repo, testRun, startPlan(t, graph.Task{ID: "y", Area: tt.mine}), "y", who("A"))
-			recs, rerr := ReadLog(repo, testRun)
+			_, err := Start(repo, testRun, startPlan(t, graph.Task{ID: "y", Area: tt.mine}), "y", who("A"))
+			recs, rerr := logEvents(repo, testRun)
 			if rerr != nil {
 				t.Fatal(rerr)
 			}
@@ -65,5 +66,20 @@ func TestOtherRun(t *testing.T) {
 				t.Fatal("a refused start left a claim")
 			}
 		})
+	}
+}
+
+// Another run's running claim with no area recorded (made before claims
+// recorded it) can't be ruled out, so it blocks, and says why.
+func TestOtherRunUnknownArea(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+	if err := Claim(repo, "older", Event{Task: "x", Agent: "B", Harness: "h", Attempt: 1, State: StateClaimed}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Start(repo, testRun, p, "a", who("A"))
+	if !errors.Is(err, ErrAreaInOtherRun) || !strings.Contains(err.Error(), "not recorded") {
+		t.Errorf("err = %v; want ErrAreaInOtherRun saying the other area isn't recorded", err)
 	}
 }

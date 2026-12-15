@@ -87,7 +87,7 @@ func TestLandClean(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"test -f src/new.txt"}})
-	wt, err := Start(repo, testRun, p, "a", "A")
+	wt, err := Start(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func TestLandRefusals(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := commitRepo(t)
 			p := landPlan(t, tt.task)
-			wt, err := Start(repo, testRun, p, "a", "A")
+			wt, err := Start(repo, testRun, p, "a", who("A"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -263,7 +263,7 @@ func TestLandPlanChanged(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	wt, err := Start(repo, testRun, p, "a", "A")
+	wt, err := Start(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,7 +295,7 @@ func TestLandRace(t *testing.T) {
 		graph.Task{ID: "b", Area: []string{"lib"}, DoneWhen: []string{"test -f lib/new.txt"}},
 	)
 	for _, id := range []string{"a", "b"} {
-		wt, err := Start(repo, testRun, p, id, "agent-"+id)
+		wt, err := Start(repo, testRun, p, id, who("agent-"+id))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -345,7 +345,7 @@ func TestLandWrongBranch(t *testing.T) {
 			needGit(t)
 			repo := commitRepo(t)
 			p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-			wt, err := Start(repo, testRun, p, "a", "A")
+			wt, err := Start(repo, testRun, p, "a", who("A"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -379,7 +379,7 @@ func TestFromInsideAWorktree(t *testing.T) {
 	p := landPlan(t,
 		graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"test -f src/new.txt"}},
 		graph.Task{ID: "b", Area: []string{"docs"}})
-	wt, err := Start(repo, testRun, p, "a", "A")
+	wt, err := Start(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -388,7 +388,7 @@ func TestFromInsideAWorktree(t *testing.T) {
 
 	// Starting another task from inside a's worktree gets b's own worktree,
 	// branched from the run branch, not from a's.
-	wtB, err := Start(wt, testRun, p, "b", "B")
+	wtB, err := Start(wt, testRun, p, "b", who("B"))
 	if err != nil {
 		t.Fatalf("start from inside a worktree: %v", err)
 	}
@@ -421,7 +421,7 @@ func TestLandIgnoresHooksAndSigning(t *testing.T) {
 		}
 	}
 	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"test -f src/new.txt"}})
-	wt, err := Start(repo, testRun, p, "a", "A")
+	wt, err := Start(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatalf("start: %v", err)
 	}
@@ -439,7 +439,7 @@ func TestLandTwiceAtOnce(t *testing.T) {
 	for range 3 {
 		repo := commitRepo(t)
 		p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"sleep 0.2", "test -f src/new.txt"}})
-		wt, err := Start(repo, testRun, p, "a", "A")
+		wt, err := Start(repo, testRun, p, "a", who("A"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -497,7 +497,7 @@ func TestLandAfterPlanEdit(t *testing.T) {
 	tasks := []graph.Task{{ID: "a", Area: []string{"src"}}, {ID: "b", Area: []string{"docs"}}}
 	p := landPlan(t, tasks...)
 	for _, id := range []string{"a", "b"} {
-		if _, err := Start(repo, testRun, p, id, "A"); err != nil {
+		if _, err := Start(repo, testRun, p, id, who("A")); err != nil {
 			t.Fatalf("start %s: %v", id, err)
 		}
 	}

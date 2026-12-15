@@ -17,6 +17,9 @@ var (
 	ErrNoGit = errors.New("git is not installed")
 	// ErrNotRepo means the directory isn't inside a git repository.
 	ErrNotRepo = errors.New("not a git repository")
+	// ErrUnsafeRepo means git refuses the repository because another user
+	// owns it (safe.directory): it is a repository, but not usable as is.
+	ErrUnsafeRepo = errors.New("git refuses this repository: another user owns it (see git's safe.directory)")
 )
 
 // GitError is a git command that ran and failed.
@@ -69,6 +72,9 @@ func GitWith(dir string, env []string, stdin string, args ...string) (string, er
 			return "", fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
 		}
 		ge := &GitError{Args: args, Stderr: strings.TrimSpace(errb.String()), Err: err}
+		if unsafeRepo(dir) {
+			return "", fmt.Errorf("%w: %w", ErrUnsafeRepo, ge)
+		}
 		if notRepo(dir) {
 			return "", fmt.Errorf("%w: %w", ErrNotRepo, ge)
 		}
@@ -90,4 +96,17 @@ func notRepo(dir string) bool {
 	var exit *exec.ExitError
 	err := exec.Command("git", "-C", dir, "rev-parse", "--git-dir").Run()
 	return errors.As(err, &exit)
+}
+
+// unsafeRepo reports whether git refuses dir's repository only because
+// another user owns it: the check fails as is, and passes when safe.directory
+// allows any owner for this one command. It goes by exit codes, not messages.
+func unsafeRepo(dir string) bool {
+	if dir == "" {
+		dir = "."
+	}
+	if exec.Command("git", "-C", dir, "rev-parse", "--git-dir").Run() == nil {
+		return false
+	}
+	return exec.Command("git", "-c", "safe.directory=*", "-C", dir, "rev-parse", "--git-dir").Run() == nil
 }

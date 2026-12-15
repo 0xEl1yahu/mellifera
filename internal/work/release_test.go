@@ -33,7 +33,7 @@ func TestAgentFailsMidway(t *testing.T) {
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
 
-	wt1, err := StartAs(repo, testRun, p, "a", who("A"))
+	wt1, err := Start(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestAgentFailsMidway(t *testing.T) {
 	}
 
 	// Any session may start the next attempt, in a fresh worktree.
-	wt2, err := StartAs(repo, testRun, p, "a", who("B"))
+	wt2, err := Start(repo, testRun, p, "a", who("B"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestAgentFailsMidway(t *testing.T) {
 	if err := Release(repo, testRun, p, "a", who("B"), ErrorTypeAgentFailed, "again", false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := StartAs(repo, testRun, p, "a", who("C")); !errors.Is(err, ErrNoAttemptsLeft) {
+	if _, err := Start(repo, testRun, p, "a", who("C")); !errors.Is(err, ErrNoAttemptsLeft) {
 		t.Fatalf("third start: err = %v, want ErrNoAttemptsLeft", err)
 	}
 	if h, _ := History(repo, testRun, "a"); len(h) != 4 {
@@ -107,7 +107,7 @@ func TestOutOfCredits(t *testing.T) {
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
 
 	anthropic := Who{Agent: "A", Harness: "claude-code", Provider: "anthropic", Model: "claude-sonnet-5-5"}
-	if _, err := StartAs(repo, testRun, p, "a", anthropic); err != nil {
+	if _, err := Start(repo, testRun, p, "a", anthropic); err != nil {
 		t.Fatal(err)
 	}
 	if err := Release(repo, testRun, p, "a", anthropic, ErrorTypeOutOfCredits, "429: out of credits", false); err != nil {
@@ -123,7 +123,7 @@ func TestOutOfCredits(t *testing.T) {
 	openai := Who{Agent: "A", Harness: "codex", Provider: "openai", Model: "gpt-6"}
 	seen := map[string]bool{}
 	for i := 0; i < 2; i++ {
-		wt, err := StartAs(repo, testRun, p, "a", openai)
+		wt, err := Start(repo, testRun, p, "a", openai)
 		if err != nil {
 			t.Fatalf("start %d: %v", i+2, err)
 		}
@@ -157,7 +157,7 @@ func TestReleaseReasons(t *testing.T) {
 		t.Run(string(tt.reason), func(t *testing.T) {
 			repo := commitRepo(t)
 			p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-			if _, err := StartAs(repo, testRun, p, "a", who("A")); err != nil {
+			if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
 				t.Fatal(err)
 			}
 			if err := Release(repo, testRun, p, "a", who("A"), tt.reason, "", false); err != nil {
@@ -167,7 +167,7 @@ func TestReleaseReasons(t *testing.T) {
 			if e.State != StateReleased || e.Result != tt.wantResult || e.ErrorType != tt.reason || e.Reason != string(tt.reason) {
 				t.Fatalf("release = %+v", e)
 			}
-			if _, err := StartAs(repo, testRun, p, "a", who("A")); err != nil {
+			if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
 				t.Fatal(err)
 			}
 			want := 1
@@ -206,7 +206,7 @@ func TestReleaseRefusals(t *testing.T) {
 			var wt string
 			if tt.start {
 				var err error
-				if wt, err = StartAs(repo, testRun, p, "a", who("A")); err != nil {
+				if wt, err = Start(repo, testRun, p, "a", who("A")); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -230,7 +230,7 @@ func TestReleaseAlreadyReleased(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	if _, err := StartAs(repo, testRun, p, "a", who("A")); err != nil {
+	if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
 		t.Fatal(err)
 	}
 	if err := Release(repo, testRun, p, "a", who("A"), ErrorTypeReleased, "", false); err != nil {
@@ -245,7 +245,7 @@ func TestReleaseForced(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	wt, err := StartAs(repo, testRun, p, "a", who("A"))
+	wt, err := Start(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +259,7 @@ func TestReleaseForced(t *testing.T) {
 	if !gone(t, wt) {
 		t.Fatal("forced release kept the worktree")
 	}
-	recs, err := ReadLog(repo, testRun)
+	recs, err := logEvents(repo, testRun)
 	if err != nil || len(recs) != 1 {
 		t.Fatalf("log = %+v, %v", recs, err)
 	}
@@ -275,14 +275,14 @@ func TestReleaseOwnClaimWithForce(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	if _, err := StartAs(repo, testRun, p, "a", who("A")); err != nil {
+	if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
 		t.Fatal(err)
 	}
 	if err := Release(repo, testRun, p, "a", who("A"), ErrorTypeReleased, "", true); err != nil {
 		t.Fatal(err)
 	}
 	// Nothing was forced away from anyone, so nothing is logged.
-	if recs, err := ReadLog(repo, testRun); err != nil || len(recs) != 0 {
+	if recs, err := logEvents(repo, testRun); err != nil || len(recs) != 0 {
 		t.Fatalf("log = %+v, %v", recs, err)
 	}
 }
@@ -291,7 +291,7 @@ func TestReleaseAfterLandFailure(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	if _, err := StartAs(repo, testRun, p, "a", who("A")); err != nil {
+	if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
 		t.Fatal(err)
 	}
 	// What land records on a refusal, with its old reason strings.
@@ -304,14 +304,14 @@ func TestReleaseAfterLandFailure(t *testing.T) {
 		if i == 1 {
 			break
 		}
-		if _, err := StartAs(repo, testRun, p, "a", who("B")); err != nil {
+		if _, err := Start(repo, testRun, p, "a", who("B")); err != nil {
 			t.Fatal(err)
 		}
 		if got := lastEvent(t, repo, p, "a").Attempt; got != 2 {
 			t.Fatalf("after a land failure: attempt %d, want 2", got)
 		}
 	}
-	if _, err := StartAs(repo, testRun, p, "a", who("C")); !errors.Is(err, ErrNoAttemptsLeft) {
+	if _, err := Start(repo, testRun, p, "a", who("C")); !errors.Is(err, ErrNoAttemptsLeft) {
 		t.Fatalf("err = %v, want ErrNoAttemptsLeft", err)
 	}
 }
@@ -320,7 +320,7 @@ func TestReclaimRace(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	if _, err := StartAs(repo, testRun, p, "a", who("A")); err != nil {
+	if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
 		t.Fatal(err)
 	}
 	if err := Release(repo, testRun, p, "a", who("A"), ErrorTypeAgentFailed, "", false); err != nil {
@@ -330,7 +330,7 @@ func TestReclaimRace(t *testing.T) {
 	errs := make(chan error, n)
 	for i := range n {
 		go func() {
-			_, err := StartAs(repo, testRun, p, "a", who(string(rune('B'+i))))
+			_, err := Start(repo, testRun, p, "a", who(string(rune('B'+i))))
 			errs <- err
 		}()
 	}
@@ -356,7 +356,7 @@ func TestReleaseThenStartFails(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	if _, err := StartAs(repo, testRun, p, "a", who("A")); err != nil {
+	if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
 		t.Fatal(err)
 	}
 	if err := Release(repo, testRun, p, "a", who("A"), ErrorTypeAgentFailed, "", false); err != nil {
@@ -364,12 +364,35 @@ func TestReleaseThenStartFails(t *testing.T) {
 	}
 	// Something already at the next worktree's path makes it fail.
 	write(t, repo, filepath.Join(".mellifera", testRun, hexID("a")+"-2", "x"), "x\n")
-	if _, err := StartAs(repo, testRun, p, "a", who("B")); err == nil {
+	if _, err := Start(repo, testRun, p, "a", who("B")); err == nil {
 		t.Fatal("start succeeded")
 	}
 	// The failed start takes back only its own claim: the history stays.
 	h, err := History(repo, testRun, "a")
 	if err != nil || len(h) != 2 || h[1].State != StateReleased {
 		t.Fatalf("history = %+v, %v", h, err)
+	}
+}
+
+// A release records who released and with what, so "out of credits" says
+// whose provider and model ran out.
+func TestReleaseRecordsProvider(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+	if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
+		t.Fatal(err)
+	}
+	w := Who{Agent: "A", Harness: "claude-code", Worker: "w2", Provider: "openai", Model: "gpt-6"}
+	if err := Release(repo, testRun, p, "a", w, ErrorTypeOutOfCredits, "quota", false); err != nil {
+		t.Fatal(err)
+	}
+	h, err := History(repo, testRun, "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := h[len(h)-1]
+	if e.Provider != "openai" || e.Model != "gpt-6" || e.Worker != "w2" {
+		t.Errorf("release event = %+v, want provider openai, model gpt-6, worker w2", e)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -278,7 +279,7 @@ func History(repo, run, task string) ([]Event, error) {
 		}
 		var e Event
 		if err := json.Unmarshal([]byte(msg), &e); err != nil {
-			return nil, fmt.Errorf("claim %q: bad event %q: %w", task, msg, err)
+			return nil, unreadableClaim(claimRef(run, task), len(events)+1, err)
 		}
 		events = append(events, e)
 	}
@@ -302,7 +303,9 @@ func tip(repo, ref string) (string, *Event, error) {
 	}
 	var e Event
 	if err := json.Unmarshal([]byte(strings.TrimSpace(msg)), &e); err != nil {
-		return "", nil, fmt.Errorf("%s: bad event %q: %w", ref, msg, err)
+		n, cerr := Git(repo, "rev-list", "--count", commit)
+		index, _ := strconv.Atoi(n)
+		return "", nil, errors.Join(unreadableClaim(ref, index, err), cerr)
 	}
 	return commit, &e, nil
 }
@@ -324,3 +327,36 @@ func writeEvent(repo string, e Event, parent string) (string, error) {
 	}
 	return GitWith(repo, identity, string(msg)+"\n", args...)
 }
+
+// ErrUnreadableClaim means a record in a task's claim can't be read. The
+// claim can't be acted on safely, so start, land and release refuse it; the
+// error is an *UnreadableClaimError.
+var ErrUnreadableClaim = errors.New("claim has an unreadable record")
+
+// UnreadableClaimError names the task, its claim and which record (counted
+// from 1, oldest first) can't be read.
+type UnreadableClaimError struct {
+	Task, Ref string
+	Index     int
+	Detail    string
+}
+
+func (e *UnreadableClaimError) Error() string {
+	return fmt.Sprintf("claim on %q has an unreadable record %d (%s); see mellifera log, then release or clean the run",
+		e.Task, e.Index, e.Detail)
+}
+
+func (e *UnreadableClaimError) Is(target error) bool { return target == ErrUnreadableClaim }
+
+// unreadableClaim is the error for record index (from 1) of the claim at ref.
+func unreadableClaim(ref string, index int, cause error) error {
+	task := ref[strings.LastIndex(ref, "/")+1:]
+	if id, err := hex.DecodeString(task); err == nil {
+		task = string(id)
+	}
+	return &UnreadableClaimError{Task: task, Ref: ref, Index: index, Detail: cause.Error()}
+}
+
+// CheckRun says whether run can name a run, before anything else is read:
+// a bad name is ErrBadRun.
+func CheckRun(run string) error { return checkRun(run) }

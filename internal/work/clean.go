@@ -29,6 +29,9 @@ type cleaner struct {
 	out       *Cleaned
 	hist      map[string][]Event
 	errs      []error
+	// unreadable holds tasks whose claim has a record that can't be read:
+	// their work is kept, even with force.
+	unreadable map[string]bool
 }
 
 // Clean removes what the run's finished and crashed work left behind
@@ -49,7 +52,10 @@ func Clean(repo, run string, force bool) (*Cleaned, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &cleaner{repo: repo, run: run, force: force, out: &Cleaned{}, hist: map[string][]Event{}}
+	if err := noteBuild(repo, run, ""); err != nil {
+		return nil, err
+	}
+	c := &cleaner{repo: repo, run: run, force: force, out: &Cleaned{}, hist: map[string][]Event{}, unreadable: map[string]bool{}}
 
 	locks, err := c.refs("refs/mellifera-landing/" + run + "/")
 	if err != nil {
@@ -138,7 +144,10 @@ func (c *cleaner) history(task string) []Event {
 	h, ok := c.hist[task]
 	if !ok {
 		var err error
-		if h, err = History(c.repo, c.run, task); err != nil {
+		switch h, err = History(c.repo, c.run, task); {
+		case errors.Is(err, ErrUnreadableClaim):
+			c.unreadable[task] = true
+		case err != nil:
 			c.errs = append(c.errs, err)
 		}
 		c.hist[task] = h
@@ -210,6 +219,10 @@ func (c *cleaner) worktree(path string, held map[string]bool) {
 		return
 	}
 	h := c.history(task)
+	if c.unreadable[task] {
+		c.kept(path, "claim unreadable; see mellifera log")
+		return
+	}
 	remove := func(why string) {
 		if _, err := Git(c.repo, "worktree", "remove", "--force", path); err != nil {
 			c.errs = append(c.errs, fmt.Errorf("removing %s: %w", path, err))
@@ -267,6 +280,10 @@ func (c *cleaner) branch(ref string) {
 		return
 	}
 	h := c.history(task)
+	if c.unreadable[task] {
+		c.kept(ref, "claim unreadable; see mellifera log")
+		return
+	}
 	state, done := over(h)
 	switch {
 	case !done && !c.force:

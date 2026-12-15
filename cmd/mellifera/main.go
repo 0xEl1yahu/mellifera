@@ -7,6 +7,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"runtime/debug"
 	"slices"
 	"strings"
 
@@ -40,7 +41,8 @@ const usage = `Mellifera turns a plan's tasks into a task DAG.
                       check the task, merge it into the run's branch and
                       remove its worktree
   mellifera release FILE ID --run NAME --agent ID --harness NAME --reason TYPE
-                      [--error TEXT] [--force]
+                      [--error TEXT] [--worker NAME] [--provider NAME]
+                      [--model NAME] [--force]
                       give a claim up; TYPE is agent-failed, out-of-credits,
                       blocked-by or released; --force releases another
                       session's claim
@@ -53,6 +55,10 @@ const usage = `Mellifera turns a plan's tasks into a task DAG.
                       result, as JSON (or --text as a table)
   mellifera version   print the version
   mellifera help      print this
+
+start, land, release, clean and log take any of --run, --agent, --harness,
+--worker, --provider and --model left out from MELLIFERA_RUN, MELLIFERA_AGENT,
+MELLIFERA_HARNESS, MELLIFERA_WORKER, MELLIFERA_PROVIDER and MELLIFERA_MODEL.
 
 Exit codes: 0 valid, 1 invalid (the problems are on stdout, as JSON),
 2 can't run (the reason is on stderr), 3 refused by start, land or release
@@ -73,6 +79,7 @@ func main() {
 
 // run carries out one command and returns the exit code.
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	work.Build = buildName()
 	usageError := func(format string, a ...any) int {
 		fmt.Fprintf(stderr, "mellifera: "+format+" (try: mellifera help)\n", a...)
 		return exitUsage
@@ -114,7 +121,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 		return code
 	case "version":
-		out = "mellifera " + version + "\n"
+		out = "mellifera " + work.Build + "\n"
 	case "help":
 		out = usage
 	default:
@@ -304,12 +311,19 @@ type cmdSpec struct {
 var identity = []string{"--run", "--agent", "--harness"}
 
 var specs = map[string]cmdSpec{
-	"start": {2, []string{"--run", "--agent", "--harness", "--worker", "--provider", "--model"}, nil, identity},
-	"land":  {2, []string{"--run", "--agent", "--harness", "--worker", "--provider", "--model"}, nil, identity},
-	"release": {2, []string{"--run", "--agent", "--harness", "--reason", "--error"}, []string{"--force"},
+	"start": {2, []string{"--run", "--agent", "--harness", "--worker", "--provider", "--model"}, nil,
+		[]string{"--run", "--agent", "--harness", "--provider", "--model"}},
+	"land": {2, []string{"--run", "--agent", "--harness", "--worker", "--provider", "--model"}, nil, identity},
+	"release": {2, []string{"--run", "--agent", "--harness", "--reason", "--error", "--worker", "--provider", "--model"}, []string{"--force"},
 		[]string{"--run", "--agent", "--harness", "--reason"}},
 	"clean": {1, []string{"--run"}, []string{"--force"}, []string{"--run"}},
 	"log":   {1, []string{"--run"}, []string{"--text"}, []string{"--run"}},
+}
+
+// fromEnv names the environment variable each flag falls back to.
+var fromEnv = map[string]string{
+	"--run": "MELLIFERA_RUN", "--agent": "MELLIFERA_AGENT", "--harness": "MELLIFERA_HARNESS",
+	"--worker": "MELLIFERA_WORKER", "--provider": "MELLIFERA_PROVIDER", "--model": "MELLIFERA_MODEL",
 }
 
 // cmdArgs are a work command's arguments: the file and task ID (ID is ""
@@ -360,9 +374,28 @@ func workArgs(cmd string, args []string) (cmdArgs, error) {
 	case len(positional) < spec.positional || slices.Contains(positional, ""):
 		return a, fmt.Errorf("%s needs %s", cmd, needs)
 	}
+	// A flag left out can come from the environment, set once per session.
+	for _, f := range spec.values {
+		if _, ok := a.flags[f]; !ok {
+			if v := os.Getenv(fromEnv[f]); fromEnv[f] != "" && v != "" {
+				a.flags[f] = v
+			}
+		}
+	}
 	for _, f := range spec.required {
 		if _, ok := a.flags[f]; !ok {
 			return a, fmt.Errorf("%s needs %s NAME", cmd, f)
+		}
+	}
+	// A bad run name or harness is a usage error before the plan is even read.
+	if r, ok := a.flags["--run"]; ok {
+		if err := work.CheckRun(r); err != nil {
+			return a, err
+		}
+	}
+	if h, ok := a.flags["--harness"]; ok {
+		if err := work.CheckHarness(h); err != nil {
+			return a, err
 		}
 	}
 	a.file = positional[0]
@@ -388,6 +421,7 @@ var refusals = []struct {
 	{work.ErrNotHolder, "claim"},
 	{work.ErrNotClaimed, "claim"},
 	{work.ErrNoAttemptsLeft, "claim"},
+	{work.ErrUnreadableClaim, "claim"},
 	{work.ErrPlanChanged, "fingerprint"},
 	{work.ErrWrongBranch, "branch"},
 	{work.ErrRunBranchCheckedOut, "branch"},
@@ -402,7 +436,7 @@ var refusals = []struct {
 // git isn't a refusal, even where a refusal wraps it (no commits), and
 // neither is a bad run name or a bad event.
 func refusal(stdout io.Writer, id string, err error) (int, error) {
-	if errors.Is(err, work.ErrNoGit) || errors.Is(err, work.ErrNotRepo) ||
+	if errors.Is(err, work.ErrNoGit) || errors.Is(err, work.ErrNotRepo) || errors.Is(err, work.ErrUnsafeRepo) ||
 		errors.Is(err, work.ErrBadRun) || errors.Is(err, work.ErrBadEvent) {
 		return exitUsage, err
 	}
@@ -444,7 +478,7 @@ func workCommand(cmd string, a cmdArgs, stdin io.Reader, stdout io.Writer) (int,
 	switch cmd {
 	case "start":
 		var worktree, branch string
-		worktree, err = work.StartAs(repo, run, p, id, who)
+		worktree, err = work.Start(repo, run, p, id, who)
 		if err == nil {
 			branch, err = claimBranch(repo, run, id)
 		}
@@ -497,4 +531,22 @@ func claimBranch(repo, run, id string) (string, error) {
 		return "", fmt.Errorf("task %q has no claim after start", id)
 	}
 	return h[len(h)-1].Branch, nil
+}
+
+// buildName is the version and the commit this binary was built from, as Go
+// recorded it ("-dirty" with uncommitted changes), or "unknown" when Go
+// didn't record one (go run, go test, a build outside a git checkout).
+func buildName() string {
+	rev, dirty := "unknown", ""
+	if info, ok := debug.ReadBuildInfo(); ok {
+		for _, s := range info.Settings {
+			switch {
+			case s.Key == "vcs.revision" && len(s.Value) >= 12:
+				rev = s.Value[:12]
+			case s.Key == "vcs.modified" && s.Value == "true":
+				dirty = "-dirty"
+			}
+		}
+	}
+	return version + "+" + rev + dirty
 }

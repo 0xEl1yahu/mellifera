@@ -30,20 +30,29 @@ type taskLogJSON struct {
 }
 
 type attemptJSON struct {
-	Attempt        int    `json:"attempt"`
-	AgentID        string `json:"gen_ai.agent.id"`
-	AgentName      string `json:"gen_ai.agent.name"`
-	Worker         string `json:"mellifera.worker"`
-	Provider       string `json:"gen_ai.provider.name"`
-	Model          string `json:"gen_ai.request.model"`
-	Worktree       string `json:"mellifera.worktree.path"`
-	Branch         string `json:"vcs.ref.head.name"`
-	PreviousBranch string `json:"previous_branch"`
-	StartTime      string `json:"start_time"`
-	EndTime        string `json:"end_time"` // "" while the attempt is running
-	Result         string `json:"mellifera.task.run.result"`
-	ErrorType      string `json:"error.type"`
-	Error          string `json:"error"`
+	Attempt        int        `json:"attempt"`
+	AgentID        string     `json:"gen_ai.agent.id"`
+	AgentName      string     `json:"gen_ai.agent.name"`
+	Worker         string     `json:"mellifera.worker"`
+	Provider       string     `json:"gen_ai.provider.name"`
+	Model          string     `json:"gen_ai.request.model"`
+	Worktree       string     `json:"mellifera.worktree.path"`
+	Branch         string     `json:"vcs.ref.head.name"`
+	PreviousBranch string     `json:"previous_branch"`
+	StartTime      string     `json:"start_time"`
+	EndTime        string     `json:"end_time"` // "" while the attempt is running
+	Result         string     `json:"mellifera.task.run.result"`
+	ErrorType      string     `json:"error.type"`
+	Error          string     `json:"error"`
+	Steps          []stepJSON `json:"steps,omitempty"`
+}
+
+// stepJSON is one step a land ran for an attempt: the merge or a check.
+type stepJSON struct {
+	Name       string `json:"name"`
+	Command    string `json:"command,omitempty"`
+	ExitCode   int    `json:"exit_code"`
+	DurationMS int64  `json:"duration_ms"`
 }
 
 type recordJSON struct {
@@ -121,6 +130,7 @@ func Log(w io.Writer, l *work.Log) error {
 				Provider: a.Provider, Model: a.Model, Worktree: a.Worktree, Branch: a.Branch,
 				PreviousBranch: a.PreviousBranch, StartTime: when(a.Start), EndTime: when(a.End),
 				Result: string(a.Result), ErrorType: string(a.ErrorType), Error: a.Error,
+				Steps: steps(a.Steps),
 			})
 		}
 		out.Tasks = append(out.Tasks, tj)
@@ -150,10 +160,10 @@ func LogText(w io.Writer, l *work.Log) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Run %s\n\n", line(l.Run))
 	table := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(table, "TASK\tATTEMPT\tRESULT\tERROR_TYPE\tAGENT\tMODEL\tWORKTREE\tDURATION")
+	fmt.Fprintln(table, "TASK\tATTEMPT\tRESULT\tERROR_TYPE\tAGENT\tMODEL\tCHECKS\tWORKTREE\tDURATION")
 	for _, t := range l.Tasks {
 		if len(t.Attempts) == 0 {
-			fmt.Fprintf(table, "%s\t–\tnot started\t–\t–\t–\t–\t–\n", line(t.Task))
+			fmt.Fprintf(table, "%s\t–\tnot started\t–\t–\t–\t–\t–\t–\n", line(t.Task))
 		}
 		for _, a := range t.Attempts {
 			result, duration := string(a.Result), "–"
@@ -166,9 +176,9 @@ func LogText(w io.Writer, l *work.Log) error {
 			case !a.End.Before(a.Start):
 				duration = a.End.Sub(a.Start).Round(time.Second).String()
 			}
-			fmt.Fprintf(table, "%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\n", line(t.Task), a.Number,
+			fmt.Fprintf(table, "%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", line(t.Task), a.Number,
 				dash(line(result)), dash(line(string(a.ErrorType))), dash(line(a.Agent)),
-				dash(line(a.Model)), dash(line(a.Worktree)), duration)
+				dash(line(a.Model)), checks(a.Steps), dash(line(a.Worktree)), duration)
 		}
 	}
 	table.Flush() // can't fail: it writes to a strings.Builder
@@ -209,4 +219,30 @@ func dash(s string) string {
 		return "–"
 	}
 	return s
+}
+
+func steps(ss []work.Step) []stepJSON {
+	var out []stepJSON
+	for _, s := range ss {
+		out = append(out, stepJSON{Name: s.Name, Command: s.Command, ExitCode: s.ExitCode, DurationMS: s.Duration.Milliseconds()})
+	}
+	return out
+}
+
+// checks is how many of an attempt's checks passed, of how many ran, or "–"
+// if none ran.
+func checks(ss []work.Step) string {
+	passed, ran := 0, 0
+	for _, s := range ss {
+		if s.Name == "check" {
+			ran++
+			if s.ExitCode == 0 {
+				passed++
+			}
+		}
+	}
+	if ran == 0 {
+		return "–"
+	}
+	return fmt.Sprintf("%d/%d", passed, ran)
 }

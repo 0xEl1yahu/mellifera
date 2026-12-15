@@ -20,7 +20,7 @@ func TestRefusalsRecorded(t *testing.T) {
 	}
 	// started makes B hold a, with some work to land.
 	started := func(t *testing.T, repo string, p *graph.Plan) string {
-		wt, err := StartAs(repo, testRun, p, "a", who("B"))
+		wt, err := Start(repo, testRun, p, "a", who("B"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -41,14 +41,14 @@ func TestRefusalsRecorded(t *testing.T) {
 			name: "claimed", plan: task(), want: ErrClaimed, typ: ErrorTypeClaimed, agent: "A", named: true,
 			setup: func(t *testing.T, repo string, p *graph.Plan) { started(t, repo, p) },
 			act: func(repo string, p *graph.Plan) error {
-				_, err := StartAs(repo, testRun, p, "a", who("A"))
+				_, err := Start(repo, testRun, p, "a", who("A"))
 				return err
 			},
 		},
 		{
 			name: "not ready", plan: deps(), want: ErrNotReady, typ: ErrorTypeNotReady, agent: "A", named: true,
 			act: func(repo string, p *graph.Plan) error {
-				_, err := StartAs(repo, testRun, p, "b", who("A"))
+				_, err := Start(repo, testRun, p, "b", who("A"))
 				return err
 			},
 		},
@@ -56,7 +56,7 @@ func TestRefusalsRecorded(t *testing.T) {
 			name: "start dirty area", plan: task(), want: ErrDirtyArea, typ: ErrorTypeDirtyArea, agent: "A", named: true,
 			setup: func(t *testing.T, repo string, p *graph.Plan) { write(t, repo, "src/a.txt", "changed\n") },
 			act: func(repo string, p *graph.Plan) error {
-				_, err := StartAs(repo, testRun, p, "a", who("A"))
+				_, err := Start(repo, testRun, p, "a", who("A"))
 				return err
 			},
 		},
@@ -64,7 +64,7 @@ func TestRefusalsRecorded(t *testing.T) {
 			name: "no attempts left", plan: task(), want: ErrNoAttemptsLeft, typ: ErrorTypeNoAttemptsLeft, agent: "A", named: true,
 			setup: func(t *testing.T, repo string, p *graph.Plan) {
 				for i := 0; i < maxAttempts; i++ {
-					if _, err := StartAs(repo, testRun, p, "a", who("B")); err != nil {
+					if _, err := Start(repo, testRun, p, "a", who("B")); err != nil {
 						t.Fatal(err)
 					}
 					if err := Release(repo, testRun, p, "a", who("B"), ErrorTypeAgentFailed, "broke", false); err != nil {
@@ -73,7 +73,7 @@ func TestRefusalsRecorded(t *testing.T) {
 				}
 			},
 			act: func(repo string, p *graph.Plan) error {
-				_, err := StartAs(repo, testRun, p, "a", who("A"))
+				_, err := Start(repo, testRun, p, "a", who("A"))
 				return err
 			},
 		},
@@ -139,14 +139,14 @@ func TestRefusalsRecorded(t *testing.T) {
 			if tt.setup != nil {
 				tt.setup(t, repo, tt.plan)
 			}
-			before, err := ReadLog(repo, testRun)
+			before, err := logEvents(repo, testRun)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if err := tt.act(repo, tt.plan); !errors.Is(err, tt.want) {
 				t.Fatalf("err = %v, want %v", err, tt.want)
 			}
-			log, err := ReadLog(repo, testRun)
+			log, err := logEvents(repo, testRun)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -185,13 +185,13 @@ func TestRefusalNotLoggedForUsageErrors(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	if _, err := StartAs(repo, testRun, p, "zzz", who("A")); !errors.Is(err, ErrUnknownTask) {
+	if _, err := Start(repo, testRun, p, "zzz", who("A")); !errors.Is(err, ErrUnknownTask) {
 		t.Fatalf("err = %v", err)
 	}
 	if err := Land(repo, testRun, p, "a", "A"); !errors.Is(err, ErrNotClaimed) {
 		t.Fatalf("err = %v", err)
 	}
-	if log, err := ReadLog(repo, testRun); err != nil || len(log) != 0 {
+	if log, err := logEvents(repo, testRun); err != nil || len(log) != 0 {
 		t.Fatalf("log = %+v, %v", log, err)
 	}
 }
@@ -200,7 +200,7 @@ func TestLandFailureResult(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"exit 3"}})
-	wt, err := StartAs(repo, testRun, p, "a", who("A"))
+	wt, err := Start(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatal(err)
 	}

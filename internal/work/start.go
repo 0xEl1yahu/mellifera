@@ -61,6 +61,10 @@ type AreaInOtherRunError struct {
 }
 
 func (e *AreaInOtherRunError) Error() string {
+	if len(e.Area) == 0 {
+		return fmt.Sprintf("task %q: %q in run %q is still running and its area is not recorded, so it may overlap",
+			e.Task, e.Other, e.Run)
+	}
 	return fmt.Sprintf("task %q: its area overlaps %q in run %q, which is still running (%s)",
 		e.Task, e.Other, e.Run, strings.Join(e.Area, ", "))
 }
@@ -77,10 +81,14 @@ type Who struct {
 	Agent, Harness, Worker, Provider, Model string
 }
 
-// check says what Start needs of who: a session and a ref-safe harness.
+// check says what Start needs of who: a session, a ref-safe harness, and
+// the provider and model doing the work, so the record says who did it.
 func (w Who) check() error {
 	if w.Agent == "" || w.Harness == "" {
 		return fmt.Errorf("%w: start needs an agent and a harness", ErrBadEvent)
+	}
+	if w.Provider == "" || w.Model == "" {
+		return fmt.Errorf("%w: start needs the provider and model doing the work", ErrBadEvent)
 	}
 	if !refSafe(w.Harness) {
 		return fmt.Errorf("%w: harness %q (use letters, digits, '.', '_' and '-')", ErrBadEvent, w.Harness)
@@ -135,14 +143,14 @@ func logRefusal(repo, run, task, agent, harness string, refusal error) error {
 	return refusal
 }
 
-// StartAs claims the task for who.Agent in the named run and makes its worktree,
+// Start claims the task for who.Agent in the named run and makes its worktree,
 // returning the worktree's path (docs/SPEC.md, Commands: start). Claims,
 // branches and worktrees are keyed by the run, not the plan, so editing the
 // plan mid-run keeps them. repo is any folder inside
 // the main working tree. Every refusal comes before anything is created, and
 // a worktree that can't be made takes its claim with it. The same session
 // (whatever its worker) starting the same task again gets the same worktree back.
-func StartAs(repo, run string, p *graph.Plan, id string, who Who) (worktree string, err error) {
+func Start(repo, run string, p *graph.Plan, id string, who Who) (worktree string, err error) {
 	if err := checkRun(run); err != nil {
 		return "", err
 	}
@@ -150,6 +158,9 @@ func StartAs(repo, run string, p *graph.Plan, id string, who Who) (worktree stri
 		return "", err
 	}
 	if repo, err = mainFolder(repo); err != nil {
+		return "", err
+	}
+	if err := noteBuild(repo, run, p.ID); err != nil {
 		return "", err
 	}
 	refuse := func(err error) error { return logRefusal(repo, run, id, who.Agent, who.Harness, err) }
@@ -274,12 +285,6 @@ func StartAs(repo, run string, p *graph.Plan, id string, who Who) (worktree stri
 	return worktree, nil
 }
 
-// Start is StartAs for callers that don't name a harness: it records the
-// harness "unknown".
-func Start(repo, run string, p *graph.Plan, id, agent string) (string, error) {
-	return StartAs(repo, run, p, id, Who{Agent: agent, Harness: "unknown"})
-}
-
 // otherRunHolding looks at the claims of the repo's other runs (never the
 // run log) and returns an *AreaInOtherRunError for the first one that is
 // still running and whose recorded area overlaps the task's. A claim with no
@@ -298,7 +303,12 @@ func otherRunHolding(repo, run string, task *graph.Planned) error {
 		if err != nil {
 			return err
 		}
-		if last == nil || last.State != StateClaimed || !areasOverlap(task.Area, splitArea(last.Area)) {
+		if last == nil || last.State != StateClaimed {
+			continue
+		}
+		// A claim from before claims recorded their area can't be ruled
+		// out, so it blocks too.
+		if last.Area != "" && !areasOverlap(task.Area, splitArea(last.Area)) {
 			continue
 		}
 		return &AreaInOtherRunError{Task: task.ID, Run: parts[0], Other: last.Task, Area: splitArea(last.Area)}
@@ -459,4 +469,13 @@ func ignoreWorktrees(repo string) error {
 		return nil
 	}
 	return os.WriteFile(ignore, []byte("# Mellifera's worktrees: not part of the repo.\n*\n"), 0o644)
+}
+
+// CheckHarness says whether h can name a harness: one word of letters,
+// digits, '.', '_' and '-'. A bad name is ErrBadEvent.
+func CheckHarness(h string) error {
+	if !refSafe(h) {
+		return fmt.Errorf("%w: harness %q (use letters, digits, '.', '_' and '-')", ErrBadEvent, h)
+	}
+	return nil
 }

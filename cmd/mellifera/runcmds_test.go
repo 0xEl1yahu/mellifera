@@ -2,9 +2,12 @@ package main
 
 import (
 	"bytes"
+	"encoding/hex"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -201,11 +204,113 @@ func TestRunCommandsHelp(t *testing.T) {
 	_, help, _ := runRaw("help")
 	for _, want := range []string{
 		"mellifera release FILE ID --run NAME --agent ID --harness NAME --reason TYPE",
-		"[--error TEXT] [--force]", "mellifera clean FILE --run NAME [--force]",
+		"[--error TEXT] [--worker NAME] [--provider NAME]", "mellifera clean FILE --run NAME [--force]",
 		"mellifera log FILE --run NAME [--text]", "mellifera next [FILE | -] --run NAME",
 	} {
 		if !strings.Contains(help, want) {
 			t.Errorf("help lacks %q", want)
 		}
+	}
+}
+
+// Who's running can come from the environment, set once per session, so
+// every command needn't repeat it. A flag still wins.
+func TestWhoFromEnvironment(t *testing.T) {
+	file := newWorkRepo(t)
+	for k, v := range map[string]string{
+		"MELLIFERA_RUN": "r1", "MELLIFERA_AGENT": "env-session", "MELLIFERA_HARNESS": "codex",
+		"MELLIFERA_WORKER": "w1", "MELLIFERA_PROVIDER": "openai", "MELLIFERA_MODEL": "env-model",
+	} {
+		t.Setenv(k, v)
+	}
+	if code, _, stderr := runRaw("start", file, "T1", "--model", "flag-model"); code != 0 {
+		t.Fatalf("start with only the environment: exit %d, %s", code, stderr)
+	}
+	code, out, stderr := runRaw("log", file)
+	if code != 0 {
+		t.Fatalf("log: exit %d, %s", code, stderr)
+	}
+	for _, want := range []string{`"gen_ai.agent.id": "env-session"`, `"gen_ai.agent.name": "codex"`, `"mellifera.worker": "w1"`,
+		`"gen_ai.provider.name": "openai"`, `"gen_ai.request.model": "flag-model"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("log lacks %s:\n%s", want, out)
+		}
+	}
+}
+
+// start needs a model and a provider: the record of who did the work is
+// only useful if it says which model did it.
+func TestStartNeedsModel(t *testing.T) {
+	file := newWorkRepo(t)
+	t.Setenv("MELLIFERA_MODEL", "")
+	t.Setenv("MELLIFERA_PROVIDER", "")
+	base := []string{"start", file, "T1", "--run", "r1", "--agent", "a", "--harness", "h"}
+	for name, extra := range map[string][]string{
+		"no model":    {"--provider", "p"},
+		"no provider": {"--model", "m"},
+	} {
+		if code, _, _ := runRaw(append(slices.Clone(base), extra...)...); code != 2 {
+			t.Errorf("%s: exit %d, want 2", name, code)
+		}
+	}
+}
+
+// A claim with an unreadable record is refused (exit 3, field claim), with
+// a pointer to mellifera log, not failed with a parse error.
+func TestUnreadableClaimRefused(t *testing.T) {
+	file := newWorkRepo(t)
+	id := []string{"--run", "r1", "--agent", "a", "--harness", "h"}
+	if code, _, stderr := runRaw(append([]string{"start", file, "T1"}, id...)...); code != 0 {
+		t.Fatalf("start: exit %d, %s", code, stderr)
+	}
+	ref := "refs/mellifera/r1/" + hex.EncodeToString([]byte("T1"))
+	git := func(args ...string) string {
+		out, err := exec.Command("git", args...).Output()
+		if err != nil {
+			t.Fatalf("git %v: %v", args, err)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	tip := git("rev-parse", ref)
+	bad := git("-c", "user.name=t", "-c", "user.email=t@t", "commit-tree", git("rev-parse", tip+"^{tree}"), "-p", tip, "-m", "{oops")
+	git("update-ref", ref, bad)
+	code, out, _ := runRaw(append([]string{"land", file, "T1"}, id...)...)
+	if code != 3 || !strings.Contains(out, `"field": "claim"`) || !strings.Contains(out, "mellifera log") {
+		t.Errorf("land: exit %d, %s; want exit 3, field claim, pointing at mellifera log", code, out)
+	}
+}
+
+// A bad run name is a usage error before anything else, even when the plan
+// is invalid too.
+func TestBadRunBeforePlan(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "bad.json")
+	if err := os.WriteFile(file, []byte(`{"version": 9}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, cmd := range []string{"start", "land"} {
+		code, _, stderr := runRaw(cmd, file, "T1", "--run", "../up", "--agent", "a", "--harness", "h")
+		if code != 2 || !strings.Contains(stderr, "run") {
+			t.Errorf("%s: exit %d, %q; want 2 naming the run", cmd, code, stderr)
+		}
+	}
+	if code, _, _ := runRaw("log", file, "--run", "a..b"); code != 2 {
+		t.Errorf("log: exit %d, want 2", code)
+	}
+}
+
+// land checks --harness as start does, and release takes the worker,
+// provider and model.
+func TestFlagsEven(t *testing.T) {
+	file := newWorkRepo(t)
+	if code, _, _ := runRaw("land", file, "T1", "--run", "r1", "--agent", "a", "--harness", "a/b"); code != 2 {
+		t.Errorf("land with a bad harness: exit %d, want 2", code)
+	}
+	if code, _, stderr := runRaw("start", file, "T1", "--run", "r1", "--agent", "a", "--harness", "h"); code != 0 {
+		t.Fatalf("start: exit %d, %s", code, stderr)
+	}
+	code, _, stderr := runRaw("release", file, "T1", "--run", "r1", "--agent", "a", "--harness", "h",
+		"--reason", "out-of-credits", "--worker", "w", "--provider", "openai", "--model", "gpt-6")
+	if code != 0 {
+		t.Errorf("release with worker, provider and model: exit %d, %s", code, stderr)
 	}
 }

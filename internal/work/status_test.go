@@ -2,6 +2,7 @@ package work
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -27,8 +28,8 @@ func TestStatuses(t *testing.T) {
 		{
 			name: "claimed",
 			steps: func(t *testing.T, repo string, p *graph.Plan) {
-				w := Who{Agent: "A", Harness: "claude-code", Worker: "w1"}
-				if _, err := StartAs(repo, testRun, p, "a", w); err != nil {
+				w := Who{Agent: "A", Harness: "claude-code", Worker: "w1", Provider: "p", Model: "m"}
+				if _, err := Start(repo, testRun, p, "a", w); err != nil {
 					t.Fatal(err)
 				}
 			},
@@ -38,7 +39,7 @@ func TestStatuses(t *testing.T) {
 		{
 			name: "landed",
 			steps: func(t *testing.T, repo string, p *graph.Plan) {
-				wt, err := StartAs(repo, testRun, p, "a", who("A"))
+				wt, err := Start(repo, testRun, p, "a", who("A"))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -52,7 +53,7 @@ func TestStatuses(t *testing.T) {
 		{
 			name: "failed with attempts left",
 			steps: func(t *testing.T, repo string, p *graph.Plan) {
-				if _, err := StartAs(repo, testRun, p, "a", who("A")); err != nil {
+				if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
 					t.Fatal(err)
 				}
 				failLand(t, repo, p, "A")
@@ -63,7 +64,7 @@ func TestStatuses(t *testing.T) {
 			name: "failed twice",
 			steps: func(t *testing.T, repo string, p *graph.Plan) {
 				for _, a := range []string{"A", "B"} {
-					if _, err := StartAs(repo, testRun, p, "a", who(a)); err != nil {
+					if _, err := Start(repo, testRun, p, "a", who(a)); err != nil {
 						t.Fatal(err)
 					}
 					failLand(t, repo, p, a)
@@ -75,7 +76,7 @@ func TestStatuses(t *testing.T) {
 			name: "released out of credits, twice",
 			steps: func(t *testing.T, repo string, p *graph.Plan) {
 				for i := 0; i < 3; i++ {
-					if _, err := StartAs(repo, testRun, p, "a", who("A")); err != nil {
+					if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
 						t.Fatal(err)
 					}
 					err := Release(repo, testRun, p, "a", who("A"), ErrorTypeOutOfCredits, "429", false)
@@ -90,7 +91,7 @@ func TestStatuses(t *testing.T) {
 			name: "agent failed twice",
 			steps: func(t *testing.T, repo string, p *graph.Plan) {
 				for _, a := range []string{"A", "B"} {
-					if _, err := StartAs(repo, testRun, p, "a", who(a)); err != nil {
+					if _, err := Start(repo, testRun, p, "a", who(a)); err != nil {
 						t.Fatal(err)
 					}
 					if err := Release(repo, testRun, p, "a", who(a), ErrorTypeAgentFailed, "stopped", false); err != nil {
@@ -150,14 +151,14 @@ func TestRunLog(t *testing.T) {
 
 	// Attempt 1 runs out of credits, is claimed again as the same attempt,
 	// and fails its check. Attempt 2 lands.
-	wt1, err := StartAs(repo, testRun, p, "a", first)
+	wt1, err := Start(repo, testRun, p, "a", first)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := Release(repo, testRun, p, "a", first, ErrorTypeOutOfCredits, "429", false); err != nil {
 		t.Fatal(err)
 	}
-	wt1b, err := StartAs(repo, testRun, p, "a", first)
+	wt1b, err := Start(repo, testRun, p, "a", first)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,10 +166,10 @@ func TestRunLog(t *testing.T) {
 		t.Fatalf("land: err = %v, want ErrCheckFailed", err)
 	}
 	// A refusal: b can't start before a has landed. start logs it.
-	if _, err := StartAs(repo, testRun, p, "b", second); !errors.Is(err, ErrNotReady) {
+	if _, err := Start(repo, testRun, p, "b", second); !errors.Is(err, ErrNotReady) {
 		t.Fatalf("start b: err = %v, want ErrNotReady", err)
 	}
-	wt2, err := StartAs(repo, testRun, p, "a", second)
+	wt2, err := Start(repo, testRun, p, "a", second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,20 +209,43 @@ func TestRunLog(t *testing.T) {
 			t.Errorf("the failed check's error = %q, want the command", a.Error)
 		}
 		a.Start, a.End = time.Time{}, time.Time{}
+		a.Steps = nil // TestLandRecordsSteps covers steps
 		if i == 1 {
 			a.Error = ""
 		}
-		if a != want[i] {
+		if !reflect.DeepEqual(a, want[i]) {
 			t.Errorf("attempt %d = %+v\nwant %+v", i, a, want[i])
 		}
 	}
 
-	if len(l.Records) != 1 || l.Records[0].Attributes["error.type"] != string(ErrorTypeNotReady) {
-		t.Errorf("records = %+v, want one not-ready refusal", l.Records)
+	if len(nonResource(l.Records)) != 1 || nonResource(l.Records)[0].Attributes["error.type"] != string(ErrorTypeNotReady) {
+		t.Errorf("records = %+v, want one not-ready refusal", nonResource(l.Records))
 	}
 	wantTotals := Totals{Landed: 1, NotStarted: 1, Attempts: 3, Refusals: map[ErrorType]int{ErrorTypeNotReady: 1}}
 	if l.Totals.Landed != 1 || l.Totals.Failed != 0 || l.Totals.Running != 0 || l.Totals.NotStarted != 1 ||
 		l.Totals.Attempts != 3 || len(l.Totals.Refusals) != 1 || l.Totals.Refusals[ErrorTypeNotReady] != 1 {
 		t.Errorf("totals = %+v, want %+v", l.Totals, wantTotals)
+	}
+}
+
+// Totals count refusals only: a WARN cleanup-failed record isn't one.
+func TestTotalsCountRefusalsOnly(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+	for _, typ := range []ErrorType{ErrorTypeClaimed, ErrorTypeCleanupFailed} {
+		if err := AppendLog(repo, testRun, LogRecord{
+			SeverityNumber: SeverityWarn, SeverityText: "WARN", TraceID: TraceID(testRun), SpanID: TaskSpanID("a"),
+			Attributes: map[string]string{"error.type": string(typ)}, Body: string(typ),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l, err := RunLog(repo, testRun, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := l.Totals.Refusals; len(r) != 1 || r[ErrorTypeClaimed] != 1 {
+		t.Errorf("refusals = %v, want only claimed: 1", r)
 	}
 }

@@ -11,7 +11,7 @@ import (
 // warnRecords returns the run's WARN records with the given error.type.
 func warnRecords(t *testing.T, repo string, typ ErrorType) []LogRecord {
 	t.Helper()
-	recs, err := ReadLog(repo, testRun)
+	recs, err := logEvents(repo, testRun)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +28,7 @@ func TestLandCleanupFailed(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	wt, err := Start(repo, testRun, p, "a", "A")
+	wt, err := Start(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestLandRunBranchCheckedOut(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	wt, err := Start(repo, testRun, p, "a", "A")
+	wt, err := Start(repo, testRun, p, "a", who("A"))
 	if err != nil {
 		t.Fatal(err)
 	}

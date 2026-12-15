@@ -137,3 +137,18 @@ func TestGitNoGit(t *testing.T) {
 		t.Fatalf("error %v is not ErrNoGit", err)
 	}
 }
+
+// A repo git won't use because another user owns it is not "not a repo": it
+// needs the owner, or safe.directory, not a different folder.
+func TestGitUnsafeRepo(t *testing.T) {
+	needGit(t)
+	repo := t.TempDir()
+	if _, err := Git(repo, "init", "-q"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1") // git's own switch for this case
+	_, err := Git(repo, "status")
+	if !errors.Is(err, ErrUnsafeRepo) || errors.Is(err, ErrNotRepo) {
+		t.Errorf("err = %v; want ErrUnsafeRepo, not ErrNotRepo", err)
+	}
+}

@@ -29,8 +29,9 @@ ahead. No field, flag or option without code that reads it and a test. If a
 slice won't fit in one PR Eli can review in one sitting, stop and ask.
 
 **R5 · Done means proven.** Before calling anything done, run
-`gofmt -l .`, `go vet ./...` and `go test -race ./...`, and show the output.
-A claim without output isn't done.
+`gofmt -l .`, `go vet ./...` and `go test -race -cover ./...`, and show the
+output. A claim without output isn't done. Coverage is reported, not
+required: there's no minimum, so no test is written just to hit a number.
 
 ## Go conventions
 
