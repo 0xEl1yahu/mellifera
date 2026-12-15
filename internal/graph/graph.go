@@ -4,11 +4,10 @@
 package graph
 
 import (
-	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -21,13 +20,19 @@ type Milestone struct {
 	Name string `json:"name"`
 }
 
-// Task is one unit of work: a prompt for one agent session.
+// Task is one unit of work for one agent session.
 type Task struct {
-	ID        string     `json:"id"`
-	Prompt    string     `json:"prompt"`
-	DependsOn []string   `json:"depends_on"` // empty: a starting task
-	Milestone string     `json:"milestone"`  // optional; declared if set
-	Resources *Resources `json:"resources,omitempty"`
+	ID           string     `json:"id"` // a label for people; unique ignoring case
+	Title        string     `json:"title"`
+	Instructions string     `json:"instructions"`
+	DependsOn    []string   `json:"depends_on"` // empty: a starting task
+	Milestone    string     `json:"milestone"`
+	Effort       string     `json:"effort"`       // S, M or L: a size, not a time
+	Intelligence string     `json:"intelligence"` // low, standard or high: a tier, not a model
+	Resources    *Resources `json:"resources,omitempty"`
+	Creates      []string   `json:"creates"`
+	Area         []string   `json:"area"` // the paths it touches
+	DoneWhen     []string   `json:"done_when"`
 }
 
 // Resources are optional hints about what a task needs. Either may be left
@@ -40,131 +45,167 @@ type Resources struct {
 // Graph is a loaded, valid task graph. Tasks keep their file order.
 type Graph struct {
 	Version    int         `json:"version"`
+	Plan       string      `json:"plan"`
 	Milestones []Milestone `json:"milestones"`
 	Tasks      []Task      `json:"tasks"`
 }
 
-// What can be wrong with a graph. Every problem Load reports wraps one of
-// these, so callers check with errors.Is.
-var (
-	ErrBadJSON             = errors.New("not a valid graph file")
-	ErrVersion             = errors.New("unsupported version")
-	ErrMissingField        = errors.New("missing")
-	ErrEmptyPrompt         = errors.New("empty prompt")
-	ErrBadID               = errors.New("bad id")
-	ErrDuplicateID         = errors.New("duplicate")
-	ErrUnknownDependency   = errors.New("unknown dependency")
-	ErrCycle               = errors.New("cycle")
-	ErrUndeclaredMilestone = errors.New("undeclared milestone")
-	ErrBadResources        = errors.New("bad resources")
-)
-
-// Load reads one graph and checks it, reporting every problem at once
-// (errors.Join). On any problem it returns no graph. Unknown fields are
-// refused, so a typo can't silently drop a setting.
+// Load reads one plan and checks it, reporting every problem at once
+// (errors.Join of Problems). On any problem it returns no graph. Unknown
+// fields are refused, so a typo can't silently drop a setting.
 func Load(r io.Reader) (*Graph, error) {
-	var g Graph
-	dec := json.NewDecoder(r)
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&g); err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrBadJSON, err)
+	raw, err := io.ReadAll(r)
+	if err != nil {
+		return nil, fmt.Errorf("reading the plan: %w", err)
 	}
-	if dec.More() {
-		return nil, fmt.Errorf("%w: more than one JSON value", ErrBadJSON)
+	c := checker{broken: map[string]bool{}}
+	if c.decode(raw) {
+		c.check()
 	}
-	if err := g.check(); err != nil {
+	if err := c.result(); err != nil {
 		return nil, err
 	}
-	return &g, nil
+	return &c.g, nil
 }
 
-// check validates g, reporting every problem.
-func (g *Graph) check() error {
-	var errs []error
-	add := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
-
+// check holds the decoded plan against every rule in docs/SPEC.md.
+func (c *checker) check() {
+	g := &c.g
 	if g.Version != Version {
-		add("%w %d: this mellifera reads version %d", ErrVersion, g.Version, Version)
+		c.add(noTask, "version", ErrVersion, "unsupported version %d: must be %d", g.Version, Version)
+	}
+	switch {
+	case blank(g.Plan):
+		c.add(noTask, "plan", ErrMissingField, "missing or empty: say in one line what the plan is for")
+	case strings.ContainsAny(g.Plan, "\r\n"):
+		c.add(noTask, "plan", ErrNotOneLine, "must be one line")
 	}
 
+	if len(g.Milestones) == 0 {
+		c.add(noTask, "milestones", ErrMissingField, "missing or empty: declare at least one; the first is the thin slice")
+	}
 	milestones := map[string]bool{}
 	for i, m := range g.Milestones {
+		field := fmt.Sprintf("milestones[%d].id", i)
 		switch {
-		case m.ID == "":
-			add("milestones[%d]: %w: id", i, ErrMissingField)
+		case blank(m.ID):
+			c.add(noTask, field, ErrMissingField, "missing or empty")
 		case milestones[m.ID]:
-			add("milestone %q: %w id", m.ID, ErrDuplicateID)
+			c.add(noTask, field, ErrDuplicateID, "duplicate milestone %s", m.ID)
 		}
 		milestones[m.ID] = true
 	}
 
 	if len(g.Tasks) == 0 {
-		add("%w: tasks (a graph needs at least one)", ErrMissingField)
-	}
-	ids := map[string]int{} // how many tasks use each ID
-	for _, t := range g.Tasks {
-		ids[t.ID]++
+		c.add(noTask, "tasks", ErrMissingField, "missing or empty: a plan needs at least one task")
 	}
 	// T1 and t1 are too easy to mix up, so IDs must differ by more than case.
 	firstByCase := map[string]string{} // lower-cased ID → the first task's ID
+	ids := map[string]bool{}
+	duplicates := false
 	for i, t := range g.Tasks {
-		name := fmt.Sprintf("task %q", t.ID)
+		ids[t.ID] = true
+		key := strings.ToLower(t.ID)
+		first, seen := firstByCase[key]
 		switch {
 		case t.ID == "":
-			name = fmt.Sprintf("tasks[%d]", i)
-			add("%s: %w: id", name, ErrMissingField)
+			c.add(i, "id", ErrMissingField, "missing or empty")
+			continue
 		case !idRE.MatchString(t.ID):
-			add("%s: %w: use only letters, digits, '.', '_' and '-'", name, ErrBadID)
+			c.add(i, "id", ErrBadID, "bad id: use only letters, digits, '.', '_' and '-'")
+		case seen && first == t.ID:
+			c.add(i, "id", ErrDuplicateID, "duplicate id")
+		case seen:
+			c.add(i, "id", ErrDuplicateID, "duplicate id: same as %s apart from case", first)
 		}
-		if t.ID != "" {
-			key := strings.ToLower(t.ID)
-			switch first, seen := firstByCase[key]; {
-			case !seen:
-				firstByCase[key] = t.ID
-			case first == t.ID:
-				add("%s: %w id", name, ErrDuplicateID)
-			default:
-				add("%s: %w id: same as %q apart from case", name, ErrDuplicateID, first)
-			}
+		duplicates = duplicates || first == t.ID
+		if !seen {
+			firstByCase[key] = t.ID
 		}
+	}
+	delete(ids, "") // nothing can depend on a task with no ID
 
-		if strings.TrimSpace(t.Prompt) == "" {
-			add("%s: %w", name, ErrEmptyPrompt)
+	for i, t := range g.Tasks {
+		if blank(t.Title) {
+			c.add(i, "title", ErrMissingField, "missing or empty")
+		}
+		if blank(t.Instructions) {
+			c.add(i, "instructions", ErrMissingField, "missing or empty")
 		}
 
 		seen := map[string]bool{}
 		for _, d := range t.DependsOn {
+			near := firstByCase[strings.ToLower(d)]
 			switch {
 			case seen[d]:
-				add("%s: %w dependency %q", name, ErrDuplicateID, d)
-			case ids[d] == 0:
-				add("%s: %w %q: no task has that id", name, ErrUnknownDependency, d)
+				c.add(i, "depends_on", ErrDuplicateID, "duplicate dependency %s", d)
+			case !ids[d] && near != "":
+				c.add(i, "depends_on", ErrUnknownDependency, "unknown task %s (did you mean %s?)", d, near)
+			case !ids[d]:
+				c.add(i, "depends_on", ErrUnknownDependency, "unknown task %s", d)
 			}
 			seen[d] = true
 		}
 
-		if t.Milestone != "" && !milestones[t.Milestone] {
-			add("%s: %w %q: declare it under milestones", name, ErrUndeclaredMilestone, t.Milestone)
+		switch {
+		case blank(t.Milestone):
+			c.add(i, "milestone", ErrMissingField, "missing or empty")
+		case !milestones[t.Milestone]:
+			c.add(i, "milestone", ErrUndeclaredMilestone, "undeclared milestone %s", t.Milestone)
+		}
+		switch t.Effort {
+		case "S", "M", "L":
+		case "":
+			c.add(i, "effort", ErrMissingField, "missing or empty: want S, M or L")
+		default:
+			c.add(i, "effort", ErrBadEffort, "bad effort %q: want S, M or L", t.Effort)
+		}
+		switch t.Intelligence {
+		case "low", "standard", "high":
+		case "":
+			c.add(i, "intelligence", ErrMissingField, "missing or empty: want low, standard or high")
+		default:
+			c.add(i, "intelligence", ErrBadIntelligence, "bad intelligence %q: want low, standard or high", t.Intelligence)
 		}
 		if r := t.Resources; r != nil {
 			if r.CPU != nil && *r.CPU <= 0 {
-				add("%s: %w: cpu must be above 0", name, ErrBadResources)
+				c.add(i, "resources.cpu", ErrBadResources, "must be above 0")
 			}
 			if r.Memory != nil && !memoryRE.MatchString(*r.Memory) {
-				add("%s: %w: memory %q: want a whole number and a unit, like 512MiB or 2GiB", name, ErrBadResources, *r.Memory)
+				c.add(i, "resources.memory", ErrBadResources, "bad memory %q: want a whole number and a unit, like 512MiB or 2GiB", *r.Memory)
 			}
+		}
+		if len(t.DoneWhen) == 0 || slices.ContainsFunc(t.DoneWhen, blank) {
+			c.add(i, "done_when", ErrEmptyDoneWhen, "needs at least one command that proves the task, and no empty ones")
 		}
 	}
 
-	// Order only a graph whose IDs and dependencies are sound; otherwise a
-	// cycle report would be about a graph that doesn't exist.
-	if len(errs) == 0 {
-		if _, err := g.Order(); err != nil {
-			errs = append(errs, err)
-		}
+	// With duplicate IDs there's no telling which task a dependency means, so
+	// a cycle found then might not exist.
+	if !duplicates {
+		c.checkCycle(ids)
 	}
-	return errors.Join(errs...)
 }
+
+// checkCycle reports one loop, if there is one. It skips dependencies that
+// don't exist: they're reported already, and can't be part of a loop.
+func (c *checker) checkCycle(ids map[string]bool) {
+	var tasks []Task
+	index := map[string]int{}
+	for i, t := range c.g.Tasks {
+		if t.ID == "" {
+			continue
+		}
+		index[t.ID] = i
+		deps := slices.DeleteFunc(slices.Clone(t.DependsOn), func(d string) bool { return !ids[d] })
+		tasks = append(tasks, Task{ID: t.ID, DependsOn: deps})
+	}
+	if _, cycle := sortTasks(tasks); cycle != nil {
+		c.add(index[cycle[0]], "depends_on", ErrCycle, "cycle: %s (each depends on the next)", strings.Join(cycle, " → "))
+	}
+}
+
+func blank(s string) bool { return strings.TrimSpace(s) == "" }
 
 // sortTasks orders tasks dependencies first, by Kahn's algorithm: start from
 // the tasks with no dependencies, and add each task once its last dependency
