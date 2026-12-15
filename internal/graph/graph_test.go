@@ -207,6 +207,10 @@ func TestLoadBad(t *testing.T) {
 		{name: "no intelligence", edit: func(g *Graph) { g.Tasks[1].Intelligence = "" }, want: []problem{{"T2", "intelligence", ErrMissingField}}},
 		{name: "no area", edit: func(g *Graph) { g.Tasks[1].Area = nil }, want: []problem{{"T2", "area", ErrMissingField}}},
 		{name: "blank area path", edit: func(g *Graph) { g.Tasks[1].Area = []string{"internal/", " "} }, want: []problem{{"T2", "area", ErrMissingField}}},
+		{name: "absolute area path", edit: func(g *Graph) { g.Tasks[1].Area = []string{"/internal/api"} }, want: []problem{{"T2", "area", ErrBadArea}}},
+		{name: "area path leaving the repo", edit: func(g *Graph) { g.Tasks[1].Area = []string{"../other"} }, want: []problem{{"T2", "area", ErrBadArea}}},
+		{name: "area path with a glob", edit: func(g *Graph) { g.Tasks[1].Area = []string{"src/*.go"} }, want: []problem{{"T2", "area", ErrBadArea}}},
+		{name: "area path with a character class", edit: func(g *Graph) { g.Tasks[1].Area = []string{"src/[ab]"} }, want: []problem{{"T2", "area", ErrBadArea}}},
 
 		// IDs and dependencies.
 		{name: "bad id", edit: func(g *Graph) { g.Tasks[2].ID = "T 3/x" }, want: []problem{{"T 3/x", "id", ErrBadID}}},
