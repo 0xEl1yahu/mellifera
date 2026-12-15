@@ -1,0 +1,61 @@
+{
+  "ok": true,
+  "run": "rate-limits",
+  "built": [
+    {
+      "task": "T1",
+      "creates": [
+        "internal/limit/bucket.go",
+        "go:limit.Bucket"
+      ]
+    },
+    {
+      "task": "T3",
+      "creates": []
+    }
+  ],
+  "checks_passed": [
+    {
+      "task": "T1",
+      "command": "go test ./internal/limit/...",
+      "exit_code": 0
+    },
+    {
+      "task": "T3",
+      "command": "go test ./internal/config/...",
+      "exit_code": 0
+    }
+  ],
+  "failed": [
+    {
+      "task": "T2",
+      "attempts": [
+        {
+          "attempt": 1,
+          "error.type": "check-failed",
+          "error": "go test ./internal/api/...\nFAIL"
+        },
+        {
+          "attempt": 2,
+          "error.type": "agent-failed",
+          "error": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25"
+        }
+      ]
+    }
+  ],
+  "skipped": [
+    {
+      "task": "T4",
+      "because": "T2"
+    }
+  ],
+  "anomalies": [
+    {
+      "kind": "duplicate",
+      "task": "T2",
+      "ref": "refs/mellifera/rate-limits/54",
+      "index": 3,
+      "detail": "same as record 2"
+    }
+  ]
+}
