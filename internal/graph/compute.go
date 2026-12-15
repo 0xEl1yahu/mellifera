@@ -141,10 +141,23 @@ func criticalPath(g *Graph, chain map[string]int) []string {
 
 // rank lists every task, most important first: by milestone, then the longest
 // chain, then how many tasks it leads to, then file order.
+//
+// A task's milestone here is the earliest among it and everything it leads
+// to: what the thin slice needs is part of the thin slice. So a dependency
+// never ranks below a task that needs it: its milestone is as early, and its
+// chain is longer.
 func rank(g *Graph, byID map[string]*Planned, chain map[string]int) []*Planned {
-	milestone := make(map[string]int, len(g.Milestones))
+	index := make(map[string]int, len(g.Milestones))
 	for i, m := range g.Milestones {
-		milestone[m.ID] = i
+		index[m.ID] = i
+	}
+	milestone := make(map[string]int, len(g.Tasks))
+	for _, t := range g.Tasks {
+		m := index[t.Milestone]
+		for _, id := range byID[t.ID].LeadsTo {
+			m = min(m, index[byID[id].Milestone])
+		}
+		milestone[t.ID] = m
 	}
 	out := make([]*Planned, len(g.Tasks))
 	for i, t := range g.Tasks {
@@ -152,7 +165,7 @@ func rank(g *Graph, byID map[string]*Planned, chain map[string]int) []*Planned {
 	}
 	slices.SortStableFunc(out, func(a, b *Planned) int {
 		return cmp.Or(
-			cmp.Compare(milestone[a.Milestone], milestone[b.Milestone]),
+			cmp.Compare(milestone[a.ID], milestone[b.ID]),
 			cmp.Compare(chain[b.ID], chain[a.ID]),
 			cmp.Compare(len(b.LeadsTo), len(a.LeadsTo)),
 		)

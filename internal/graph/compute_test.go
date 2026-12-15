@@ -75,8 +75,10 @@ func TestCompute(t *testing.T) {
 		// Priority, one rule at a time.
 		{name: "the thin slice ranks first, however small", form: "A M2 L; B M1 S; C M2 L < A",
 			waves: "B A | C", priority: "B A C", critical: "A C"},
-		{name: "even over tasks it depends on", form: "A M2 S; B M1 S < A",
-			waves: "A | B", priority: "B A", critical: "A B"},
+		{name: "but never over what it depends on", form: "A M2 S; B M1 S < A",
+			waves: "A | B", priority: "A B", critical: "A B"},
+		{name: "what the thin slice needs is part of the thin slice", form: "A M2 S; X M2 L; B M1 S < A",
+			waves: "A X | B", priority: "A B X", critical: "X"},
 		{name: "then the longest chain by effort", form: "A M1 S; B M1 M; C M1 S < A; D M1 M < B",
 			waves: "B A | D C", priority: "B A D C", critical: "B D"},
 		{name: "then how many tasks it leads to", form: "A M1 S; B M1 S; C M1 S < A; D M1 S < B; E M1 S < B",
@@ -353,6 +355,11 @@ func TestComputeAlways(t *testing.T) {
 		byID := map[string]Planned{}
 		placed := 0
 		for _, task := range p.Tasks {
+			for _, d := range task.DependsOn {
+				if dep := byID[d]; dep.Priority > task.Priority {
+					t.Fatalf("%s\n%s (priority %d) ranks below %s (priority %d), which depends on it", text, d, dep.Priority, task.ID, task.Priority)
+				}
+			}
 			for _, d := range task.DependsOn {
 				if dep, seen := byID[d]; !seen || dep.Wave >= task.Wave {
 					t.Fatalf("%s\n%s (wave %d) comes before its dependency %s", text, task.ID, task.Wave, d)
