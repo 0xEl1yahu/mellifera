@@ -122,12 +122,12 @@ backwards. Storing both would let them disagree.
 |---|---|
 | `fingerprint` | `tk_` plus the first 12 hex characters of SHA-256 over the task's canonical fields (label included) **plus the fingerprints of the tasks it depends on**, the way git names commits. It changes when the task or anything upstream of it changes, and stays the same when unrelated tasks change. Fingerprints show which tasks changed between two versions of a plan. Within one plan, tasks are named by their labels, like `T2`, including in `next`. |
 | `plan_id` | `pl_` plus a hash over `plan`, the milestones and every task's fingerprint. |
-| `order` | Every task, dependencies first (Kahn's algorithm; ties broken by file order). |
+| `order` | Every task, dependencies first (Kahn's algorithm; of the tasks ready at the same time, the one earliest in the file comes first). |
 | `blocks` | Tasks that list this one in `depends_on`, in file order. |
 | `leads_to` | Everything downstream of this task, at any depth, in order. |
-| `critical_path` | The longest chain through the graph, weighted by effort (S = 1, M = 2, L = 4). |
-| `priority` | A rank from 1. Sort by: milestone order, then the weighted chain from this task to the end (longest first), then how many tasks it leads to (most first), then file order. |
-| `waves` | A task's level is 1 + the highest level among its dependencies. Within a level, if two tasks share an `area` (one path equal to, or a prefix of, the other), the lower-priority one moves to the next level. Repeat until no wave has a clash. |
+| `critical_path` | The longest chain through the graph, weighted by effort (S = 1, M = 2, L = 4). A link is a dependency, or a wait for a shared area: a task moved to a later wave by its `area` waits for the tasks that kept it out. |
+| `priority` | A rank from 1. Sort by: milestone order, taking each task's milestone as the earliest among it and everything it leads to (what the thin slice needs is part of the thin slice, so a task never ranks below one that needs it), then the weighted chain from this task to the end (longest first), then how many tasks it leads to (most first), then file order. |
+| `waves` | A task's level is 1 + the highest level among its dependencies. Within a level, if two tasks share an `area` (one path equal to, or a prefix of, the other, folder by folder and ignoring case), the lower-priority one moves to the next level. Repeat until no wave has a clash. |
 | `warnings` | A task pushed to a later wave by a shared area; a large (`L`) task in the first milestone. Warnings never fail the plan. |
 
 "Canonical" means: decode, then re-encode with sorted keys and no extra

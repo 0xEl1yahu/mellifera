@@ -18,7 +18,9 @@ This is the table you approve:
 
 ```
 Add rate limiting to the API
-5 tasks in 4 waves. Critical path: T1 → T2 → T4
+5 tasks in 4 waves. Critical path: T1 → T2 → T4 → T5
+Waves show what can run side by side. During the run, each task starts as soon
+as what it needs has passed, so some may start earlier.
 
 WAVE  TASK  TITLE                    MILESTONE  EFFORT  INTELLIGENCE  NEEDS
 1     T1    Token bucket             M1         S       standard      –

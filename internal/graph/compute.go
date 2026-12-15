@@ -51,9 +51,19 @@ func Compute(g *Graph) (*Plan, error) {
 	for i, id := range order {
 		byID[id] = &p.Tasks[i]
 	}
+	pos := make(map[string]int, len(order)) // place in the order
+	for i, id := range order {
+		pos[id] = i
+	}
+	// blocks is depends_on read backwards, built once, in file order.
 	for _, t := range g.Tasks {
 		byID[t.ID].Task = t
-		byID[t.ID].Blocks = g.Blocks(t.ID)
+		byID[t.ID].Blocks = []string{}
+	}
+	for _, t := range g.Tasks {
+		for _, d := range t.DependsOn {
+			byID[d].Blocks = append(byID[d].Blocks, t.ID)
+		}
 	}
 
 	prints := make(map[string]string, len(order))
@@ -85,23 +95,24 @@ func Compute(g *Graph) (*Plan, error) {
 			}
 		}
 		chain[t.ID] = weight[t.Effort] + longest
-		for _, id := range order {
-			if downstream[id] {
-				t.LeadsTo = append(t.LeadsTo, id)
-			}
+		for id := range downstream {
+			t.LeadsTo = append(t.LeadsTo, id)
 		}
+		slices.SortFunc(t.LeadsTo, func(a, b string) int { return cmp.Compare(pos[a], pos[b]) })
 	}
 
-	p.CriticalPath = criticalPath(g, chain)
-	for _, id := range p.CriticalPath {
-		byID[id].OnCriticalPath = true
-	}
 	ranked := rank(g, byID, chain)
 	for i, t := range ranked {
 		t.Priority = i + 1
 	}
 	var moved map[string]string
-	p.Waves, moved = waves(ranked, byID)
+	var waited map[string][]string
+	p.Waves, moved, waited = waves(ranked, byID)
+
+	p.CriticalPath = criticalPath(g, byID, p.Waves, waited)
+	for _, id := range p.CriticalPath {
+		byID[id].OnCriticalPath = true
+	}
 
 	for _, t := range p.Tasks {
 		if text := moved[t.ID]; text != "" {
@@ -118,9 +129,45 @@ func Compute(g *Graph) (*Plan, error) {
 // weight is how much each effort counts for in a chain.
 var weight = map[string]int{"S": 1, "M": 2, "L": 4}
 
-// criticalPath follows the longest chain from its start to its end. Ties go
-// to the task that comes first in the file.
-func criticalPath(g *Graph, chain map[string]int) []string {
+// criticalPath follows the longest chain of effort from its start to its end.
+// A link is a dependency, or a wait for a shared area: a task moved to a
+// later wave can't start until the tasks that kept it out have finished. Ties
+// go to the task that comes first in the file.
+func criticalPath(g *Graph, byID map[string]*Planned, waves [][]string, waited map[string][]string) []string {
+	file := make(map[string]int, len(g.Tasks)) // place in the file
+	for i, t := range g.Tasks {
+		file[t.ID] = i
+	}
+	// after lists what follows each task: what it blocks and what waited for
+	// it, in file order.
+	after := make(map[string][]string, len(g.Tasks))
+	for _, t := range g.Tasks {
+		for _, before := range waited[t.ID] {
+			after[before] = append(after[before], t.ID)
+		}
+	}
+	for _, t := range g.Tasks {
+		next := slices.Clone(byID[t.ID].Blocks)
+		for _, id := range after[t.ID] {
+			if !slices.Contains(next, id) {
+				next = append(next, id)
+			}
+		}
+		slices.SortStableFunc(next, func(a, b string) int { return cmp.Compare(file[a], file[b]) })
+		after[t.ID] = next
+	}
+	// chain: a task's effort plus the longest chain after it. Every link goes
+	// to a later wave, so the last wave first is an order that works.
+	chain := make(map[string]int, len(g.Tasks))
+	for w := len(waves) - 1; w >= 0; w-- {
+		for _, id := range waves[w] {
+			longest := 0
+			for _, next := range after[id] {
+				longest = max(longest, chain[next])
+			}
+			chain[id] = weight[byID[id].Effort] + longest
+		}
+	}
 	var out []string
 	next := make([]string, len(g.Tasks))
 	for i, t := range g.Tasks {
@@ -134,17 +181,30 @@ func criticalPath(g *Graph, chain map[string]int) []string {
 			}
 		}
 		out = append(out, longest)
-		next = g.Blocks(longest)
+		next = after[longest]
 	}
 	return out
 }
 
 // rank lists every task, most important first: by milestone, then the longest
 // chain, then how many tasks it leads to, then file order.
+//
+// A task's milestone here is the earliest among it and everything it leads
+// to: what the thin slice needs is part of the thin slice. So a dependency
+// never ranks below a task that needs it: its milestone is as early, and its
+// chain is longer.
 func rank(g *Graph, byID map[string]*Planned, chain map[string]int) []*Planned {
-	milestone := make(map[string]int, len(g.Milestones))
+	index := make(map[string]int, len(g.Milestones))
 	for i, m := range g.Milestones {
-		milestone[m.ID] = i
+		index[m.ID] = i
+	}
+	milestone := make(map[string]int, len(g.Tasks))
+	for _, t := range g.Tasks {
+		m := index[t.Milestone]
+		for _, id := range byID[t.ID].LeadsTo {
+			m = min(m, index[byID[id].Milestone])
+		}
+		milestone[t.ID] = m
 	}
 	out := make([]*Planned, len(g.Tasks))
 	for i, t := range g.Tasks {
@@ -152,7 +212,7 @@ func rank(g *Graph, byID map[string]*Planned, chain map[string]int) []*Planned {
 	}
 	slices.SortStableFunc(out, func(a, b *Planned) int {
 		return cmp.Or(
-			cmp.Compare(milestone[a.Milestone], milestone[b.Milestone]),
+			cmp.Compare(milestone[a.ID], milestone[b.ID]),
 			cmp.Compare(chain[b.ID], chain[a.ID]),
 			cmp.Compare(len(b.LeadsTo), len(a.LeadsTo)),
 		)
@@ -167,7 +227,10 @@ func rank(g *Graph, byID map[string]*Planned, chain map[string]int) []*Planned {
 // earlier waves. The due tasks are taken most important first, and one that
 // shares an area with a task already in the wave waits for the next. The first
 // due task always gets in, so this ends.
-func waves(ranked []*Planned, byID map[string]*Planned) (out [][]string, moved map[string]string) {
+//
+// waited lists, for each moved task, the tasks that kept it out.
+func waves(ranked []*Planned, byID map[string]*Planned) (out [][]string, moved map[string]string, waited map[string][]string) {
+	waited = map[string][]string{}
 	due := map[string]int{}         // the wave each task was first due in
 	why := map[string]string{}      // what kept a task out, like "x/ with A, B; y/ with C"
 	lastArea := map[string]string{} // the last area named in why
@@ -195,6 +258,7 @@ func waves(ranked []*Planned, byID map[string]*Planned) (out [][]string, moved m
 						why[t.ID] += "; " + area + " with " + other.ID
 					}
 					lastArea[t.ID] = area
+					waited[t.ID] = append(waited[t.ID], other.ID)
 					continue next
 				}
 			}
@@ -212,7 +276,7 @@ func waves(ranked []*Planned, byID map[string]*Planned) (out [][]string, moved m
 	for id, areas := range why {
 		moved[id] = fmt.Sprintf("moved from wave %d to wave %d: shares %s", due[id], byID[id].Wave, areas)
 	}
-	return out, moved
+	return out, moved, waited
 }
 
 // sharedArea finds the first of mine that overlaps one of theirs: the same
@@ -229,9 +293,12 @@ func sharedArea(mine, theirs []string) (string, bool) {
 	return "", false
 }
 
-// inside reports whether path a is b, or somewhere under it.
+// inside reports whether path a is b, or somewhere under it. Case is ignored
+// on every system: on macOS and Windows, Src/ and src/ are one folder, and the
+// same plan must give the same answer everywhere. Ignoring it only ever keeps
+// tasks apart that might not have needed to be.
 func inside(a, b string) bool {
-	a, b = path.Clean(a), path.Clean(b)
+	a, b = strings.ToLower(path.Clean(a)), strings.ToLower(path.Clean(b))
 	return a == b || b == "." || strings.HasPrefix(a, strings.TrimSuffix(b, "/")+"/")
 }
 

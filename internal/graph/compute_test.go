@@ -75,8 +75,10 @@ func TestCompute(t *testing.T) {
 		// Priority, one rule at a time.
 		{name: "the thin slice ranks first, however small", form: "A M2 L; B M1 S; C M2 L < A",
 			waves: "B A | C", priority: "B A C", critical: "A C"},
-		{name: "even over tasks it depends on", form: "A M2 S; B M1 S < A",
-			waves: "A | B", priority: "B A", critical: "A B"},
+		{name: "but never over what it depends on", form: "A M2 S; B M1 S < A",
+			waves: "A | B", priority: "A B", critical: "A B"},
+		{name: "what the thin slice needs is part of the thin slice", form: "A M2 S; X M2 L; B M1 S < A",
+			waves: "A X | B", priority: "A B X", critical: "X"},
 		{name: "then the longest chain by effort", form: "A M1 S; B M1 M; C M1 S < A; D M1 M < B",
 			waves: "B A | D C", priority: "B A D C", critical: "B D"},
 		{name: "then how many tasks it leads to", form: "A M1 S; B M1 S; C M1 S < A; D M1 S < B; E M1 S < B",
@@ -92,45 +94,48 @@ func TestCompute(t *testing.T) {
 
 		// Shared areas.
 		{name: "same area", form: "A M1 S x/; B M1 S x/",
-			waves: "A | B", priority: "A B", critical: "A",
+			waves: "A | B", priority: "A B", critical: "A B",
 			warnings: []string{"B: area: moved from wave 1 to wave 2: shares x/ with A"}},
 		{name: "the less important one moves, not the later one", form: "A M2 S x/; B M1 S x/",
-			waves: "B | A", priority: "B A", critical: "A",
+			waves: "B | A", priority: "B A", critical: "B A",
 			warnings: []string{"A: area: moved from wave 1 to wave 2: shares x/ with B"}},
 		{name: "one area inside another", form: "A M1 S internal/api/v2; B M1 S internal/",
-			waves: "A | B", priority: "A B", critical: "A",
+			waves: "A | B", priority: "A B", critical: "A B",
 			warnings: []string{"B: area: moved from wave 1 to wave 2: shares internal/ with A"}},
+		{name: "same folder, different case", form: "A M1 S Internal/api; B M1 S internal/API/v2",
+			waves: "A | B", priority: "A B", critical: "A B",
+			warnings: []string{"B: area: moved from wave 1 to wave 2: shares internal/API/v2 with A"}},
 		{name: "same start, different folder", form: "A M1 S internal/api; B M1 S internal/apix",
 			waves: "A B", priority: "A B", critical: "A"},
 		{name: "same path, written differently", form: "A M1 S ./x//y/; B M1 S x/y",
-			waves: "A | B", priority: "A B", critical: "A",
+			waves: "A | B", priority: "A B", critical: "A B",
 			warnings: []string{"B: area: moved from wave 1 to wave 2: shares x/y with A"}},
 		{name: "the whole repo", form: "A M1 S .; B M1 S x/",
-			waves: "A | B", priority: "A B", critical: "A",
+			waves: "A | B", priority: "A B", critical: "A B",
 			warnings: []string{"B: area: moved from wave 1 to wave 2: shares x/ with A"}},
 		{name: "any of several areas", form: "A M1 S x/,y/; B M1 S z/,y/a.go",
-			waves: "A | B", priority: "A B", critical: "A",
+			waves: "A | B", priority: "A B", critical: "A B",
 			warnings: []string{"B: area: moved from wave 1 to wave 2: shares y/a.go with A"}},
 		{name: "a task only moves for one that stays", form: "A M1 S x/; B M1 S x/,y/; C M1 S y/",
-			waves: "A C | B", priority: "A B C", critical: "A",
+			waves: "A C | B", priority: "A B C", critical: "A B",
 			warnings: []string{"B: area: moved from wave 1 to wave 2: shares x/ with A"}},
 		{name: "moved twice, warned once", form: "A M1 S x/; B M1 S x/; C M1 S x/",
-			waves: "A | B | C", priority: "A B C", critical: "A",
+			waves: "A | B | C", priority: "A B C", critical: "A B C",
 			warnings: []string{
 				"B: area: moved from wave 1 to wave 2: shares x/ with A",
 				"C: area: moved from wave 1 to wave 3: shares x/ with A, B"}},
 		{name: "moved for two different areas", form: "A M1 S x/; B M1 S x/,y/; C M1 S x/,y/",
-			waves: "A | B | C", priority: "A B C", critical: "A",
+			waves: "A | B | C", priority: "A B C", critical: "A B C",
 			warnings: []string{
 				"B: area: moved from wave 1 to wave 2: shares x/ with A",
 				"C: area: moved from wave 1 to wave 3: shares x/ with A, B"}},
 		{name: "moved for one area, then another", form: "A M1 S x/; B M1 S x/,y/; C M1 S y/,x/",
-			waves: "A | B | C", priority: "A B C", critical: "A",
+			waves: "A | B | C", priority: "A B C", critical: "A B C",
 			warnings: []string{
 				"B: area: moved from wave 1 to wave 2: shares x/ with A",
 				"C: area: moved from wave 1 to wave 3: shares x/ with A; y/ with B"}},
 		{name: "what depends on a moved task moves too, without a warning", form: "A M2 L x/; B M2 S x/; C M2 S < B",
-			waves: "A | B | C", priority: "A B C", critical: "A",
+			waves: "A | B | C", priority: "A B C", critical: "A B C",
 			warnings: []string{"B: area: moved from wave 1 to wave 2: shares x/ with A"}},
 		{name: "sharing across waves is fine", form: "A M1 S x/; B M1 S x/ < A",
 			waves: "A | B", priority: "A B", critical: "A B"},
@@ -353,6 +358,11 @@ func TestComputeAlways(t *testing.T) {
 		byID := map[string]Planned{}
 		placed := 0
 		for _, task := range p.Tasks {
+			for _, d := range task.DependsOn {
+				if dep := byID[d]; dep.Priority > task.Priority {
+					t.Fatalf("%s\n%s (priority %d) ranks below %s (priority %d), which depends on it", text, d, dep.Priority, task.ID, task.Priority)
+				}
+			}
 			for _, d := range task.DependsOn {
 				if dep, seen := byID[d]; !seen || dep.Wave >= task.Wave {
 					t.Fatalf("%s\n%s (wave %d) comes before its dependency %s", text, task.ID, task.Wave, d)
