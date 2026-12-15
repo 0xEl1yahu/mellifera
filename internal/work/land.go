@@ -64,8 +64,9 @@ func (e *CheckFailedError) Is(target error) bool { return target == ErrCheckFail
 // the agent holding its claim (docs/SPEC.md, Commands: land). nil means
 // landed. A task whose fingerprint changed since its claim is refused with
 // ErrPlanChanged.
-// A refusal records failed, keeps the worktree and never moves the run's
-// branch. The refusals before step 1 record nothing.
+// A refusal after step 1 records failed with its result and error type, keeps
+// the worktree and never moves the run's branch. Every refusal before it
+// writes a WARN log record and nothing else.
 func Land(repo, run string, p *graph.Plan, id, agent string) error {
 	if err := checkRun(run); err != nil {
 		return err
@@ -83,6 +84,7 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 	if task == nil {
 		return fmt.Errorf("%w: %q", ErrUnknownTask, id)
 	}
+	refuse := func(err error) error { return logRefusal(repo, run, id, agent, "", err) }
 	// One land of a task at a time: they'd commit in the same worktree and
 	// merge the same branch. The lock is a ref git creates only if it doesn't
 	// exist, like a claim, and is removed when this land ends.
@@ -93,7 +95,7 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 	}
 	if _, err := Git(repo, "update-ref", lock, empty, ""); err != nil {
 		if _, rerr := Git(repo, "rev-parse", "--verify", "-q", lock); rerr == nil {
-			return fmt.Errorf("%w: %q", ErrLandRunning, id)
+			return refuse(fmt.Errorf("%w: %q", ErrLandRunning, id))
 		}
 		return err
 	}
@@ -104,28 +106,30 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 		return err
 	}
 	if n := len(h); n > 0 && h[n-1].State == StateLanded {
-		return fmt.Errorf("%w: %q", ErrAlreadyLanded, id)
+		return refuse(fmt.Errorf("%w: %q", ErrAlreadyLanded, id))
 	}
 	if len(h) == 0 || h[len(h)-1].State != StateClaimed {
 		return fmt.Errorf("%w: %q", ErrNotClaimed, id)
 	}
 	claim := h[len(h)-1]
 	if claim.Agent != agent {
-		return fmt.Errorf("%w: %q is held by %s, not %s", ErrNotHolder, id, claim.Agent, agent)
+		return refuse(fmt.Errorf("%w: %q is held by %s, not %s", ErrNotHolder, id, claim.Agent, agent))
 	}
 	if claim.Fingerprint != task.Fingerprint {
-		return fmt.Errorf("%w: %q was %s, is now %s", ErrPlanChanged, id, claim.Fingerprint, task.Fingerprint)
+		return refuse(fmt.Errorf("%w: %q was %s, is now %s", ErrPlanChanged, id, claim.Fingerprint, task.Fingerprint))
 	}
 	if files, err := dirtyInArea(repo, task.Area); err != nil {
 		return err
 	} else if len(files) > 0 {
-		return &DirtyAreaError{Task: id, Files: files}
+		return refuse(&DirtyAreaError{Task: id, Files: files})
 	}
 
-	// refuse records failed with the refusal, and returns it.
-	refuse := func(reason string, refusal error) error {
+	// fail ends the attempt as a failure of the given type, and returns the
+	// refusal.
+	fail := func(typ ErrorType, refusal error) error {
 		e := claim
-		e.State, e.Reason, e.Error = StateFailed, reason, refusal.Error()
+		e.State, e.Result, e.ErrorType = StateFailed, ResultFailure, typ
+		e.Reason, e.Error = string(typ), refusal.Error()
 		if err := Record(repo, run, agent, e); err != nil {
 			return errors.Join(refusal, fmt.Errorf("recording the failure: %w", err))
 		}
@@ -148,7 +152,7 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 		return err
 	}
 	if head != branch {
-		return fmt.Errorf("%w: %q is on %s, not %s", ErrWrongBranch, id, head, branch)
+		return refuse(fmt.Errorf("%w: %q is on %s, not %s", ErrWrongBranch, id, head, branch))
 	}
 
 	// 1. Commit anything uncommitted in the worktree.
@@ -183,7 +187,7 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 		}
 	}
 	if len(outside) > 0 {
-		return refuse("outside area", &OutsideAreaError{Files: outside})
+		return fail(ErrorTypeOutsideArea, &OutsideAreaError{Files: outside})
 	}
 
 	// 3 to 5, again from 3 whenever another land moved the run's branch.
@@ -195,9 +199,9 @@ func Land(repo, run string, p *graph.Plan, id, agent string) error {
 		var ce *ConflictError
 		switch {
 		case errors.As(refusal, &ce):
-			return refuse("conflict", refusal)
+			return fail(ErrorTypeConflict, refusal)
 		case refusal != nil:
-			return refuse("check failed", refusal)
+			return fail(ErrorTypeCheckFailed, refusal)
 		}
 		// 5. Move the run's branch, only if it's still where step 3 found it.
 		_, err = Git(repo, "update-ref", runRef, merge, tip)
