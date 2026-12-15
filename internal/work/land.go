@@ -17,6 +17,11 @@ var (
 	// ErrWrongBranch means the task's worktree isn't on the task's branch,
 	// so landing would merge nothing and lose the work.
 	ErrWrongBranch = errors.New("worktree isn't on the task's branch")
+	// ErrAlreadyLanded means the task has landed already: another land of
+	// it, perhaps at the same time, got there first.
+	ErrAlreadyLanded = errors.New("task has already landed")
+	// ErrLandRunning means another land of the same task is running now.
+	ErrLandRunning = errors.New("a land of this task is already running")
 	// ErrOutsideArea means the task changed files outside its area. The
 	// error is an *OutsideAreaError listing them.
 	ErrOutsideArea = errors.New("changed files outside the task's area")
@@ -73,9 +78,28 @@ func Land(repo string, p *graph.Plan, id, agent string) error {
 	if task == nil {
 		return fmt.Errorf("%w: %q", ErrUnknownTask, id)
 	}
+	// One land of a task at a time: they'd commit in the same worktree and
+	// merge the same branch. The lock is a ref git creates only if it doesn't
+	// exist, like a claim, and is removed when this land ends.
+	lock := "refs/mellifera-landing/" + p.ID + "/" + hexID(id)
+	empty, err := Git(repo, "mktree") // any object will do: the empty tree
+	if err != nil {
+		return err
+	}
+	if _, err := Git(repo, "update-ref", lock, empty, ""); err != nil {
+		if _, rerr := Git(repo, "rev-parse", "--verify", "-q", lock); rerr == nil {
+			return fmt.Errorf("%w: %q", ErrLandRunning, id)
+		}
+		return err
+	}
+	defer func() { _, _ = Git(repo, "update-ref", "-d", lock) }()
+
 	h, err := History(repo, p.ID, id)
 	if err != nil {
 		return err
+	}
+	if n := len(h); n > 0 && h[n-1].State == StateLanded {
+		return fmt.Errorf("%w: %q", ErrAlreadyLanded, id)
 	}
 	if len(h) == 0 || h[len(h)-1].State != StateClaimed {
 		return fmt.Errorf("%w: %q", ErrNotClaimed, id)

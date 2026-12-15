@@ -265,7 +265,8 @@ mellifera clean FILE [--force]           remove what crashed runs left behind
   everything in it, so the main folder stays clean and nothing is written
   outside the repo. (Not inside `.git`: many test tools skip that folder.)
   The same agent starting the same task again gets the same worktree back.
-- **`land`**, by the agent holding the claim only:
+- **`land`**, by the agent holding the claim only, one land of a task at a
+  time (a second is refused while one runs, and told once it has landed):
   1. commits anything uncommitted in the worktree;
   2. refuses if any changed file is outside the task's `area`
      (`outside area`);
@@ -317,6 +318,9 @@ on stdout as JSON, in the same shape as `errors`, so the harness can act on it.
     by, so unchanged tasks keep their claims.
   - **`start`'s area check across plans** (refuse a task whose `area`
     overlaps another plan's claimed task) isn't built yet.
+  - **A land that crashes** leaves its landing lock behind
+    (`refs/mellifera-landing/...`), and the task can't land until `clean`
+    removes it.
 - **7 · Instructions:** the harness uses worktrees, switches provider when one
   runs out, and a live run with tasks side by side.
 

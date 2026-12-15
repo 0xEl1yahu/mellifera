@@ -428,3 +428,61 @@ func TestLandIgnoresHooksAndSigning(t *testing.T) {
 		t.Fatalf("land: %v", err)
 	}
 }
+
+// The holder landing the same task several times at once, as a harness
+// retrying after a timeout might, must merge it once and record it once.
+// The others are told a land is already running, or that it has landed.
+func TestLandTwiceAtOnce(t *testing.T) {
+	needGit(t)
+	for range 3 {
+		repo := commitRepo(t)
+		p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"sleep 0.2", "test -f src/new.txt"}})
+		wt, err := Start(repo, p, "a", "A")
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, wt, "src/new.txt", "new\n")
+		before := revParse(t, repo, runRefOf(p))
+
+		const n = 5
+		errs := make([]error, n)
+		var wg sync.WaitGroup
+		begin := make(chan struct{})
+		for i := range n {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-begin
+				errs[i] = Land(repo, p, "a", "A")
+			}()
+		}
+		close(begin)
+		wg.Wait()
+
+		for i, err := range errs {
+			if err != nil && !errors.Is(err, ErrAlreadyLanded) && !errors.Is(err, ErrLandRunning) {
+				t.Fatalf("land %d: %v", i, err)
+			}
+		}
+		h, err := History(repo, p.ID, "a")
+		if err != nil {
+			t.Fatal(err)
+		}
+		landed := 0
+		for _, e := range h {
+			if e.State == StateLanded {
+				landed++
+			}
+		}
+		if landed != 1 || h[len(h)-1].State != StateLanded {
+			t.Fatalf("history = %+v; want exactly one landed, last", h)
+		}
+		// One merge on top of where the run branch was.
+		if parent, _ := Git(repo, "rev-parse", runRefOf(p)+"^1"); parent != before {
+			t.Fatalf("run branch isn't one merge on top of %s", before)
+		}
+		if out, _ := Git(repo, "worktree", "list", "--porcelain"); strings.Contains(out, "-land") {
+			t.Fatalf("temporary worktree left behind:\n%s", out)
+		}
+	}
+}
