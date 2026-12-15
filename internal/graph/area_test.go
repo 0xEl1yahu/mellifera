@@ -23,6 +23,7 @@ func TestInArea(t *testing.T) {
 		{"blank entry beside a match", "internal/api/handler.go", []string{"", "internal/api"}, true},
 		{"empty area matches nothing", "internal/api/handler.go", nil, false},
 		{"empty area slice matches nothing", "internal/api/handler.go", []string{}, false},
+		{"a file in a folder written in another case", "Src/Main.go", []string{"src/"}, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

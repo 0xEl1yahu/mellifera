@@ -285,9 +285,12 @@ func sharedArea(mine, theirs []string) (string, bool) {
 	return "", false
 }
 
-// inside reports whether path a is b, or somewhere under it.
+// inside reports whether path a is b, or somewhere under it. Case is ignored
+// on every system: on macOS and Windows, Src/ and src/ are one folder, and the
+// same plan must give the same answer everywhere. Ignoring it only ever keeps
+// tasks apart that might not have needed to be.
 func inside(a, b string) bool {
-	a, b = path.Clean(a), path.Clean(b)
+	a, b = strings.ToLower(path.Clean(a)), strings.ToLower(path.Clean(b))
 	return a == b || b == "." || strings.HasPrefix(a, strings.TrimSuffix(b, "/")+"/")
 }
 
