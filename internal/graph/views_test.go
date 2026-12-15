@@ -54,7 +54,7 @@ func TestOrder(t *testing.T) {
 		{"independent keep file order", "B; A; C", "B A C"},
 		{"diamond", diamond, "A B C D"},
 		{"diamond written backwards", "D:B,C; C:A; B:A; A", "A C B D"},
-		{"FIFO: W is freed before Z", "X; Y; Z:X,Y; W:X", "X Y W Z"},
+		{"ties go to the file: Z is earlier than W", "X; Y; Z:X,Y; W:X", "X Y Z W"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

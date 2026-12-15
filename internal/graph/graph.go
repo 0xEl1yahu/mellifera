@@ -4,6 +4,7 @@
 package graph
 
 import (
+	"container/heap"
 	"fmt"
 	"io"
 	"path"
@@ -238,8 +239,8 @@ func blank(s string) bool { return strings.TrimSpace(s) == "" }
 
 // sortTasks orders tasks dependencies first, by Kahn's algorithm: start from
 // the tasks with no dependencies, and add each task once its last dependency
-// is placed. Ties keep file order: starting tasks in file order, then a FIFO
-// queue, visiting each task's dependants in file order. O(V + E).
+// is placed. Ties go to the file: of the tasks ready at the same time, the one
+// earliest in the file comes first. O((V + E) log V).
 //
 // If some tasks can never be placed, they sit on or after a cycle; sortTasks
 // returns one cycle among them, first task repeated at the end, and no order.
@@ -247,24 +248,25 @@ func blank(s string) bool { return strings.TrimSpace(s) == "" }
 func sortTasks(tasks []Task) (order, cycle []string) {
 	waiting := make(map[string]int, len(tasks))         // unplaced dependencies left
 	dependants := make(map[string][]string, len(tasks)) // the reverse of depends_on
-	var queue []string
-	for _, t := range tasks {
+	index := make(map[string]int, len(tasks))           // place in the file
+	ready := &fileQueue{}                               // ready tasks, by place in the file
+	for i, t := range tasks {
+		index[t.ID] = i
 		waiting[t.ID] = len(t.DependsOn)
 		for _, d := range t.DependsOn {
 			dependants[d] = append(dependants[d], t.ID)
 		}
 		if len(t.DependsOn) == 0 {
-			queue = append(queue, t.ID)
+			heap.Push(ready, i)
 		}
 	}
-	for len(queue) > 0 {
-		id := queue[0]
-		queue = queue[1:]
+	for ready.Len() > 0 {
+		id := tasks[heap.Pop(ready).(int)].ID
 		order = append(order, id)
 		for _, d := range dependants[id] {
 			waiting[d]--
 			if waiting[d] == 0 {
-				queue = append(queue, d)
+				heap.Push(ready, index[d])
 			}
 		}
 	}
@@ -308,3 +310,17 @@ var idRE = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 // memoryRE is an amount of memory above zero, with its unit.
 var memoryRE = regexp.MustCompile(`^[1-9][0-9]*(KiB|MiB|GiB|TiB)$`)
+
+// fileQueue holds tasks by their place in the file, earliest first.
+type fileQueue []int
+
+func (q fileQueue) Len() int           { return len(q) }
+func (q fileQueue) Less(i, j int) bool { return q[i] < q[j] }
+func (q fileQueue) Swap(i, j int)      { q[i], q[j] = q[j], q[i] }
+func (q *fileQueue) Push(x any)        { *q = append(*q, x.(int)) }
+func (q *fileQueue) Pop() any {
+	old := *q
+	x := old[len(old)-1]
+	*q = old[:len(old)-1]
+	return x
+}

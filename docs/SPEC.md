@@ -122,7 +122,7 @@ backwards. Storing both would let them disagree.
 |---|---|
 | `fingerprint` | `tk_` plus the first 12 hex characters of SHA-256 over the task's canonical fields (label included) **plus the fingerprints of the tasks it depends on**, the way git names commits. It changes when the task or anything upstream of it changes, and stays the same when unrelated tasks change. Fingerprints show which tasks changed between two versions of a plan. Within one plan, tasks are named by their labels, like `T2`, including in `next`. |
 | `plan_id` | `pl_` plus a hash over `plan`, the milestones and every task's fingerprint. |
-| `order` | Every task, dependencies first (Kahn's algorithm; ties broken by file order). |
+| `order` | Every task, dependencies first (Kahn's algorithm; of the tasks ready at the same time, the one earliest in the file comes first). |
 | `blocks` | Tasks that list this one in `depends_on`, in file order. |
 | `leads_to` | Everything downstream of this task, at any depth, in order. |
 | `critical_path` | The longest chain through the graph, weighted by effort (S = 1, M = 2, L = 4). A link is a dependency, or a wait for a shared area: a task moved to a later wave by its `area` waits for the tasks that kept it out. |

@@ -63,8 +63,8 @@
       "leads_to": [
         "T2",
         "T3",
-        "T5",
-        "T4"
+        "T4",
+        "T5"
       ],
       "wave": 1,
       "priority": 1,
@@ -129,30 +129,6 @@
       "on_critical_path": false
     },
     {
-      "id": "T5",
-      "fingerprint": "tk_4a6f0595d76e",
-      "title": "Log refused requests",
-      "instructions": "Log every 429 with its endpoint.",
-      "milestone": "M2",
-      "effort": "S",
-      "intelligence": "low",
-      "creates": [],
-      "area": [
-        "internal/api/"
-      ],
-      "done_when": [
-        "go test ./internal/api/..."
-      ],
-      "depends_on": [
-        "T1"
-      ],
-      "blocks": [],
-      "leads_to": [],
-      "wave": 4,
-      "priority": 5,
-      "on_critical_path": true
-    },
-    {
       "id": "T4",
       "fingerprint": "tk_9699c13ecb0f",
       "title": "Limit all endpoints",
@@ -175,6 +151,30 @@
       "leads_to": [],
       "wave": 3,
       "priority": 4,
+      "on_critical_path": true
+    },
+    {
+      "id": "T5",
+      "fingerprint": "tk_4a6f0595d76e",
+      "title": "Log refused requests",
+      "instructions": "Log every 429 with its endpoint.",
+      "milestone": "M2",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "internal/api/"
+      ],
+      "done_when": [
+        "go test ./internal/api/..."
+      ],
+      "depends_on": [
+        "T1"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 4,
+      "priority": 5,
       "on_critical_path": true
     }
   ]
