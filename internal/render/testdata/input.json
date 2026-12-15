@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "plan": "Add rate limiting to the API",
+  "milestones": [
+    { "id": "M1", "name": "Thin slice: one endpoint limited, proven" },
+    { "id": "M2", "name": "All endpoints, configurable" }
+  ],
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Token bucket",
+      "instructions": "Implement a token bucket in internal/limit with table tests.",
+      "depends_on": [],
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "standard",
+      "resources": { "cpu": 1, "memory": "2GiB" },
+      "creates": ["internal/limit/bucket.go", "go:limit.Bucket"],
+      "area": ["internal/limit/"],
+      "done_when": ["go test ./internal/limit/..."]
+    },
+    {
+      "id": "T2",
+      "title": "Limit one endpoint",
+      "instructions": "Put the bucket in front of GET /search & answer 429 when it's empty.",
+      "depends_on": ["T1"],
+      "milestone": "M1",
+      "effort": "M",
+      "intelligence": "standard",
+      "creates": ["http:GET /search 429"],
+      "area": ["internal/api/"],
+      "done_when": ["go test ./internal/api/..."]
+    },
+    {
+      "id": "T3",
+      "title": "Load limits from config",
+      "instructions": "Read each endpoint's limit from the config file.",
+      "depends_on": ["T1"],
+      "milestone": "M2",
+      "effort": "S",
+      "intelligence": "low",
+      "area": ["internal/config/"],
+      "done_when": ["go test ./internal/config/..."]
+    },
+    {
+      "id": "T4",
+      "title": "Limit all endpoints",
+      "instructions": "Apply the configured limits to every endpoint.",
+      "depends_on": ["T2", "T3"],
+      "milestone": "M2",
+      "effort": "M",
+      "intelligence": "high",
+      "area": ["internal/api/"],
+      "done_when": ["go test ./internal/api/..."]
+    },
+    {
+      "id": "T5",
+      "title": "Log refused requests",
+      "instructions": "Log every 429 with its endpoint.",
+      "depends_on": ["T1"],
+      "milestone": "M2",
+      "effort": "S",
+      "intelligence": "low",
+      "area": ["internal/api/"],
+      "done_when": ["go test ./internal/api/..."]
+    }
+  ]
+}

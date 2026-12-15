@@ -1,0 +1,16 @@
+{
+  "ok": false,
+  "errors": [
+    {
+      "task": "",
+      "field": "version",
+      "problem": "unsupported version 2: must be 1"
+    },
+    {
+      "task": "T3",
+      "field": "depends_on",
+      "problem": "unknown task T9"
+    }
+  ],
+  "warnings": []
+}
