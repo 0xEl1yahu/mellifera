@@ -321,6 +321,19 @@ on stdout as JSON, in the same shape as `errors`, so the harness can act on it.
   - **A land that crashes** leaves its landing lock behind
     (`refs/mellifera-landing/...`), and the task can't land until `clean`
     removes it.
+  - **After a refused land,** landing again says the task is "not claimed",
+    and starting again says it's "claimed (failed)". Both should say the task
+    is stuck in `failed` and needs `release`.
+  - **A land that has landed can still exit 2** if removing its worktree or
+    branch fails afterwards. Once `landed` is recorded, it should report the
+    cleanup problem and still succeed.
+  - **Landing while the run's branch is checked out** in the main folder makes
+    that folder look changed, and later starts and lands there refuse. `land`
+    should refuse while the run's branch is checked out anywhere.
+  - **"Not a repo" is found by reading git's message,** against R6. Find it
+    from a git command's exit code instead.
+  - **`StateReleased` is defined but unused** until `release` exists, against
+    R4. It arrives with `release`.
 - **7 · Instructions:** the harness uses worktrees, switches provider when one
   runs out, and a live run with tasks side by side.
 
