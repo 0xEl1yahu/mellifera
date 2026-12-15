@@ -69,6 +69,52 @@ func (w Who) check() error {
 	return nil
 }
 
+// refusalTypes maps each refusal to the error.type its log record carries.
+// The order matters only where an error could match two.
+var refusalTypes = []struct {
+	err error
+	typ ErrorType
+}{
+	{ErrClaimed, ErrorTypeClaimed},
+	{ErrNotHolder, ErrorTypeNotHolder},
+	{ErrNotReady, ErrorTypeNotReady},
+	{ErrDirtyArea, ErrorTypeDirtyArea},
+	{ErrWrongBranch, ErrorTypeWrongBranch},
+	{ErrLandRunning, ErrorTypeLandRunning},
+	{ErrAlreadyLanded, ErrorTypeAlreadyLanded},
+	{ErrNoAttemptsLeft, ErrorTypeNoAttemptsLeft},
+	{ErrPlanChanged, ErrorTypePlanChanged},
+}
+
+// logRefusal writes the WARN record for a refusal and returns the refusal.
+// If the record can't be written, it returns both errors joined; the
+// refusal still stands. An error that isn't a refusal is returned as it is.
+func logRefusal(repo, run, task, agent, harness string, refusal error) error {
+	var typ ErrorType
+	for _, r := range refusalTypes {
+		if errors.Is(refusal, r.err) {
+			typ = r.typ
+			break
+		}
+	}
+	if typ == "" {
+		return refusal
+	}
+	attrs := map[string]string{"error.type": string(typ), "gen_ai.agent.id": agent}
+	if harness != "" {
+		attrs["gen_ai.agent.name"] = harness
+	}
+	err := AppendLog(repo, run, LogRecord{
+		SeverityNumber: SeverityWarn, SeverityText: "WARN",
+		TraceID: TraceID(run), SpanID: TaskSpanID(task), Attributes: attrs,
+		Body: refusal.Error(),
+	})
+	if err != nil {
+		return errors.Join(refusal, fmt.Errorf("recording the refusal: %w", err))
+	}
+	return refusal
+}
+
 // StartAs claims the task for who.Agent in the named run and makes its worktree,
 // returning the worktree's path (docs/SPEC.md, Commands: start). Claims,
 // branches and worktrees are keyed by the run, not the plan, so editing the
@@ -86,6 +132,7 @@ func StartAs(repo, run string, p *graph.Plan, id string, who Who) (worktree stri
 	if repo, err = mainFolder(repo); err != nil {
 		return "", err
 	}
+	refuse := func(err error) error { return logRefusal(repo, run, id, who.Agent, who.Harness, err) }
 	var task *graph.Planned
 	for i := range p.Tasks {
 		if p.Tasks[i].ID == id {
@@ -121,7 +168,7 @@ func StartAs(repo, run string, p *graph.Plan, id string, who Who) (worktree stri
 	if n := len(h); n > 0 && (h[n-1].State == StateFailed || h[n-1].State == StateReleased) {
 		used := usedAttempts(h)
 		if used >= maxAttempts {
-			return "", fmt.Errorf("%w: %q has used %d of %d", ErrNoAttemptsLeft, id, used, maxAttempts)
+			return "", refuse(fmt.Errorf("%w: %q has used %d of %d", ErrNoAttemptsLeft, id, used, maxAttempts))
 		}
 		prev, attempt = &h[n-1], used+1
 	}
@@ -132,14 +179,14 @@ func StartAs(repo, run string, p *graph.Plan, id string, who Who) (worktree stri
 			return "", err
 		}
 		if len(h) == 0 || h[len(h)-1].State != StateLanded {
-			return "", &NotReadyError{Task: id, Dependency: dep}
+			return "", refuse(&NotReadyError{Task: id, Dependency: dep})
 		}
 	}
 
 	if files, err := dirtyInArea(repo, task.Area); err != nil {
 		return "", err
 	} else if len(files) > 0 {
-		return "", &DirtyAreaError{Task: id, Files: files}
+		return "", refuse(&DirtyAreaError{Task: id, Files: files})
 	}
 
 	// Worktrees live in .mellifera/ at the repo's root: inside .git, many
@@ -172,7 +219,7 @@ func StartAs(repo, run string, p *graph.Plan, id string, who Who) (worktree stri
 		return worktree, nil
 	}
 	if err != nil {
-		return "", err
+		return "", refuse(err) // a *ClaimedError is a refusal; other errors pass through
 	}
 
 	// Create the run branch from HEAD only if it's missing. If another start

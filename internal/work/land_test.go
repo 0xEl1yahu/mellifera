@@ -132,7 +132,7 @@ func TestLandRefusals(t *testing.T) {
 				write(t, wt, "src/ok.txt", "ok\n")
 				write(t, wt, "docs/x.txt", "x\n")
 			},
-			want: ErrOutsideArea, reason: "outside area",
+			want: ErrOutsideArea, reason: "outside-area",
 			check: func(t *testing.T, err error, e Event) {
 				var oe *OutsideAreaError
 				if !errors.As(err, &oe) || len(oe.Files) != 1 || oe.Files[0] != "docs/x.txt" {
@@ -166,7 +166,7 @@ func TestLandRefusals(t *testing.T) {
 			setup: func(t *testing.T, repo, wt string, p *graph.Plan) {
 				write(t, wt, "src/new.txt", "new\n")
 			},
-			want: ErrCheckFailed, reason: "check failed",
+			want: ErrCheckFailed, reason: "check-failed",
 			check: func(t *testing.T, err error, e Event) {
 				var fe *CheckFailedError
 				if !errors.As(err, &fe) || fe.Command != "echo boom; exit 3" || fe.ExitCode != 3 || fe.Output != "boom\n" {
@@ -236,6 +236,7 @@ func TestLandRefusals(t *testing.T) {
 			}
 			want := claim
 			want.State, want.Reason, want.Error = StateFailed, tt.reason, e.Error
+			want.Result, want.ErrorType = ResultFailure, ErrorType(tt.reason)
 			if e != want || e.Error == "" {
 				t.Fatalf("last event = %+v, want %+v with an error", e, want)
 			}
