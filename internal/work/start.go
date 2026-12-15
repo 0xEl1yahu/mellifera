@@ -20,6 +20,9 @@ var (
 	// ErrDirtyArea means the main folder has uncommitted changes inside the
 	// task's area. The error is a *DirtyAreaError listing the files.
 	ErrDirtyArea = errors.New("uncommitted changes in the task's area")
+	// ErrAreaInOtherRun means another run of the repo has a running task
+	// whose area overlaps this task's. The error is an *AreaInOtherRunError.
+	ErrAreaInOtherRun = errors.New("area is in use by another run")
 	// ErrNoCommits means the repo has no commit to branch from.
 	ErrNoCommits = errors.New("repository has no commits")
 )
@@ -47,6 +50,22 @@ func (e *DirtyAreaError) Error() string {
 }
 
 func (e *DirtyAreaError) Is(target error) bool { return target == ErrDirtyArea }
+
+// AreaInOtherRunError names the other run and its running task, and the
+// area it recorded.
+type AreaInOtherRunError struct {
+	Task  string // the task being started
+	Run   string
+	Other string // the other run's task
+	Area  []string
+}
+
+func (e *AreaInOtherRunError) Error() string {
+	return fmt.Sprintf("task %q: its area overlaps %q in run %q, which is still running (%s)",
+		e.Task, e.Other, e.Run, strings.Join(e.Area, ", "))
+}
+
+func (e *AreaInOtherRunError) Is(target error) bool { return target == ErrAreaInOtherRun }
 
 // hexID encodes a task ID for use in a ref, branch or folder name.
 func hexID(id string) string { return hex.EncodeToString([]byte(id)) }
@@ -84,6 +103,7 @@ var refusalTypes = []struct {
 	{ErrAlreadyLanded, ErrorTypeAlreadyLanded},
 	{ErrNoAttemptsLeft, ErrorTypeNoAttemptsLeft},
 	{ErrPlanChanged, ErrorTypePlanChanged},
+	{ErrAreaInOtherRun, ErrorTypeAreaInOtherRun},
 }
 
 // logRefusal writes the WARN record for a refusal and returns the refusal.
@@ -183,6 +203,14 @@ func StartAs(repo, run string, p *graph.Plan, id string, who Who) (worktree stri
 		}
 	}
 
+	if err := otherRunHolding(repo, run, task); err != nil {
+		var oe *AreaInOtherRunError
+		if errors.As(err, &oe) {
+			return "", refuse(err)
+		}
+		return "", err
+	}
+
 	if files, err := dirtyInArea(repo, task.Area); err != nil {
 		return "", err
 	} else if len(files) > 0 {
@@ -206,6 +234,7 @@ func StartAs(repo, run string, p *graph.Plan, id string, who Who) (worktree stri
 		Task: id, Fingerprint: task.Fingerprint, Agent: who.Agent,
 		Harness: who.Harness, Worker: who.Worker, Provider: who.Provider, Model: who.Model,
 		Worktree: worktree, Branch: branch, Attempt: attempt, State: StateClaimed,
+		Area: strings.Join(task.Area, "\n"),
 	}
 	if prev == nil {
 		err = Claim(repo, run, e)
@@ -249,6 +278,56 @@ func StartAs(repo, run string, p *graph.Plan, id string, who Who) (worktree stri
 // harness "unknown".
 func Start(repo, run string, p *graph.Plan, id, agent string) (string, error) {
 	return StartAs(repo, run, p, id, Who{Agent: agent, Harness: "unknown"})
+}
+
+// otherRunHolding looks at the claims of the repo's other runs (never the
+// run log) and returns an *AreaInOtherRunError for the first one that is
+// still running and whose recorded area overlaps the task's. A claim with no
+// area recorded can't be compared, so it is skipped.
+func otherRunHolding(repo, run string, task *graph.Planned) error {
+	out, err := Git(repo, "for-each-ref", "--format=%(refname)", "refs/mellifera/")
+	if err != nil {
+		return err
+	}
+	for _, ref := range strings.Split(out, "\n") {
+		parts := strings.Split(strings.TrimPrefix(ref, "refs/mellifera/"), "/")
+		if ref == "" || len(parts) != 2 || parts[0] == run || parts[1] == "_log" {
+			continue
+		}
+		_, last, err := tip(repo, ref)
+		if err != nil {
+			return err
+		}
+		if last == nil || last.State != StateClaimed || !areasOverlap(task.Area, splitArea(last.Area)) {
+			continue
+		}
+		return &AreaInOtherRunError{Task: task.ID, Run: parts[0], Other: last.Task, Area: splitArea(last.Area)}
+	}
+	return nil
+}
+
+// splitArea turns an Event's Area back into paths.
+func splitArea(s string) []string {
+	if s == "" {
+		return nil
+	}
+	return strings.Split(s, "\n")
+}
+
+// areasOverlap reports whether a path of one area is inside a path of the
+// other, either way round (graph's folder rule).
+func areasOverlap(a, b []string) bool {
+	for _, p := range a {
+		if graph.InArea(p, b) {
+			return true
+		}
+	}
+	for _, p := range b {
+		if graph.InArea(p, a) {
+			return true
+		}
+	}
+	return false
 }
 
 // claims counts the claimed events in a task's history.

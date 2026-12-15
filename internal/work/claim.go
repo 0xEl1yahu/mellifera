@@ -61,6 +61,10 @@ type Event struct {
 	// On a later attempt's claim: the branch the attempt before it worked
 	// on, kept so its diff stays available.
 	PreviousBranch string `json:"previous_branch,omitempty"`
+	// The task's area paths joined with "\n", on every claimed event, so
+	// another run's start can compare against it. Claims from before this
+	// field have none.
+	Area string `json:"area,omitempty"`
 }
 
 // ClaimedError says who holds a task's claim, and in what state.

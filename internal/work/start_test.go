@@ -119,7 +119,7 @@ func TestStartTask(t *testing.T) {
 	}
 	want := Event{
 		Task: "a", Fingerprint: p.Tasks[0].Fingerprint, Agent: "A", Harness: "claude-code", Worktree: wt,
-		Branch: wantBranch, Attempt: 1, State: StateClaimed,
+		Branch: wantBranch, Attempt: 1, State: StateClaimed, Area: "src",
 	}
 	if h[0] != want {
 		t.Fatalf("claim = %+v, want %+v", h[0], want)
