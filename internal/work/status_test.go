@@ -227,3 +227,25 @@ func TestRunLog(t *testing.T) {
 		t.Errorf("totals = %+v, want %+v", l.Totals, wantTotals)
 	}
 }
+
+// Totals count refusals only: a WARN cleanup-failed record isn't one.
+func TestTotalsCountRefusalsOnly(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+	for _, typ := range []ErrorType{ErrorTypeClaimed, ErrorTypeCleanupFailed} {
+		if err := AppendLog(repo, testRun, LogRecord{
+			SeverityNumber: SeverityWarn, SeverityText: "WARN", TraceID: TraceID(testRun), SpanID: TaskSpanID("a"),
+			Attributes: map[string]string{"error.type": string(typ)}, Body: string(typ),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l, err := RunLog(repo, testRun, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := l.Totals.Refusals; len(r) != 1 || r[ErrorTypeClaimed] != 1 {
+		t.Errorf("refusals = %v, want only claimed: 1", r)
+	}
+}

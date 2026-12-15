@@ -499,8 +499,6 @@ should be patched as development goes on:
   its area; each time `land` refused it, correctly. Candidates: `plan` warns
   when an area lists `x.go` but not `x_test.go`, and the instructions say to
   include the tests of everything whose behaviour changes.
-- **Totals count `cleanup-failed` as a refusal,** since every WARN record is
-  counted; it isn't one.
 
 ## Architecture
 

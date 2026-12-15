@@ -404,8 +404,8 @@ func readRecords(run, ref string, raws []rawRecord) ([]TimedRecord, []Anomaly, m
 		if v, ok := lr.Attributes["mellifera.task.run.result"]; ok && !listedResult(Result(v)) {
 			ck.add(AnomalyUnknownValue, i, "mellifera.task.run.result %q is not listed", v)
 		}
-		if lr.SeverityNumber == SeverityWarn && typ != "" {
-			refusals[typ]++
+		if lr.SeverityNumber == SeverityWarn && typ != "" && typ != ErrorTypeCleanupFailed {
+			refusals[typ]++ // a cleanup problem after a land is a WARN, but no refusal
 		}
 		recs = append(recs, TimedRecord{LogRecord: lr, Time: r.Time})
 	}
