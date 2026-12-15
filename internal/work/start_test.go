@@ -1,0 +1,324 @@
+package work
+
+import (
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/0xEl1yahu/mellifera/internal/graph"
+)
+
+// startPlan loads and computes a plan from tasks given as id, area and
+// dependencies.
+func startPlan(t *testing.T, tasks ...graph.Task) *graph.Plan {
+	t.Helper()
+	g := graph.Graph{Version: 1, Plan: "Test", Milestones: []graph.Milestone{{ID: "M1", Name: "Thin slice"}}}
+	for _, task := range tasks {
+		task.Title, task.Instructions, task.Milestone = task.ID, "Do it", "M1"
+		task.Effort, task.Intelligence, task.DoneWhen = "S", "low", []string{"true"}
+		g.Tasks = append(g.Tasks, task)
+	}
+	raw, err := json.Marshal(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := graph.Load(strings.NewReader(string(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := graph.Compute(loaded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// commitRepo is a repo with one commit holding src/a.txt.
+func commitRepo(t *testing.T) string {
+	t.Helper()
+	repo := newRepo(t)
+	write(t, repo, "src/a.txt", "a\n")
+	if _, err := Git(repo, "add", "."); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := GitWith(repo, testIdentity, "", "commit", "-q", "-m", "first"); err != nil {
+		t.Fatal(err)
+	}
+	return repo
+}
+
+func write(t *testing.T, repo, name, text string) {
+	t.Helper()
+	path := filepath.Join(repo, name)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// claimExists reports whether the task has a claim.
+func claimExists(t *testing.T, repo string, p *graph.Plan, id string) bool {
+	t.Helper()
+	h, err := History(repo, p.ID, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(h) > 0
+}
+
+func TestStartTask(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+
+	wt, err := Start(repo, p, "a", "A")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(wt, "src", "a.txt")); err != nil {
+		t.Fatalf("worktree is missing the repo's files: %v", err)
+	}
+	key := hex.EncodeToString([]byte("a"))
+	wantBranch := "mellifera-work/" + p.ID + "/" + key
+	// Not --abbrev-ref: the claim ref has the same short name, so git
+	// would print heads/<name>.
+	if got, err := Git(wt, "symbolic-ref", "HEAD"); err != nil || got != "refs/heads/"+wantBranch {
+		t.Fatalf("worktree HEAD = %q, %v; want refs/heads/%s", got, err, wantBranch)
+	}
+	if _, err := Git(repo, "rev-parse", "--verify", "refs/heads/mellifera-work/"+p.ID+"/run"); err != nil {
+		t.Fatalf("run branch missing: %v", err)
+	}
+	common, err := Git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The temporary folder may be a symlink (macOS), so compare real paths.
+	real, err := filepath.EvalSymlinks(wt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(real, filepath.Join(common, "mellifera", p.ID)+string(filepath.Separator)) {
+		t.Fatalf("worktree %q is not inside %q", real, common)
+	}
+	h, err := History(repo, p.ID, "a")
+	if err != nil || len(h) != 1 {
+		t.Fatalf("history = %+v, %v", h, err)
+	}
+	want := Event{
+		Task: "a", Fingerprint: p.Tasks[0].Fingerprint, Agent: "A", Worktree: wt,
+		Branch: wantBranch, Attempt: 1, State: StateClaimed,
+	}
+	if h[0] != want {
+		t.Fatalf("claim = %+v, want %+v", h[0], want)
+	}
+}
+
+func TestStartRefusals(t *testing.T) {
+	needGit(t)
+	deps := func() *graph.Plan {
+		return startPlan(t,
+			graph.Task{ID: "a", Area: []string{"src"}},
+			graph.Task{ID: "b", Area: []string{"lib"}, DependsOn: []string{"a"}},
+		)
+	}
+	tests := []struct {
+		name  string
+		plan  *graph.Plan
+		id    string
+		agent string
+		setup func(t *testing.T, repo string, p *graph.Plan)
+		want  error
+		check func(t *testing.T, err error)
+	}{
+		{
+			name: "unknown task", plan: deps(), id: "zzz", agent: "A", want: ErrUnknownTask,
+		},
+		{
+			name: "dependency not landed", plan: deps(), id: "b", agent: "A", want: ErrNotReady,
+			check: func(t *testing.T, err error) {
+				var ne *NotReadyError
+				if !errors.As(err, &ne) || ne.Task != "b" || ne.Dependency != "a" {
+					t.Fatalf("err = %#v, want b waiting on a", err)
+				}
+			},
+		},
+		{
+			name: "dependency claimed but not landed", plan: deps(), id: "b", agent: "A", want: ErrNotReady,
+			setup: func(t *testing.T, repo string, p *graph.Plan) {
+				if _, err := Start(repo, p, "a", "B"); err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+		{
+			name: "claimed by another agent", plan: deps(), id: "a", agent: "A", want: ErrClaimed,
+			setup: func(t *testing.T, repo string, p *graph.Plan) {
+				if _, err := Start(repo, p, "a", "B"); err != nil {
+					t.Fatal(err)
+				}
+			},
+			check: func(t *testing.T, err error) {
+				var ce *ClaimedError
+				if !errors.As(err, &ce) || ce.Agent != "B" {
+					t.Fatalf("err = %#v, want held by B", err)
+				}
+			},
+		},
+		{
+			name: "modified file in the area", plan: deps(), id: "a", agent: "A", want: ErrDirtyArea,
+			setup: func(t *testing.T, repo string, p *graph.Plan) { write(t, repo, "src/a.txt", "changed\n") },
+			check: func(t *testing.T, err error) {
+				var de *DirtyAreaError
+				if !errors.As(err, &de) || len(de.Files) != 1 || de.Files[0] != "src/a.txt" {
+					t.Fatalf("err = %#v, want src/a.txt", err)
+				}
+			},
+		},
+		{
+			name: "untracked file in the area", plan: deps(), id: "a", agent: "A", want: ErrDirtyArea,
+			setup: func(t *testing.T, repo string, p *graph.Plan) { write(t, repo, "src/deep/new.txt", "new\n") },
+			check: func(t *testing.T, err error) {
+				var de *DirtyAreaError
+				if !errors.As(err, &de) || len(de.Files) != 1 || de.Files[0] != "src/deep/new.txt" {
+					t.Fatalf("err = %#v, want src/deep/new.txt", err)
+				}
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := commitRepo(t)
+			if tt.setup != nil {
+				tt.setup(t, repo, tt.plan)
+			}
+			before := claimExists(t, repo, tt.plan, tt.id)
+			_, err := Start(repo, tt.plan, tt.id, tt.agent)
+			if !errors.Is(err, tt.want) {
+				t.Fatalf("err = %v, want %v", err, tt.want)
+			}
+			if tt.check != nil {
+				tt.check(t, err)
+			}
+			if tt.id != "zzz" && !before && claimExists(t, repo, tt.plan, tt.id) {
+				t.Fatal("a refusal left a claim behind")
+			}
+		})
+	}
+}
+
+func TestStartDependencyLanded(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := startPlan(t,
+		graph.Task{ID: "a", Area: []string{"src"}},
+		graph.Task{ID: "b", Area: []string{"lib"}, DependsOn: []string{"a"}},
+	)
+	if _, err := Start(repo, p, "b", "A"); !errors.Is(err, ErrNotReady) {
+		t.Fatalf("before landing: err = %v, want ErrNotReady", err)
+	}
+	if _, err := Start(repo, p, "a", "B"); err != nil {
+		t.Fatal(err)
+	}
+	if err := Record(repo, p.ID, "B", Event{Task: "a", State: StateLanded}); err != nil {
+		t.Fatal(err)
+	}
+	wt, err := Start(repo, p, "b", "A")
+	if err != nil {
+		t.Fatalf("after landing: %v", err)
+	}
+	if _, err := os.Stat(wt); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestStartTwice(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+
+	first, err := Start(repo, p, "a", "A")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Work in the worktree must not stop a second start.
+	write(t, first, "src/work.txt", "work\n")
+	second, err := Start(repo, p, "a", "A")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second != first {
+		t.Fatalf("second start = %q, want %q", second, first)
+	}
+	if h, err := History(repo, p.ID, "a"); err != nil || len(h) != 1 {
+		t.Fatalf("history = %+v, %v; want one event", h, err)
+	}
+}
+
+func TestStartDirtyOutsideArea(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+	write(t, repo, "docs/notes.txt", "untracked\n")
+	if _, err := Start(repo, p, "a", "A"); err != nil {
+		t.Fatalf("a change outside the area refused the start: %v", err)
+	}
+}
+
+func TestStartFromSubfolder(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+	write(t, repo, "src/a.txt", "changed\n")
+	if _, err := Start(filepath.Join(repo, "src"), p, "a", "A"); !errors.Is(err, ErrDirtyArea) {
+		t.Fatalf("err = %v, want ErrDirtyArea", err)
+	}
+}
+
+func TestStartWorktreeFails(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+
+	common, err := Git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A non-empty file where the worktree should go.
+	blocker := filepath.Join(common, "mellifera", p.ID, hex.EncodeToString([]byte("a")))
+	write(t, blocker, "", "in the way\n")
+
+	_, err = Start(repo, p, "a", "A")
+	var ge *GitError
+	if !errors.As(err, &ge) {
+		t.Fatalf("err = %v, want a *GitError", err)
+	}
+	if claimExists(t, repo, p, "a") {
+		t.Fatal("a failed start left its claim behind")
+	}
+	// Once the blocker is gone, the task can start.
+	if err := os.Remove(blocker); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Start(repo, p, "a", "A"); err != nil {
+		t.Fatalf("start after the failure: %v", err)
+	}
+}
+
+func TestStartNoCommits(t *testing.T) {
+	needGit(t)
+	repo := newRepo(t)
+	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+	_, err := Start(repo, p, "a", "A")
+	if !errors.Is(err, ErrNoCommits) {
+		t.Fatalf("err = %v, want ErrNoCommits", err)
+	}
+	if claimExists(t, repo, p, "a") {
+		t.Fatal("a refusal left a claim behind")
+	}
+}
