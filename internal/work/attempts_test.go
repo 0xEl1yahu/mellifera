@@ -84,7 +84,7 @@ func TestAttemptsAgreeOnUnknownValues(t *testing.T) {
 	if err != nil || st["a"] != graph.StatusFailed {
 		t.Errorf("Statuses: a = %v, %v; want failed", st["a"], err)
 	}
-	acts, err := NextActions(repo, testRun, p)
+	_, _, acts, err := NextActions(repo, testRun, p)
 	if err != nil {
 		t.Fatal(err)
 	}

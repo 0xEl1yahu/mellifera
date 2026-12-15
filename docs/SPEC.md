@@ -615,7 +615,12 @@ one per task that needs one, each `{task, do, why, commands}`, listed by the
 task's `priority`. `commands` are the exact `mellifera` commands, in order,
 with the run's name filled in. `why` names the state, the last `error.type`
 and the attempts, for example "check-failed, attempt 1 of 2". `done` stays as
-it is. The first row that fits a task decides its action:
+it is. Everything `next --run` prints comes from one read of each task's
+records, so a task's status, claim and action agree. Tasks are read one after
+another, not at one instant (git can't read many refs at once), so a land
+finishing mid-read can leave an earlier task's line older than a later one's:
+`next` only advises, and `start` and `land` check again for themselves. The
+first row that fits a task decides its action:
 
 | Task's state | `do` | `commands` |
 |---|---|---|

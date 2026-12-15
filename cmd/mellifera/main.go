@@ -351,14 +351,11 @@ func next(file string, st map[string]graph.TaskStatus, runName string, stdin io.
 			return refusal(stdout, "", err)
 		}
 		var infos []work.ClaimInfo
-		if st, infos, err = work.Statuses(repo, runName, p); err != nil {
+		if st, infos, actions, err = work.NextActions(repo, runName, p); err != nil {
 			return exitUsage, err
 		}
 		for _, c := range infos {
 			claims = append(claims, render.NextClaim{Task: c.Task, Agent: c.Agent, Attempt: c.Attempt, Worktree: c.Worktree})
-		}
-		if actions, err = work.NextActions(repo, runName, p); err != nil {
-			return exitUsage, err
 		}
 	} else {
 		_, planned, problems, err := loadPlan(file, stdin)

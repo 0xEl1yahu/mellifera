@@ -32,15 +32,13 @@ type Action struct {
 // NextActions works out each task's next action from the run's claims,
 // following docs/SPEC.md's actions table: the first row that fits a task
 // decides. Tasks that need nothing (landed, or waiting) are left out; the
-// rest are listed by priority. Only git itself failing is an error.
-func NextActions(repo, run string, p *graph.Plan) ([]Action, error) {
-	st, _, err := Statuses(repo, run, p)
+// rest are listed by priority. It returns the statuses and claims too, all
+// from one read of each task's records (see readRun), so they agree. Only
+// git itself failing is an error.
+func NextActions(repo, run string, p *graph.Plan) (map[string]graph.TaskStatus, []ClaimInfo, []Action, error) {
+	st, claims, chains, err := readRun(repo, run, p)
 	if err != nil {
-		return nil, err
-	}
-	repo, err = mainFolder(repo)
-	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	ready := graph.Ready(p, st)
 	skip := graph.NotRun(p.Graph, st)
@@ -49,15 +47,11 @@ func NextActions(repo, run string, p *graph.Plan) ([]Action, error) {
 	slices.SortFunc(tasks, func(a, b graph.Planned) int { return a.Priority - b.Priority })
 	var out []Action
 	for _, t := range tasks {
-		c, err := readTask(repo, t.ID, claimRef(run, t.ID))
-		if err != nil {
-			return nil, err
-		}
-		if a, ok := action(run, t, c.status, st, ready, skip, p); ok {
+		if a, ok := action(run, t, chains[t.ID].status, st, ready, skip, p); ok {
 			out = append(out, a)
 		}
 	}
-	return out, nil
+	return st, claims, out, nil
 }
 
 // action is the first row of the table that fits task t, with history h.
