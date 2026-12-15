@@ -436,6 +436,10 @@ Mellifera, by a crash, by hand, or read while agents are still writing.
   Bytes that aren't text, control codes and line breaks are escaped in JSON
   and removed from `--text`. With many records, `--text` counts refusals by
   `error.type` instead of listing each one; the JSON keeps them all.
+- **Commands that act on a claim don't guess either.** If a record in a task's
+  claim can't be read, `start`, `land` and `release` refuse it (exit 3, field
+  `claim`), naming the record and pointing at `mellifera log`; `clean` keeps
+  that task's work, even with `--force`, and says why.
 - **Mellifera never writes what it would flag.** Writers check every field
   against this spec first, and a write retried after a race never lands
   twice.
@@ -489,9 +493,6 @@ should be patched as development goes on:
   its area; each time `land` refused it, correctly. Candidates: `plan` warns
   when an area lists `x.go` but not `x_test.go`, and the instructions say to
   include the tests of everything whose behaviour changes.
-- **Only `log` and `next --run` tolerate bad records.** `start`, `land`,
-  `release` and `clean` still read claims with `History`, which fails on a
-  record that isn't valid.
 - **Unlisted values use up an attempt.** `log` treats an unlisted state,
   result or `error.type` as an error that uses the attempt, so a run can't
   retry forever. The rules above only say "treated as error"; confirm.

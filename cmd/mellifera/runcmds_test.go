@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"encoding/hex"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -250,5 +252,30 @@ func TestStartNeedsModel(t *testing.T) {
 		if code, _, _ := runRaw(append(slices.Clone(base), extra...)...); code != 2 {
 			t.Errorf("%s: exit %d, want 2", name, code)
 		}
+	}
+}
+
+// A claim with an unreadable record is refused (exit 3, field claim), with
+// a pointer to mellifera log, not failed with a parse error.
+func TestUnreadableClaimRefused(t *testing.T) {
+	file := newWorkRepo(t)
+	id := []string{"--run", "r1", "--agent", "a", "--harness", "h"}
+	if code, _, stderr := runRaw(append([]string{"start", file, "T1"}, id...)...); code != 0 {
+		t.Fatalf("start: exit %d, %s", code, stderr)
+	}
+	ref := "refs/mellifera/r1/" + hex.EncodeToString([]byte("T1"))
+	git := func(args ...string) string {
+		out, err := exec.Command("git", args...).Output()
+		if err != nil {
+			t.Fatalf("git %v: %v", args, err)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	tip := git("rev-parse", ref)
+	bad := git("-c", "user.name=t", "-c", "user.email=t@t", "commit-tree", git("rev-parse", tip+"^{tree}"), "-p", tip, "-m", "{oops")
+	git("update-ref", ref, bad)
+	code, out, _ := runRaw(append([]string{"land", file, "T1"}, id...)...)
+	if code != 3 || !strings.Contains(out, `"field": "claim"`) || !strings.Contains(out, "mellifera log") {
+		t.Errorf("land: exit %d, %s; want exit 3, field claim, pointing at mellifera log", code, out)
 	}
 }

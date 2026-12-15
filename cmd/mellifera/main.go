@@ -409,6 +409,7 @@ var refusals = []struct {
 	{work.ErrNotHolder, "claim"},
 	{work.ErrNotClaimed, "claim"},
 	{work.ErrNoAttemptsLeft, "claim"},
+	{work.ErrUnreadableClaim, "claim"},
 	{work.ErrPlanChanged, "fingerprint"},
 	{work.ErrWrongBranch, "branch"},
 	{work.ErrRunBranchCheckedOut, "branch"},
