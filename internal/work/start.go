@@ -114,6 +114,18 @@ func StartAs(repo, run string, p *graph.Plan, id string, who Who) (worktree stri
 		return h[n-1].Worktree, nil
 	}
 
+	// After an attempt ended (failed or released), any session may start
+	// the next one, unless both are used up.
+	var prev *Event
+	attempt := 1
+	if n := len(h); n > 0 && (h[n-1].State == StateFailed || h[n-1].State == StateReleased) {
+		used := usedAttempts(h)
+		if used >= maxAttempts {
+			return "", fmt.Errorf("%w: %q has used %d of %d", ErrNoAttemptsLeft, id, used, maxAttempts)
+		}
+		prev, attempt = &h[n-1], used+1
+	}
+
 	for _, dep := range task.DependsOn {
 		h, err := History(repo, run, dep)
 		if err != nil {
@@ -132,16 +144,28 @@ func StartAs(repo, run string, p *graph.Plan, id string, who Who) (worktree stri
 
 	// Worktrees live in .mellifera/ at the repo's root: inside .git, many
 	// test tools skip them, so checks there would find nothing to run.
+	// Each claim after the first gets a fresh worktree and branch, numbered
+	// by claim, since an attempt that wasn't used up is claimed again under
+	// the same number. The old branch keeps the earlier claim's work.
 	key := hexID(id)
+	if prev != nil {
+		key = fmt.Sprintf("%s-%d", key, claims(h)+1)
+	}
 	worktree = filepath.Join(repo, worktreeDir, run, key)
 	runRef := "refs/heads/mellifera-work/" + run + "/run"
 	branch := "mellifera-work/" + run + "/" + key
 
-	err = Claim(repo, run, Event{
+	e := Event{
 		Task: id, Fingerprint: task.Fingerprint, Agent: who.Agent,
 		Harness: who.Harness, Worker: who.Worker, Provider: who.Provider, Model: who.Model,
-		Worktree: worktree, Branch: branch, Attempt: 1, State: StateClaimed,
-	})
+		Worktree: worktree, Branch: branch, Attempt: attempt, State: StateClaimed,
+	}
+	if prev == nil {
+		err = Claim(repo, run, e)
+	} else {
+		e.PreviousBranch = prev.Branch
+		err = Reclaim(repo, run, *prev, e)
+	}
 	if errors.Is(err, ErrAlreadyHeld) {
 		// Another start by this agent got in first and is making the
 		// worktree: its claim isn't ours to undo, and the path is the same.
@@ -180,13 +204,32 @@ func Start(repo, run string, p *graph.Plan, id, agent string) (string, error) {
 	return StartAs(repo, run, p, id, Who{Agent: agent, Harness: "unknown"})
 }
 
-// dropClaim deletes the task's claim after a failed start, and returns cause
-// (joined with the cleanup's own error, if that failed too).
+// claims counts the claimed events in a task's history.
+func claims(h []Event) int {
+	n := 0
+	for _, e := range h {
+		if e.State == StateClaimed {
+			n++
+		}
+	}
+	return n
+}
+
+// dropClaim undoes the claimed event a failed start just added: it moves the
+// claim back to the event before it, or deletes a claim that had none. It
+// returns cause (joined with the cleanup's own error, if that failed too).
 func dropClaim(repo, run, task string, cause error) error {
 	ref := claimRef(run, task)
 	commit, _, err := tip(repo, ref)
 	if err == nil && commit != "" {
-		_, err = Git(repo, "update-ref", "-d", ref, commit)
+		var parent string
+		if parent, err = Git(repo, "log", "-1", "--format=%P", commit); err == nil {
+			if parent != "" {
+				_, err = Git(repo, "update-ref", ref, parent, commit)
+			} else {
+				_, err = Git(repo, "update-ref", "-d", ref, commit)
+			}
+		}
 	}
 	if err != nil {
 		return errors.Join(cause, fmt.Errorf("removing the claim: %w", err))
