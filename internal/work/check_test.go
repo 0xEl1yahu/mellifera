@@ -81,3 +81,15 @@ func TestRunChecksCannotRun(t *testing.T) {
 		t.Errorf("got %v, want an error wrapping fs.ErrNotExist", err)
 	}
 }
+
+// A check killed by a signal (a crash, an out-of-memory kill) failed: it must
+// be reported like any other failing check, with its output and the signal.
+func TestRunChecksKilled(t *testing.T) {
+	f, err := RunChecks(t.TempDir(), []string{"echo before; kill -KILL $$"})
+	if err != nil {
+		t.Fatalf("err = %v, want a CheckFailure", err)
+	}
+	if f == nil || f.ExitCode != 128+9 || !strings.Contains(f.Output, "before") || !strings.Contains(f.Output, "signal") {
+		t.Fatalf("failure = %+v, want exit 137 with the output and the signal", f)
+	}
+}

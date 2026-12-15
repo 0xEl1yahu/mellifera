@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"syscall"
 )
 
 // MaxCheckOutput is how much of a failing command's output is kept: the last
@@ -33,8 +34,15 @@ func RunChecks(dir string, commands []string) (*CheckFailure, error) {
 			continue
 		}
 		var exit *exec.ExitError
-		if errors.As(err, &exit) && exit.ExitCode() >= 0 {
-			return &CheckFailure{Command: command, ExitCode: exit.ExitCode(), Output: string(tail.last())}, nil
+		if errors.As(err, &exit) {
+			f := &CheckFailure{Command: command, ExitCode: exit.ExitCode(), Output: string(tail.last())}
+			// A command killed by a signal (a crash, an out-of-memory kill)
+			// failed too. Report it the way a shell would: 128 + the signal.
+			if ws, ok := exit.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+				f.ExitCode = 128 + int(ws.Signal())
+				f.Output += fmt.Sprintf("\n(killed by signal %d: %v)\n", int(ws.Signal()), ws.Signal())
+			}
+			return f, nil
 		}
 		return nil, fmt.Errorf("run %q in %s: %w", command, dir, err)
 	}
