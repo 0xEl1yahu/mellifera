@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -198,5 +199,205 @@ func TestNextCannotWrite(t *testing.T) {
 	var stderr bytes.Buffer
 	if code := run([]string{"next", fixture}, strings.NewReader(""), fullDisk{}, &stderr); code != 2 || !strings.Contains(stderr.String(), "disk full") {
 		t.Errorf("exit code %d, stderr %q", code, stderr.String())
+	}
+}
+
+const workPlan = `{"version":1,"plan":"Greet people","milestones":[{"id":"M1","name":"Greeter"}],"tasks":[
+	{"id":"T1","title":"Say hello","instructions":"Do it","milestone":"M1","effort":"S","intelligence":"low","area":["src/"],"done_when":["test -f src/hello.txt"]},
+	{"id":"T2","title":"Say bye","instructions":"Do it","milestone":"M1","effort":"S","intelligence":"low","depends_on":["T1"],"area":["bye/"],"done_when":["true"]}]}`
+
+// newWorkRepo makes a git repo with one commit, a plan file in a separate
+// folder, and makes the repo the current directory.
+func newWorkRepo(t *testing.T) (planFile string) {
+	t.Helper()
+	for k, v := range map[string]string{
+		"GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@example.com",
+		"GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": "t@example.com",
+	} {
+		t.Setenv(k, v)
+	}
+	repo := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"commit", "-q", "--allow-empty", "-m", "first"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = repo
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	planFile = filepath.Join(t.TempDir(), "plan.json")
+	if err := os.WriteFile(planFile, []byte(workPlan), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(repo)
+	return planFile
+}
+
+type workOut struct {
+	OK       bool   `json:"ok"`
+	Task     string `json:"task"`
+	Worktree string `json:"worktree"`
+	Branch   string `json:"branch"`
+	Landed   bool   `json:"landed"`
+	Errors   []struct {
+		Task, Field, Problem string
+	} `json:"errors"`
+}
+
+func runWork(t *testing.T, args ...string) (int, workOut, string) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	code := run(args, strings.NewReader(""), &stdout, &stderr)
+	var out workOut
+	if stdout.Len() > 0 {
+		if err := json.Unmarshal(stdout.Bytes(), &out); err != nil {
+			t.Fatalf("stdout isn't JSON: %v\n%s", err, stdout.String())
+		}
+	}
+	return code, out, stderr.String()
+}
+
+func TestStartAndLand(t *testing.T) {
+	file := newWorkRepo(t)
+
+	code, out, stderr := runWork(t, "start", file, "T1", "--agent", "a")
+	if code != 0 || !out.OK || out.Task != "T1" || out.Worktree == "" || out.Branch == "" {
+		t.Fatalf("start: code %d, %+v, stderr %q", code, out, stderr)
+	}
+
+	// Another agent can't take the task; neither can anyone start T2 yet.
+	code, out2, _ := runWork(t, "start", "--agent", "b", file, "T1")
+	if code != 3 || out2.OK || len(out2.Errors) != 1 || out2.Errors[0].Field != "claim" || out2.Errors[0].Task != "T1" {
+		t.Errorf("second start: code %d, %+v", code, out2)
+	}
+	code, out2, _ = runWork(t, "start", file, "T2", "--agent", "a")
+	if code != 3 || len(out2.Errors) != 1 || out2.Errors[0].Field != "depends_on" {
+		t.Errorf("start T2: code %d, %+v", code, out2)
+	}
+
+	// Someone else can't land it.
+	code, out2, _ = runWork(t, "land", file, "T1", "--agent", "b")
+	if code != 3 || len(out2.Errors) != 1 || out2.Errors[0].Field != "claim" {
+		t.Errorf("land by another agent: code %d, %+v", code, out2)
+	}
+
+	if err := os.MkdirAll(filepath.Join(out.Worktree, "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(out.Worktree, "src", "hello.txt"), []byte("hi\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, landed, stderr := runWork(t, "land", file, "T1", "--agent", "a")
+	if code != 0 || !landed.OK || !landed.Landed || landed.Task != "T1" {
+		t.Fatalf("land: code %d, %+v, stderr %q", code, landed, stderr)
+	}
+
+	// The run branch has the file, and the plan hash is in the branch name.
+	run := strings.TrimSuffix(out.Branch, out.Branch[strings.LastIndex(out.Branch, "/")+1:]) + "run"
+	show, err := exec.Command("git", "show", run+":src/hello.txt").CombinedOutput()
+	if err != nil || string(show) != "hi\n" {
+		t.Errorf("git show %s: %v, %q", run, err, show)
+	}
+
+	// T1 landed, so T2 can start; T1 is no longer open to another agent.
+	if code, o, _ := runWork(t, "start", file, "T2", "--agent", "b"); code != 0 || !o.OK {
+		t.Errorf("start T2 after T1 landed: code %d, %+v", code, o)
+	}
+	code, out2, _ = runWork(t, "start", file, "T1", "--agent", "b")
+	if code != 3 || len(out2.Errors) != 1 || out2.Errors[0].Field != "claim" {
+		t.Errorf("start of a landed task: code %d, %+v", code, out2)
+	}
+}
+
+func TestLandCheckFails(t *testing.T) {
+	file := newWorkRepo(t)
+	if code, _, stderr := runWork(t, "start", file, "T1", "--agent", "a"); code != 0 {
+		t.Fatalf("start: code %d, %s", code, stderr)
+	}
+	code, out, _ := runWork(t, "land", file, "T1", "--agent", "a")
+	if code != 3 || len(out.Errors) != 1 || out.Errors[0].Field != "done_when" {
+		t.Errorf("land with nothing done: code %d, %+v", code, out)
+	}
+	// The failure is recorded: the claim is over until it's released.
+	code, out, _ = runWork(t, "land", file, "T1", "--agent", "a")
+	if code != 3 || len(out.Errors) != 1 || out.Errors[0].Field != "claim" {
+		t.Errorf("land again: code %d, %+v", code, out)
+	}
+}
+
+func TestWorkRefusalsAndErrors(t *testing.T) {
+	file := newWorkRepo(t)
+	bad := strings.Replace(workPlan, `"S"`, `"XL"`, 1)
+	tests := []struct {
+		name   string
+		args   []string
+		stdin  string
+		code   int
+		field  string // for exit 3
+		stdout string
+		stderr string
+	}{
+		{"unknown task", []string{"start", file, "T9", "--agent", "a"}, "", 3, "id", "", ""},
+		{"unknown task on land", []string{"land", file, "T9", "--agent", "a"}, "", 3, "id", "", ""},
+		{"land before start", []string{"land", file, "T1", "--agent", "a"}, "", 3, "claim", "", ""},
+		{"not ready", []string{"start", file, "T2", "--agent", "a"}, "", 3, "depends_on", "", ""},
+		{"plan from stdin", []string{"start", "-", "T9", "--agent", "a"}, workPlan, 3, "id", "", ""},
+		{"invalid plan", []string{"start", "-", "T1", "--agent", "a"}, bad, 1, "", `"ok": false`, ""},
+		{"no such file", []string{"land", file + ".nope", "T1", "--agent", "a"}, "", 2, "", "", "plan.json.nope"},
+		{"no agent", []string{"start", file, "T1"}, "", 2, "", "", "--agent"},
+		{"agent with no name", []string{"start", file, "T1", "--agent"}, "", 2, "", "", "--agent needs"},
+		{"agent followed by a flag", []string{"start", file, "T1", "--agent", "--x"}, "", 2, "", "", "--agent needs"},
+		{"empty agent", []string{"start", file, "T1", "--agent", ""}, "", 2, "", "", "--agent needs"},
+		{"agent twice", []string{"start", file, "T1", "--agent", "a", "--agent", "b"}, "", 2, "", "", "--agent given twice"},
+		{"no file or ID", []string{"land", "--agent", "a"}, "", 2, "", "", "needs a file and a task ID"},
+		{"no ID", []string{"land", file, "--agent", "a"}, "", 2, "", "", "needs a file and a task ID"},
+		{"extra argument", []string{"land", file, "T1", "T2", "--agent", "a"}, "", 2, "", "", "takes a file and one task ID"},
+		{"unknown flag", []string{"start", file, "T1", "--agent", "a", "--force"}, "", 2, "", "", `unknown flag "--force"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			code := run(tt.args, strings.NewReader(tt.stdin), &stdout, &stderr)
+			if code != tt.code {
+				t.Fatalf("exit code = %d, want %d\n%s%s", code, tt.code, stdout.String(), stderr.String())
+			}
+			if tt.code == 3 {
+				var out workOut
+				if err := json.Unmarshal(stdout.Bytes(), &out); err != nil {
+					t.Fatalf("stdout isn't JSON: %v", err)
+				}
+				if out.OK || len(out.Errors) != 1 || out.Errors[0].Field != tt.field || out.Errors[0].Problem == "" || out.Errors[0].Task != tt.args[2] {
+					t.Errorf("got %+v, want one error in field %q", out, tt.field)
+				}
+			}
+			if tt.stdout != "" && !strings.Contains(stdout.String(), tt.stdout) {
+				t.Errorf("stdout = %q, want %q in it", stdout.String(), tt.stdout)
+			}
+			if tt.stderr != "" && !strings.Contains(stderr.String(), tt.stderr) {
+				t.Errorf("stderr = %q, want %q in it", stderr.String(), tt.stderr)
+			}
+			if tt.code == 2 && stdout.Len() != 0 {
+				t.Errorf("stdout = %q, want nothing", stdout.String())
+			}
+		})
+	}
+}
+
+func TestWorkOutsideARepo(t *testing.T) {
+	file := newWorkRepo(t)
+	t.Chdir(t.TempDir())
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(os.TempDir()))
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"start", file, "T1", "--agent", "a"}, strings.NewReader(""), &stdout, &stderr); code != 2 || stdout.Len() != 0 || stderr.Len() == 0 {
+		t.Errorf("exit code %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+	}
+}
+
+func TestWorkHelp(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	run([]string{"help"}, strings.NewReader(""), &stdout, &stderr)
+	for _, want := range []string{"mellifera start FILE ID --agent NAME", "mellifera land FILE ID --agent NAME", "3 refused"} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Errorf("help lacks %q", want)
+		}
 	}
 }
