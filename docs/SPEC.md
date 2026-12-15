@@ -456,7 +456,14 @@ Mellifera, by a crash, by hand, or read while agents are still writing.
 - **Commands that act on a claim don't guess either.** If a record in a task's
   claim can't be read, `start`, `land` and `release` refuse it (exit 3, field
   `claim`), naming the record and pointing at `mellifera log`; `clean` keeps
-  that task's work, even with `--force`, and says why.
+  that task's work, even with `--force`, and says why. In another run, an
+  unreadable claim can't be compared, so `start` refuses as for any claim that
+  may overlap (`area-in-other-run`), naming that run and how to end it.
+- **Ending an unreadable claim is explicit:** `release --force` in its run.
+  It appends a release after the claim's last record, so every record is kept,
+  the unreadable one too, writes the INFO `forced` record, and leaves the
+  worktree for `clean`. That task still can't be started again in its run,
+  since its history can't be read whole; other runs can start again.
 - **Mellifera never writes what it would flag.** Writers check every field
   against this spec first, and a write retried after a race never lands
   twice.

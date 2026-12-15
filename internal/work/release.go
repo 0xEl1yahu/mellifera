@@ -59,6 +59,9 @@ func Release(repo, run string, p *graph.Plan, id string, who Who, reason ErrorTy
 	defer unlock()
 
 	h, err := History(repo, run, id)
+	if errors.Is(err, ErrUnreadableClaim) && force {
+		return endUnreadable(repo, run, id, who, reason, result, errText)
+	}
 	if err != nil {
 		return err
 	}
@@ -113,6 +116,69 @@ func Release(repo, run string, p *graph.Plan, id string, who Who, reason ErrorTy
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// endUnreadable ends a claim that has a record that can't be read, which
+// only release --force does: it can't tell who holds the claim. It appends
+// the release after the chain's last record, so every record is kept, the
+// unreadable one too, and writes the INFO forced record. The worktree stays
+// for clean, which keeps an unreadable claim's work.
+func endUnreadable(repo, run, id string, who Who, reason ErrorType, result Result, errText string) error {
+	ref := claimRef(run, id)
+	switch _, last, err := tip(repo, ref); {
+	case errors.Is(err, ErrUnreadableClaim): // the claim's state can't be read: end it
+	case err != nil:
+		return err
+	case last.State == StateLanded:
+		return fmt.Errorf("%w: %q", ErrAlreadyLanded, id)
+	case last.State != StateClaimed:
+		return fmt.Errorf("%w: %q", ErrNotClaimed, id)
+	}
+	raws, bad, err := readRaw(repo, ref)
+	if err != nil {
+		return err
+	}
+	if bad != "" {
+		return fmt.Errorf("%w: %s: %s", ErrUnreadableClaim, ref, bad) // not a chain to append to
+	}
+	// The release carries what the last readable event says about the
+	// attempt: its number, worktree and branch.
+	e := Event{Attempt: 1}
+	if c := readEvents(id, ref, raws); len(c.shown) > 0 {
+		e = c.shown[len(c.shown)-1].Event
+	}
+	e.Task, e.Agent, e.State = id, who.Agent, StateReleased
+	for _, f := range []struct {
+		to   *string
+		from string
+	}{
+		{&e.Harness, who.Harness}, {&e.Worker, who.Worker}, {&e.Provider, who.Provider}, {&e.Model, who.Model},
+	} {
+		if f.from != "" {
+			*f.to = f.from
+		}
+	}
+	e.Reason, e.ErrorType, e.Result, e.Error = string(reason), reason, result, errText
+	old, err := refTip(repo, ref)
+	if err != nil {
+		return err
+	}
+	commit, err := writeEvent(repo, e, old)
+	if err != nil {
+		return err
+	}
+	if _, err := Git(repo, "update-ref", ref, commit, old); err != nil {
+		return &movedError{task: id}
+	}
+	attrs := map[string]string{"error.type": string(ErrorTypeForced), "gen_ai.agent.id": who.Agent}
+	if who.Harness != "" {
+		attrs["gen_ai.agent.name"] = who.Harness
+	}
+	return AppendLog(repo, run, LogRecord{
+		SeverityNumber: SeverityInfo, SeverityText: "INFO",
+		TraceID: TraceID(run), SpanID: SpanID(id, e.Attempt), Attributes: attrs,
+		Body: fmt.Sprintf("unreadable claim on %q ended by %s; every record is kept", id, who.Agent),
+	})
 }
 
 // Attempts: the first try and the one retry.

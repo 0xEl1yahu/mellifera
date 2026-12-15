@@ -2,8 +2,10 @@ package work
 
 import (
 	"errors"
+	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/0xEl1yahu/mellifera/internal/graph"
 )
@@ -81,5 +83,54 @@ func TestOtherRunUnknownArea(t *testing.T) {
 	_, err := Start(repo, testRun, p, "a", who("A"))
 	if !errors.Is(err, ErrAreaInOtherRun) || !strings.Contains(err.Error(), "not recorded") {
 		t.Errorf("err = %v; want ErrAreaInOtherRun saying the other area isn't recorded", err)
+	}
+}
+
+// An unreadable claim in another run can't be compared, so it blocks start
+// like any claim that may overlap, naming the run and how to recover. The
+// recovery is explicit, release --force in that run, and it keeps every
+// record: it appends a release after the unreadable one, then start goes on.
+func TestOtherRunUnreadableClaim(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	theirs := startPlan(t, graph.Task{ID: "x", Area: []string{"src"}})
+	wt, err := Start(repo, "other", theirs, "x", who("B"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := claimRef("other", "x")
+	WriteRaw(t, repo, ref, RawCommit{Msg: "{oops", Time: time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)})
+	mine := startPlan(t, graph.Task{ID: "y", Area: []string{"src/y"}})
+
+	_, err = Start(repo, testRun, mine, "y", who("A"))
+	var ae *AreaInOtherRunError
+	if !errors.Is(err, ErrAreaInOtherRun) || !errors.As(err, &ae) || ae.Run != "other" || ae.Other != "x" ||
+		!strings.Contains(err.Error(), "release x --run other --force") {
+		t.Fatalf("start beside an unreadable claim = %v, want area-in-other-run naming run other and the release", err)
+	}
+	if err := Release(repo, "other", theirs, "x", who("A"), ErrorTypeReleased, "", false); !errors.Is(err, ErrUnreadableClaim) {
+		t.Errorf("release without --force = %v, want ErrUnreadableClaim", err)
+	}
+	if err := Release(repo, "other", theirs, "x", who("A"), ErrorTypeReleased, "", true); err != nil {
+		t.Fatalf("release --force = %v", err)
+	}
+	if err := Release(repo, "other", theirs, "x", who("A"), ErrorTypeReleased, "", true); !errors.Is(err, ErrNotClaimed) {
+		t.Errorf("a second release --force = %v, want ErrNotClaimed", err)
+	}
+	if _, err := Start(repo, testRun, mine, "y", who("A")); err != nil {
+		t.Errorf("start after the release = %v", err)
+	}
+
+	// Every record is kept: claimed, the unreadable one, then the release.
+	raws, _, err := readRaw(repo, ref)
+	if err != nil || len(raws) != 3 || raws[1].Msg != "{oops" {
+		t.Fatalf("records = %+v, %v; want 3 with the unreadable one kept", raws, err)
+	}
+	c := readEvents("x", ref, raws)
+	if n := len(c.shown); n != 2 || c.shown[1].State != StateReleased || c.shown[1].Agent != "A" || c.shown[1].Worktree != wt {
+		t.Errorf("readable events = %+v; want the claim, then a release by A naming its worktree", c.shown)
+	}
+	if _, err := os.Stat(wt); err != nil {
+		t.Errorf("the worktree was removed: %v", err)
 	}
 }
