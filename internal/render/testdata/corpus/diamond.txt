@@ -1,0 +1,16 @@
+Diamond
+4 tasks in 3 waves. Critical path: A → C → D
+Waves show what can run side by side. During the run, each task starts as soon
+as what it needs has passed, so some may start earlier.
+
+WAVE  TASK  TITLE  MILESTONE  EFFORT  INTELLIGENCE  NEEDS
+1     A     t A    M1         S       low           –
+2     C     t C    M1         L       low           A
+2     B     t B    M1         M       low           A
+3     D     t D    M1         S       low           B, C
+
+Milestones
+  M1  milestone M1
+
+Warnings
+  C  large task in the first milestone (M1): the thin slice should be small

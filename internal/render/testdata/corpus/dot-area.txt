@@ -1,0 +1,16 @@
+Dot area
+3 tasks in 2 waves. Critical path: A → B
+Waves show what can run side by side. During the run, each task starts as soon
+as what it needs has passed, so some may start earlier.
+
+WAVE  TASK  TITLE  MILESTONE  EFFORT  INTELLIGENCE  NEEDS
+1     A     t A    M1         S       low           –
+2     B     t B    M1         S       low           –
+2     C     t C    M1         S       low           –
+
+Milestones
+  M1  milestone M1
+
+Warnings
+  B  moved from wave 1 to wave 2: shares a/ with A
+  C  moved from wave 1 to wave 2: shares b/ with A

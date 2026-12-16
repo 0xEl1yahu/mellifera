@@ -1,0 +1,147 @@
+{
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_d22566c1ed69",
+  "plan": "Go files",
+  "critical_path": [
+    "A",
+    "D"
+  ],
+  "waves": [
+    [
+      "A",
+      "B",
+      "C",
+      "E"
+    ],
+    [
+      "D"
+    ]
+  ],
+  "warnings": [
+    {
+      "task": "A",
+      "field": "area",
+      "problem": "lists pkg/a.go but not pkg/a_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "D",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 2: shares pkg/ with A, B, C"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "A",
+      "fingerprint": "tk_879560c9c773",
+      "title": "t A",
+      "instructions": "do A",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/a.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 1,
+      "priority": 1,
+      "on_critical_path": true
+    },
+    {
+      "id": "B",
+      "fingerprint": "tk_81ac6ee65e8c",
+      "title": "t B",
+      "instructions": "do B",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/b.go",
+        "pkg/b_test.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 1,
+      "priority": 2,
+      "on_critical_path": false
+    },
+    {
+      "id": "C",
+      "fingerprint": "tk_2ae198d960da",
+      "title": "t C",
+      "instructions": "do C",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/c_test.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 1,
+      "priority": 3,
+      "on_critical_path": false
+    },
+    {
+      "id": "D",
+      "fingerprint": "tk_3e4438173ba4",
+      "title": "t D",
+      "instructions": "do D",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 2,
+      "priority": 4,
+      "on_critical_path": true
+    },
+    {
+      "id": "E",
+      "fingerprint": "tk_c17c1f6340ac",
+      "title": "t E",
+      "instructions": "do E",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "other/e.go",
+        "other/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 1,
+      "priority": 5,
+      "on_critical_path": false
+    }
+  ]
+}

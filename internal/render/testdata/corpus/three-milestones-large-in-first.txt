@@ -1,0 +1,20 @@
+Milestones
+6 tasks in 3 waves. Critical path: A → C → E
+Waves show what can run side by side. During the run, each task starts as soon
+as what it needs has passed, so some may start earlier.
+
+WAVE  TASK  TITLE  MILESTONE  EFFORT  INTELLIGENCE  NEEDS
+1     A     t A    M1         L       low           –
+1     B     t B    M1         S       low           –
+1     F     t F    M3         L       low           –
+2     D     t D    M2         M       low           B
+2     C     t C    M2         S       low           A
+3     E     t E    M3         S       low           C, D
+
+Milestones
+  M1  milestone M1
+  M2  milestone M2
+  M3  milestone M3
+
+Warnings
+  A  large task in the first milestone (M1): the thin slice should be small

@@ -1,0 +1,11 @@
+{
+  "ok": false,
+  "errors": [
+    {
+      "task": "A",
+      "field": "depends_on",
+      "problem": "cycle: A → B → A (each depends on the next)"
+    }
+  ],
+  "warnings": []
+}

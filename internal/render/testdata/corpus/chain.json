@@ -1,0 +1,104 @@
+{
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_f8c2e9ee5563",
+  "plan": "Chain",
+  "critical_path": [
+    "A",
+    "B",
+    "C"
+  ],
+  "waves": [
+    [
+      "A"
+    ],
+    [
+      "B"
+    ],
+    [
+      "C"
+    ]
+  ],
+  "warnings": [],
+  "tasks": [
+    {
+      "id": "A",
+      "fingerprint": "tk_44b77e4c1703",
+      "title": "t A",
+      "instructions": "do A",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "a/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [
+        "B"
+      ],
+      "leads_to": [
+        "B",
+        "C"
+      ],
+      "wave": 1,
+      "priority": 1,
+      "on_critical_path": true
+    },
+    {
+      "id": "B",
+      "fingerprint": "tk_e10199118a38",
+      "title": "t B",
+      "instructions": "do B",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "b/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "A"
+      ],
+      "blocks": [
+        "C"
+      ],
+      "leads_to": [
+        "C"
+      ],
+      "wave": 2,
+      "priority": 2,
+      "on_critical_path": true
+    },
+    {
+      "id": "C",
+      "fingerprint": "tk_541a18a4074b",
+      "title": "t C",
+      "instructions": "do C",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "c/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "B"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 3,
+      "priority": 3,
+      "on_critical_path": true
+    }
+  ]
+}

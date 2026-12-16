@@ -1,0 +1,125 @@
+{
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_7242efbccbc8",
+  "plan": "Kept out twice",
+  "critical_path": [
+    "A",
+    "B",
+    "C"
+  ],
+  "waves": [
+    [
+      "A",
+      "D"
+    ],
+    [
+      "B"
+    ],
+    [
+      "C"
+    ]
+  ],
+  "warnings": [
+    {
+      "task": "B",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 2: shares x/ with A"
+    },
+    {
+      "task": "C",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 3: shares x/ with A, B"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "A",
+      "fingerprint": "tk_68f93d3ff993",
+      "title": "t A",
+      "instructions": "do A",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "x/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 1,
+      "priority": 1,
+      "on_critical_path": true
+    },
+    {
+      "id": "B",
+      "fingerprint": "tk_5eec4ca39269",
+      "title": "t B",
+      "instructions": "do B",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "x/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 2,
+      "priority": 2,
+      "on_critical_path": true
+    },
+    {
+      "id": "C",
+      "fingerprint": "tk_ec949330df51",
+      "title": "t C",
+      "instructions": "do C",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "x/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 3,
+      "priority": 3,
+      "on_critical_path": true
+    },
+    {
+      "id": "D",
+      "fingerprint": "tk_2e5186c8ca9d",
+      "title": "t D",
+      "instructions": "do D",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "w/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 1,
+      "priority": 4,
+      "on_critical_path": false
+    }
+  ]
+}

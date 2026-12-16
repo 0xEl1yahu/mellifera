@@ -1,0 +1,24 @@
+Generated 5
+5 tasks in 4 waves. Critical path: T1 → T2 → T3 → T5
+Waves show what can run side by side. During the run, each task starts as soon
+as what it needs has passed, so some may start earlier.
+
+WAVE  TASK  TITLE  MILESTONE  EFFORT  INTELLIGENCE  NEEDS
+1     T1    t T1   M1         M       low           –
+2     T2    t T2   M2         L       low           T1
+3     T3    t T3   M2         M       low           T1, T2
+3     T4    t T4   M3         S       low           –
+4     T5    t T5   M1         L       low           T3
+
+Milestones
+  M1  milestone M1
+  M2  milestone M2
+  M3  milestone M3
+
+Warnings
+  T2  lists web/c/f0.go but not web/c/f0_test.go: changing a file usually changes its tests
+  T3  lists docs/f1.go but not docs/f1_test.go: changing a file usually changes its tests
+  T3  lists docs/f0.go but not docs/f0_test.go: changing a file usually changes its tests
+  T4  moved from wave 1 to wave 3: shares internal/f/f0.go with T1; pkg/ with T2
+  T4  lists internal/f/f0.go but not internal/f/f0_test.go: changing a file usually changes its tests
+  T5  large task in the first milestone (M1): the thin slice should be small
