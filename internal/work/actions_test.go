@@ -285,7 +285,10 @@ func TestNextActionsOrder(t *testing.T) {
 			t.Fatalf("actions %v not in priority order %v", ids, prio)
 		}
 	}
-	ready := graph.Ready(p, nil)
+	ready, _, _, _, err := Evaluate(p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !reflect.DeepEqual(ids, ready) {
 		t.Fatalf("actions for %v, want the ready tasks %v", ids, ready)
 	}

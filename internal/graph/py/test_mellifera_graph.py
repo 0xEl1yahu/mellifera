@@ -1,4 +1,5 @@
-"""Tests for mellifera_graph.py. Go's internal/graph is the reference.
+"""Tests for mellifera_graph.py. The corpus goldens, frozen from Go's
+scoring before it was deleted, are the reference.
 
 Run from the repo root:
     python3 -I -B -m unittest discover -s internal/graph/py -p 'test_*.py'

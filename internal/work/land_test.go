@@ -32,7 +32,7 @@ func landPlan(t *testing.T, tasks ...graph.Task) *graph.Plan {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := graph.Compute(loaded)
+	p, err := Analyze(loaded)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -520,7 +520,7 @@ func TestLandAfterPlanEdit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	edited, err := graph.Compute(loaded)
+	edited, err := Analyze(loaded)
 	if err != nil {
 		t.Fatal(err)
 	}

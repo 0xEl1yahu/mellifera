@@ -1,19 +1,21 @@
-package graph
+package work
 
 import (
 	"fmt"
 	"math/rand"
 	"slices"
 	"testing"
+
+	"github.com/0xEl1yahu/mellifera/internal/graph"
 )
 
 // benchPlan is a made-up plan of n tasks, each depending on up to three
 // earlier ones, spread over 20 areas.
-func benchPlan(b *testing.B, n int) *Graph {
+func benchPlan(n int) *graph.Graph {
 	rnd := rand.New(rand.NewSource(1))
-	g := Graph{Version: 1, Plan: "Bench", Milestones: []Milestone{{ID: "M1", Name: "m"}, {ID: "M2", Name: "m"}}}
+	g := graph.Graph{Version: 1, Plan: "Bench", Milestones: []graph.Milestone{{ID: "M1", Name: "m"}, {ID: "M2", Name: "m"}}}
 	for i := range n {
-		t := Task{ID: fmt.Sprintf("T%d", i), Title: "t", Instructions: "i", Milestone: fmt.Sprintf("M%d", 1+rnd.Intn(2)),
+		t := graph.Task{ID: fmt.Sprintf("T%d", i), Title: "t", Instructions: "i", Milestone: fmt.Sprintf("M%d", 1+rnd.Intn(2)),
 			Effort: string("SML"[rnd.Intn(3)]), Intelligence: "low", DoneWhen: []string{"true"},
 			Area: []string{fmt.Sprintf("a%d/", rnd.Intn(20))}}
 		for range rnd.Intn(4) {
@@ -28,12 +30,13 @@ func benchPlan(b *testing.B, n int) *Graph {
 	return &g
 }
 
-func BenchmarkCompute(b *testing.B) {
+// BenchmarkAnalyze times one worker call, interpreter start included.
+func BenchmarkAnalyze(b *testing.B) {
 	for _, n := range []int{50, 500, 2000} {
-		g := benchPlan(b, n)
+		g := benchPlan(n)
 		b.Run(fmt.Sprint(n), func(b *testing.B) {
 			for b.Loop() {
-				if _, err := Compute(g); err != nil {
+				if _, err := Analyze(g); err != nil {
 					b.Fatal(err)
 				}
 			}
