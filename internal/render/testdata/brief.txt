@@ -18,6 +18,7 @@ Checks that run when it lands, in order
 
 Tasks it depends on
   - T1 creates: internal/limit/limit.go
+    landed revision: 3f1c9a2b7d4e5f60718293a4b5c6d7e8f9012345
   - T2 creates: nothing listed
 
 The previous attempt (1) ended with check-failed

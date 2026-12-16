@@ -37,6 +37,9 @@ type Attempt struct {
 	ErrorType                        ErrorType
 	Error                            string
 	Steps                            []Step // the merge and each check land ran, in order
+	// LandedRevision is the commit the run's branch moved to when the
+	// attempt landed: "" if it didn't, or if land didn't record one.
+	LandedRevision string
 }
 
 // TaskLog is one task's attempts, oldest first. A task not started has none.
@@ -100,7 +103,8 @@ type Anomaly struct {
 // timedEvent is a claim event with its commit's committer date.
 type timedEvent struct {
 	Event
-	Time time.Time
+	Time           time.Time
+	LandedRevision string // on a landed event, if land recorded it
 }
 
 // rawRecord is one commit of a chain: its message as written, and its
@@ -264,6 +268,7 @@ type chain struct {
 	shown     []timedEvent // readable, not duplicated: the attempts come from these
 	status    []Event      // what decides the task's status (see forStatus)
 	last      int          // the index of status's last event
+	revision  string       // the landed revision of the landed event status counts
 	anomalies []Anomaly
 }
 
@@ -312,7 +317,12 @@ func readEvents(task, ref string, raws []rawRecord) chain {
 				ck.add(AnomalyIncomplete, i, "missing %s", missing.name)
 			}
 		}
+		rev := ""
 		for _, k := range extra {
+			if k == revisionKey && e.State == StateLanded {
+				rev = revisionOf(r.Msg)
+				continue
+			}
 			ck.add(AnomalyUnknownValue, i, "field %q is not listed", k)
 		}
 		if e.State != "" && !states[e.State] {
@@ -324,7 +334,7 @@ func readEvents(task, ref string, raws []rawRecord) chain {
 		if e.ErrorType != "" && !ValidErrorType(e.ErrorType) {
 			ck.add(AnomalyUnknownValue, i, "error_type %q is not listed", e.ErrorType)
 		}
-		c.shown = append(c.shown, timedEvent{Event: e, Time: r.Time})
+		c.shown = append(c.shown, timedEvent{Event: e, Time: r.Time, LandedRevision: rev})
 		open := len(c.status) > 0 && c.status[len(c.status)-1].State == StateClaimed
 		switch {
 		case landed:
@@ -334,6 +344,9 @@ func readEvents(task, ref string, raws []rawRecord) chain {
 			ck.add(AnomalyContradictory, i, "landed with no open claim")
 		}
 		landed = e.State == StateLanded
+		if landed {
+			c.revision = rev
+		}
 		c.status, c.last = append(c.status, forStatus(e)), i
 	}
 	c.anomalies = ck.out
@@ -483,6 +496,17 @@ func readRun(repo, run string, p *graph.Plan) (map[string]graph.TaskStatus, []Cl
 	return st, claims, chains, nil
 }
 
+// revisionLanded returns the revision the task landed as in the run: the
+// commit land moved the run's branch to. It is "" while the task hasn't
+// landed, or if land didn't record one.
+func revisionLanded(repo, run, task string) (string, error) {
+	c, err := readTask(repo, task, claimRef(run, task))
+	if err != nil || status(c.status) != graph.StatusPassed {
+		return "", err
+	}
+	return c.revision, nil
+}
+
 // RunLog reads everything the log shows about the run: each task's attempts,
 // the run's log records, the totals and every anomaly found on the way. Only
 // git itself failing is an error.
@@ -586,6 +610,9 @@ func attempts(chain []timedEvent) []Attempt {
 		a := &out[len(out)-1]
 		a.End, a.Error = te.Time, te.Error
 		a.Result, a.ErrorType = endResult(te.Event)
+		if te.State == StateLanded {
+			a.LandedRevision = te.LandedRevision
+		}
 	}
 	return out
 }

@@ -17,7 +17,7 @@ func sampleBrief() *work.TaskBrief {
 		Worktree:     "/repo/.mellifera/rate-limits/5433", Branch: "mellifera-work/rate-limits/5433",
 		DoneWhen: []string{"gofmt -l .", "go test ./internal/limit/"},
 		Dependencies: []work.DependencyBrief{
-			{Task: "T1", Creates: []string{"internal/limit/limit.go"}},
+			{Task: "T1", Creates: []string{"internal/limit/limit.go"}, Revision: "3f1c9a2b7d4e5f60718293a4b5c6d7e8f9012345"},
 			{Task: "T2"},
 		},
 		Previous: &work.PreviousAttempt{
@@ -75,6 +75,10 @@ func TestBriefJSON(t *testing.T) {
 		{"retry", func(*work.TaskBrief) {}, map[string]any{
 			"ok": true, "task": "T3", "attempt": float64(2), "worktree": "/repo/.mellifera/rate-limits/5433",
 			"previous": map[string]any{"attempt": float64(1), "error.type": "check-failed", "error": "go test ./internal/limit/\nFAIL"},
+			"dependencies": []any{
+				map[string]any{"task": "T1", "creates": []any{"internal/limit/limit.go"}, "landed_revision": "3f1c9a2b7d4e5f60718293a4b5c6d7e8f9012345"},
+				map[string]any{"task": "T2", "creates": []any{}},
+			},
 		}, nil},
 		{"first attempt", func(b *work.TaskBrief) { b.Previous, b.Dependencies = nil, nil }, map[string]any{
 			"dependencies": []any{}, "area": []any{"internal/limit", "docs/limit.md"},

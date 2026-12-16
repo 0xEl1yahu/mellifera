@@ -20,10 +20,12 @@ type TaskBrief struct {
 	Previous     *PreviousAttempt // on a retry only
 }
 
-// DependencyBrief is a task the brief's task depends on, and what it creates.
+// DependencyBrief is a task the brief's task depends on, what it creates
+// and the revision it landed as ("" if none is recorded).
 type DependencyBrief struct {
-	Task    string
-	Creates []string
+	Task     string
+	Creates  []string
+	Revision string
 }
 
 // PreviousAttempt is how the attempt before this one ended.
@@ -69,6 +71,9 @@ func Brief(repo, run string, p *graph.Plan, id string) (*TaskBrief, error) {
 		d := DependencyBrief{Task: dep}
 		if t := byID[dep]; t != nil {
 			d.Creates = t.Creates
+		}
+		if d.Revision, err = revisionLanded(repo, run, dep); err != nil {
+			return nil, err
 		}
 		b.Dependencies = append(b.Dependencies, d)
 	}
