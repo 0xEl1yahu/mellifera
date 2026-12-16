@@ -43,6 +43,20 @@ func releaseA(t *testing.T, repo string, p *graph.Plan, reason ErrorType) {
 	}
 }
 
+// crashA starts a and records its attempt as crashed. A release can't name
+// crashed as its reason, so this writes the record the way a crash leaves it.
+func crashA(t *testing.T, repo string, p *graph.Plan) {
+	t.Helper()
+	if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
+		t.Fatal(err)
+	}
+	e := lastEvent(t, repo, p, "a")
+	e.State, e.Result, e.ErrorType = StateReleased, ResultError, ErrorTypeCrashed
+	if err := Record(repo, testRun, "A", e); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func cmds(lines ...string) []string { return lines }
 
 var (
@@ -183,6 +197,60 @@ func TestNextActions(t *testing.T) {
 			}
 			if !reflect.DeepEqual(mine, tt.want) {
 				t.Fatalf("%s's action = %+v, want %+v\nall: %+v", tt.task, mine, tt.want, got)
+			}
+		})
+	}
+}
+
+// A crashed attempt uses up an attempt, as agent-failed does: one crash
+// leaves a retry, and two leave a failed task that next gives up on.
+func TestCrashedUsesAttempt(t *testing.T) {
+	needGit(t)
+	tests := []struct {
+		name    string
+		crashes int
+		status  graph.TaskStatus
+		want    *Action
+	}{
+		{
+			name:    "one crash leaves a retry",
+			crashes: 1,
+			status:  graph.StatusPending,
+			want:    &Action{Task: "a", Do: DoRetry, Why: "crashed, attempt 1 of 2", Commands: cmds(startA0, briefA)},
+		},
+		{
+			name:    "two crashes leave no attempts",
+			crashes: 2,
+			status:  graph.StatusFailed,
+			want:    &Action{Task: "a", Do: DoGiveUp, Why: "crashed, attempt 2 of 2, no attempts left"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := commitRepo(t)
+			p := actionsPlan(t)
+			for range tt.crashes {
+				crashA(t, repo, p)
+			}
+			st, _, err := Statuses(repo, testRun, p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if st["a"] != tt.status {
+				t.Errorf("a's status = %v, want %v", st["a"], tt.status)
+			}
+			_, _, got, err := NextActions(repo, testRun, p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var mine *Action
+			for i := range got {
+				if got[i].Task == "a" {
+					mine = &got[i]
+				}
+			}
+			if !reflect.DeepEqual(mine, tt.want) {
+				t.Fatalf("a's action = %+v, want %+v\nall: %+v", mine, tt.want, got)
 			}
 		})
 	}
