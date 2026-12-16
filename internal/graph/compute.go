@@ -229,7 +229,8 @@ func rank(g *Graph, byID map[string]*Planned, chain map[string]int) []*Planned {
 //
 // It fills one wave at a time. A task is due once all its dependencies are in
 // earlier waves. The due tasks are taken most important first, and one that
-// shares an area with a task already in the wave waits for the next. The first
+// shares an area with a task already in the wave waits for the next, and every
+// such task is named as a blocker. The first
 // due task always gets in, so this ends.
 //
 // waited lists, for each moved task, the tasks that kept it out.
@@ -241,7 +242,6 @@ func waves(ranked []*Planned, byID map[string]*Planned) (out [][]string, moved m
 	for placed := 0; placed < len(ranked); {
 		n := len(out) + 1
 		var wave []*Planned
-	next:
 		for _, t := range ranked {
 			if t.Wave != 0 || slices.ContainsFunc(t.DependsOn, func(d string) bool {
 				return byID[d].Wave == 0 || byID[d].Wave == n
@@ -251,6 +251,7 @@ func waves(ranked []*Planned, byID map[string]*Planned) (out [][]string, moved m
 			if due[t.ID] == 0 {
 				due[t.ID] = n
 			}
+			kept := false
 			for _, other := range wave {
 				if area, ok := sharedArea(t.Area, other.Area); ok {
 					switch {
@@ -263,8 +264,11 @@ func waves(ranked []*Planned, byID map[string]*Planned) (out [][]string, moved m
 					}
 					lastArea[t.ID] = area
 					waited[t.ID] = append(waited[t.ID], other.ID)
-					continue next
+					kept = true
 				}
+			}
+			if kept {
+				continue
 			}
 			t.Wave = n
 			wave = append(wave, t)
