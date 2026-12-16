@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "plan": "Invalid",
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "milestone M1"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "A",
+      "title": "t A",
+      "instructions": "do A",
+      "depends_on": [
+        "C"
+      ],
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "a/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "B",
+      "title": "t B",
+      "instructions": "do B",
+      "depends_on": [
+        "A"
+      ],
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "b/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "C",
+      "title": "t C",
+      "instructions": "do C",
+      "depends_on": [
+        "B"
+      ],
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "c/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    }
+  ]
+}

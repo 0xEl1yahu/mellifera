@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "plan": "Milestones",
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "milestone M1"
+    },
+    {
+      "id": "M2",
+      "name": "milestone M2"
+    },
+    {
+      "id": "M3",
+      "name": "milestone M3"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "A",
+      "title": "t A",
+      "instructions": "do A",
+      "depends_on": null,
+      "milestone": "M1",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "a/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "B",
+      "title": "t B",
+      "instructions": "do B",
+      "depends_on": null,
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "b/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "C",
+      "title": "t C",
+      "instructions": "do C",
+      "depends_on": [
+        "A"
+      ],
+      "milestone": "M2",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "c/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "D",
+      "title": "t D",
+      "instructions": "do D",
+      "depends_on": [
+        "B"
+      ],
+      "milestone": "M2",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "d/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "E",
+      "title": "t E",
+      "instructions": "do E",
+      "depends_on": [
+        "C",
+        "D"
+      ],
+      "milestone": "M3",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "e/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "F",
+      "title": "t F",
+      "instructions": "do F",
+      "depends_on": null,
+      "milestone": "M3",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "f/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    }
+  ]
+}

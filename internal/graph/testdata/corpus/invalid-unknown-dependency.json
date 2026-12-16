@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "plan": "Invalid",
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "milestone M1"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "A",
+      "title": "t A",
+      "instructions": "do A",
+      "depends_on": [
+        "Z"
+      ],
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "a/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    }
+  ]
+}
