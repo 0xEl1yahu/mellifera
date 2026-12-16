@@ -24,8 +24,9 @@ type briefJSON struct {
 }
 
 type dependencyJSON struct {
-	Task    string   `json:"task"`
-	Creates []string `json:"creates"`
+	Task     string   `json:"task"`
+	Creates  []string `json:"creates"`
+	Revision string   `json:"landed_revision,omitempty"` // left out when none is recorded
 }
 
 type previousJSON struct {
@@ -42,7 +43,7 @@ func Brief(w io.Writer, b *work.TaskBrief) error {
 		Dependencies: []dependencyJSON{},
 	}
 	for _, d := range b.Dependencies {
-		out.Dependencies = append(out.Dependencies, dependencyJSON{Task: d.Task, Creates: list(d.Creates)})
+		out.Dependencies = append(out.Dependencies, dependencyJSON{Task: d.Task, Creates: list(d.Creates), Revision: d.Revision})
 	}
 	if p := b.Previous; p != nil {
 		out.Previous = &previousJSON{Attempt: p.Attempt, ErrorType: string(p.ErrorType), Error: p.Error}
@@ -80,6 +81,9 @@ func BriefText(w io.Writer, b *work.TaskBrief) error {
 				creates = line(strings.Join(d.Creates, ", "))
 			}
 			fmt.Fprintf(&s, "  - %s creates: %s\n", line(d.Task), creates)
+			if d.Revision != "" {
+				fmt.Fprintf(&s, "    landed revision: %s\n", line(d.Revision))
+			}
 		}
 	}
 	if p := b.Previous; p != nil {

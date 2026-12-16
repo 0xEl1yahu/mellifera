@@ -535,3 +535,75 @@ func TestLandAfterPlanEdit(t *testing.T) {
 		t.Fatalf("land b: err = %v, want ErrPlanChanged", err)
 	}
 }
+
+// land records the revision the run's branch moved to, on the landed event,
+// and it is the final merge even when another land moved the branch first
+// and land merged again. brief and the log read it back.
+func TestLandRecordsLandedRevision(t *testing.T) {
+	needGit(t)
+	tests := []struct {
+		name  string
+		moved bool // another land moves the run's branch just before the first commit
+	}{
+		{"clean", false},
+		{"another land moved the branch first", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := commitRepo(t)
+			p := landPlan(t,
+				graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"test -f src/new.txt"}},
+				graph.Task{ID: "b", Area: []string{"lib"}, DependsOn: []string{"a"}},
+			)
+			wt, err := Start(repo, testRun, p, "a", who("A"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			write(t, wt, "src/new.txt", "new\n")
+			side := ""
+			if tt.moved {
+				beforeLandCommit = func() {
+					if side == "" {
+						commitToRun(t, repo, p, "other.txt", "other\n")
+						side = revParse(t, repo, testRunRef)
+					}
+				}
+				defer func() { beforeLandCommit = nil }()
+			}
+
+			if err := Land(repo, testRun, p, "a", who("A")); err != nil {
+				t.Fatalf("land: %v", err)
+			}
+			tip := revParse(t, repo, testRunRef)
+			if tt.moved && revParse(t, repo, tip+"^1") != side {
+				t.Fatalf("run branch %s isn't a merge onto the other land's %s", tip, side)
+			}
+			got, err := revisionLanded(repo, testRun, "a")
+			if err != nil || got != tip {
+				t.Fatalf("landed revision = %q, %v, want the run branch tip %s", got, err, tip)
+			}
+
+			l, err := RunLog(repo, testRun, p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if as := l.Tasks[0].Attempts; len(as) != 1 || as[0].LandedRevision != tip {
+				t.Fatalf("log attempts = %+v, want one landed as %s", as, tip)
+			}
+			for _, a := range l.Anomalies {
+				t.Errorf("anomaly: %+v", a)
+			}
+
+			if _, err := Start(repo, testRun, p, "b", who("B")); err != nil {
+				t.Fatal(err)
+			}
+			b, err := Brief(repo, testRun, p, "b")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if d := b.Dependencies; len(d) != 1 || d[0].Task != "a" || d[0].Revision != tip {
+				t.Fatalf("brief dependencies = %+v, want a landed as %s", d, tip)
+			}
+		})
+	}
+}

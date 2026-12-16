@@ -48,6 +48,7 @@ const (
 	ErrorTypeNoAttemptsLeft      ErrorType = "no-attempts-left"
 	ErrorTypePlanChanged         ErrorType = "plan-changed"
 	ErrorTypeAreaInOtherRun      ErrorType = "area-in-other-run"
+	ErrorTypeAreaInUse           ErrorType = "area-in-use"
 	ErrorTypeRunBranchCheckedOut ErrorType = "run-branch-checked-out"
 	// land landed but couldn't clean up (WARN), and a claim forced away (INFO).
 	ErrorTypeCleanupFailed ErrorType = "cleanup-failed"
@@ -75,6 +76,7 @@ var logTypes = map[ErrorType]Severity{
 	ErrorTypeNoAttemptsLeft:      SeverityWarn,
 	ErrorTypePlanChanged:         SeverityWarn,
 	ErrorTypeAreaInOtherRun:      SeverityWarn,
+	ErrorTypeAreaInUse:           SeverityWarn,
 	ErrorTypeRunBranchCheckedOut: SeverityWarn,
 	ErrorTypeCleanupFailed:       SeverityWarn,
 	ErrorTypeCrashed:             SeverityError,
@@ -366,4 +368,36 @@ func writeRecord(repo string, msg []byte, parent string) (string, error) {
 		args = append(args, "-p", parent)
 	}
 	return GitWith(repo, identity, string(msg)+"\n", args...)
+}
+
+// revisionKey is the key a landed event keeps its landed revision under
+// (mellifera.landed.revision): the commit the run's branch moved to.
+const revisionKey = "landed_revision"
+
+// revisionEvent is a landed event with its landed revision.
+type revisionEvent struct {
+	Event
+	LandedRevision string `json:"landed_revision,omitempty"`
+}
+
+// revisionWrite stores the landed event e, with the revision the run's
+// branch moves to, as a commit on parent, and returns the commit.
+func revisionWrite(repo string, e Event, revision, parent string) (string, error) {
+	msg, err := json.Marshal(revisionEvent{Event: e, LandedRevision: revision})
+	if err != nil {
+		return "", err
+	}
+	return writeRecord(repo, msg, parent)
+}
+
+// revisionOf reads the landed revision out of an event's message, or ""
+// when it has none.
+func revisionOf(msg string) string {
+	var r struct {
+		LandedRevision string `json:"landed_revision"`
+	}
+	if json.Unmarshal([]byte(msg), &r) != nil {
+		return ""
+	}
+	return r.LandedRevision
 }

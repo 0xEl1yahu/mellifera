@@ -194,13 +194,14 @@ const maxAttempts = 2
 
 // usesAttempt reports whether e ends an attempt and uses it up: every land
 // failure (state failed, whatever its reason), and a release because the
-// agent failed. Out of credits, blocked by and released by hand don't.
+// agent failed or crashed. Out of credits, blocked by and released by hand
+// don't.
 func usesAttempt(e Event) bool {
 	switch e.State {
 	case StateFailed:
 		return true
 	case StateReleased:
-		return e.ErrorType == ErrorTypeAgentFailed
+		return e.ErrorType == ErrorTypeAgentFailed || e.ErrorType == ErrorTypeCrashed
 	}
 	return false
 }

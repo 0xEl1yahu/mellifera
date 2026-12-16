@@ -137,6 +137,9 @@ func TestCompute(t *testing.T) {
 		{name: "what depends on a moved task moves too, without a warning", form: "A M2 L x/; B M2 S x/; C M2 S < B",
 			waves: "A | B | C", priority: "A B C", critical: "A B C",
 			warnings: []string{"B: area: moved from wave 1 to wave 2: shares x/ with A"}},
+		{name: "kept out by two tasks in one wave: every blocker counts", form: "A M1 S x/; B M2 L y/; C M2 S x/,y/",
+			waves: "A B | C", priority: "A B C", critical: "B C",
+			warnings: []string{"C: area: moved from wave 1 to wave 2: shares x/ with A; y/ with B"}},
 		{name: "sharing across waves is fine", form: "A M1 S x/; B M1 S x/ < A",
 			waves: "A | B", priority: "A B", critical: "A B"},
 
@@ -188,6 +191,13 @@ func TestCompute(t *testing.T) {
 				t.Errorf("warnings = %q\nwant       %q", warnings, tt.warnings)
 			}
 		})
+	}
+}
+
+func TestCriticalPathCountsEveryBlocker(t *testing.T) {
+	p := compute(t, plan(t, "A M1 S x/; B M2 L y/; C M2 S x/,y/"))
+	if got := join(p.CriticalPath); got != "B C" {
+		t.Errorf("critical path = %q, want %q", got, "B C")
 	}
 }
 

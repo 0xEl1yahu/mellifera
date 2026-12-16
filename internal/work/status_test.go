@@ -199,7 +199,8 @@ func TestRunLog(t *testing.T) {
 		{Number: 1, Agent: "A", Harness: "claude-code", Worker: "a-haiku", Provider: "anthropic", Model: "claude-haiku",
 			Worktree: wt1b, Branch: br + "-2", PreviousBranch: br, Result: ResultFailure, ErrorType: ErrorTypeCheckFailed},
 		{Number: 2, Agent: "B", Harness: "codex", Provider: "openai", Model: "gpt-6",
-			Worktree: wt2, Branch: br + "-3", PreviousBranch: br + "-2", Result: ResultSuccess},
+			Worktree: wt2, Branch: br + "-3", PreviousBranch: br + "-2", Result: ResultSuccess,
+			LandedRevision: revParse(t, repo, testRunRef)},
 	}
 	for i, a := range got {
 		if a.Start.IsZero() || a.End.IsZero() || a.End.Before(a.Start) {

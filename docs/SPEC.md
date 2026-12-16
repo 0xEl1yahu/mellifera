@@ -127,7 +127,7 @@ backwards. Storing both would let them disagree.
 | `order` | Every task, dependencies first (Kahn's algorithm; of the tasks ready at the same time, the one earliest in the file comes first). |
 | `blocks` | Tasks that list this one in `depends_on`, in file order. |
 | `leads_to` | Everything downstream of this task, at any depth, in order. |
-| `critical_path` | The longest chain through the graph, weighted by effort (S = 1, M = 2, L = 4). A link is a dependency, or a wait for a shared area: a task moved to a later wave by its `area` waits for the tasks that kept it out. |
+| `critical_path` | The longest chain through the graph, weighted by effort (S = 1, M = 2, L = 4). A link is a dependency, or a wait for a shared area: a task moved to a later wave by its `area` waits for every task in that wave whose `area` it shares, and each of those is a link. |
 | `priority` | A rank from 1. Sort by: milestone order, taking each task's milestone as the earliest among it and everything it leads to (what the thin slice needs is part of the thin slice, so a task never ranks below one that needs it), then the weighted chain from this task to the end (longest first), then how many tasks it leads to (most first), then file order. |
 | `waves` | A task's level is 1 + the highest level among its dependencies. Within a level, if two tasks share an `area` (one path equal to, or a prefix of, the other, folder by folder and ignoring case), the lower-priority one moves to the next level. Repeat until no wave has a clash. |
 | `warnings` | A task pushed to a later wave by a shared area; a large (`L`) task in the first milestone; an area that lists a Go file `x.go` but not its `x_test.go` (a folder covers both). Warnings never fail the plan. |
@@ -271,9 +271,11 @@ From slice 7, FILE is dropped from these: the run's approved plan is the plan
 - **`start`** refuses if the task is claimed by another agent, if any task it
   depends on hasn't landed, if it's in a failed task's `leads_to`, if it has
   used both attempts, or if another plan's claimed task shares its `area`. It
-  creates the run's branch, `mellifera-work/<run>/run`, from the current commit
-  if it doesn't exist yet, then the task's branch, `mellifera-work/<run>/<hex of
-  the ID>`, and its worktree from the run's branch. Worktrees live in
+  also refuses (`area-in-use`) if a running task in the same run shares its
+  `area`. It creates the run's branch, `mellifera-work/<run>/run`, from the
+  current commit if it doesn't exist yet, then the task's branch,
+  `mellifera-work/<run>/<hex of the ID>`, and its worktree from the run's
+  branch. Worktrees live in
   `.mellifera/` at the repo's root, which holds a `.gitignore` that ignores
   everything in it, so the main folder stays clean and nothing is written
   outside the repo. (Not inside `.git`: many test tools skip that folder.)
@@ -411,7 +413,7 @@ OpenTelemetry's severity numbers:
 
 | Severity | When | `error.type` |
 |---|---|---|
-| WARN (13) | A command refused, and nothing changed | `claimed`, `not-holder`, `not-ready`, `dirty-area`, `wrong-branch`, `land-running`, `already-landed`, `no-attempts-left`, `plan-changed`, `area-in-other-run`, `run-branch-checked-out` |
+| WARN (13) | A command refused, and nothing changed | `claimed`, `not-holder`, `not-ready`, `dirty-area`, `wrong-branch`, `land-running`, `already-landed`, `no-attempts-left`, `plan-changed`, `area-in-other-run`, `area-in-use`, `run-branch-checked-out` |
 | WARN (13) | `land` succeeded but couldn't clean up after itself | `cleanup-failed` |
 | ERROR (17) | `clean` found what a crash left behind (a landing lock, a worktree with no claim) | `crashed` |
 | INFO (9) | A claim forced away from its holder with `--force` | `forced` |
@@ -694,14 +696,14 @@ lists, with each error cut to its last 20 lines (the JSON keeps all of it).
 
 ### Known gaps after slice 7
 
-Found while slice 7 ran through Mellifera's own worktrees:
+Found while slice 7 ran through Mellifera's own worktrees. Both are fixed:
 
-- **The landed revision isn't recorded.** `brief` and `report` are specified
-  to show each landed task's revision, but `land` doesn't record it, so both
-  leave it out until it does.
-- **A crashed attempt doesn't use an attempt.** `next` treats `crashed` like
-  `agent-failed` and offers a retry, but only `agent-failed` counts towards
-  the two attempts, so a task that keeps crashing is never given up.
+- **The landed revision is recorded.** `land` writes the merge commit as
+  `mellifera.landed.revision` on the landed event, and `brief` and `report`
+  show it.
+- **A crashed attempt uses an attempt.** A release with `crashed` uses an
+  attempt, as `agent-failed` does, so a task that keeps crashing runs out of
+  attempts.
 
 ## Architecture
 

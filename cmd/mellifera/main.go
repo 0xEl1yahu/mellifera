@@ -515,6 +515,7 @@ var refusals = []struct {
 	{work.ErrDirtyArea, "area"},
 	{work.ErrOutsideArea, "area"},
 	{work.ErrAreaInOtherRun, "area"},
+	{work.ErrAreaInUse, "area"},
 	{work.ErrClaimed, "claim"},
 	{work.ErrNotHolder, "claim"},
 	{work.ErrNotClaimed, "claim"},

@@ -514,3 +514,69 @@ func TestStartChecksWho(t *testing.T) {
 		})
 	}
 }
+
+// overlapStartRun starts task id by agent in the test run, for the overlap tests.
+func overlapStartRun(t *testing.T, repo string, p *graph.Plan, id, agent string) error {
+	t.Helper()
+	_, err := Start(repo, testRun, p, id, who(agent))
+	return err
+}
+
+// A start is refused while another task of the same run is running with an
+// overlapping area; the holder starting again still gets its worktree back.
+func TestStartRefusesOverlapInSameRun(t *testing.T) {
+	needGit(t)
+	tests := []struct {
+		name    string
+		first   []string
+		second  []string
+		end     State // how the first attempt ended ("" = still running)
+		refused bool
+		shared  string
+	}{
+		{name: "sub folder of a running area", first: []string{"internal/api"}, second: []string{"internal/api/v2"}, refused: true, shared: "internal/api/v2"},
+		{name: "parent folder of a running area", first: []string{"internal/api/v2"}, second: []string{"internal/api"}, refused: true, shared: "internal/api/v2"},
+		{name: "same prefix, different folder", first: []string{"internal/api"}, second: []string{"internal/apix"}},
+		{name: "running task was released", first: []string{"internal/api"}, second: []string{"internal/api"}, end: StateReleased},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := commitRepo(t)
+			p := startPlan(t, graph.Task{ID: "x", Area: tt.first}, graph.Task{ID: "y", Area: tt.second})
+			if err := overlapStartRun(t, repo, p, "x", "A"); err != nil {
+				t.Fatal(err)
+			}
+			if tt.end != "" {
+				if err := Record(repo, testRun, "A", Event{Task: "x", State: tt.end}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := overlapStartRun(t, repo, p, "y", "B")
+			if !tt.refused {
+				if err != nil {
+					t.Fatalf("err = %v, want a start", err)
+				}
+				return
+			}
+			var ue *AreaInUseError
+			if !errors.Is(err, ErrAreaInUse) || !errors.As(err, &ue) || ue.Other != "x" || ue.Shared != tt.shared {
+				t.Fatalf("err = %#v, want area-in-use naming x and %q", err, tt.shared)
+			}
+			recs, rerr := logEvents(repo, testRun)
+			if rerr != nil {
+				t.Fatal(rerr)
+			}
+			if len(recs) != 1 || recs[0].SeverityText != "WARN" ||
+				recs[0].Attributes["error.type"] != string(ErrorTypeAreaInUse) {
+				t.Fatalf("log = %+v, want one WARN area-in-use record", recs)
+			}
+			if claimExists(t, repo, p, "y") {
+				t.Fatal("a refused start left a claim")
+			}
+			// The holder starting its own task again still gets its worktree.
+			if err := overlapStartRun(t, repo, p, "x", "A"); err != nil {
+				t.Errorf("holder restarting x = %v, want its worktree back", err)
+			}
+		})
+	}
+}

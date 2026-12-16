@@ -4,6 +4,7 @@
   "built": [
     {
       "task": "T1",
+      "landed_revision": "3f1c9a2b7d4e5f60718293a4b5c6d7e8f9012345",
       "creates": [
         "internal/limit/bucket.go",
         "go:limit.Bucket"

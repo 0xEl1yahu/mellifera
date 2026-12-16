@@ -23,8 +23,9 @@ type reportJSON struct {
 }
 
 type builtJSON struct {
-	Task    string   `json:"task"`
-	Creates []string `json:"creates"`
+	Task     string   `json:"task"`
+	Revision string   `json:"landed_revision,omitempty"` // left out when none is recorded
+	Creates  []string `json:"creates"`
 }
 
 type checkJSON struct {
@@ -72,7 +73,7 @@ func buildReport(l *work.Log, p *graph.Plan) reportJSON {
 		}
 		switch st[t.ID] {
 		case graph.StatusPassed:
-			r.Built = append(r.Built, builtJSON{Task: t.ID, Creates: list(t.Creates)})
+			r.Built = append(r.Built, builtJSON{Task: t.ID, Revision: revisionOf(as), Creates: list(t.Creates)})
 		case graph.StatusFailed:
 			f := failedJSON{Task: t.ID, Attempts: []failedAttemptJSON{}}
 			for _, a := range as {
@@ -92,6 +93,17 @@ func buildReport(l *work.Log, p *graph.Plan) reportJSON {
 		})
 	}
 	return r
+}
+
+// revisionOf is the revision the landed attempt among as landed as, or ""
+// if none is recorded.
+func revisionOf(as []work.Attempt) string {
+	for i := len(as) - 1; i >= 0; i-- {
+		if as[i].Result == work.ResultSuccess {
+			return as[i].LandedRevision
+		}
+	}
+	return ""
 }
 
 // Report writes the end-of-run report as JSON.
@@ -119,6 +131,9 @@ func ReportText(w io.Writer, l *work.Log, p *graph.Plan) error {
 	section("Built", len(r.Built))
 	for _, t := range r.Built {
 		fmt.Fprintf(&b, "  %s", line(t.Task))
+		if t.Revision != "" {
+			fmt.Fprintf(&b, "  at %s", line(t.Revision))
+		}
 		if len(t.Creates) > 0 {
 			fmt.Fprintf(&b, "  creates %s", line(strings.Join(t.Creates, ", ")))
 		}
