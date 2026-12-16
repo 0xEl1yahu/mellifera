@@ -104,6 +104,16 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
+// oneLine is err as one line for stderr. A graph worker failure carries what
+// the interpreter wrote, which can run to many lines; those are joined.
+func oneLine(err error) string {
+	var ee *work.EngineError
+	if !errors.As(err, &ee) {
+		return err.Error()
+	}
+	return strings.Join(strings.Fields(strings.ReplaceAll(err.Error(), "\n", " | ")), " ")
+}
+
 // run carries out one command and returns the exit code.
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	work.Build = buildName()
@@ -130,7 +140,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 		code, err := plan(file, runName, text, stdin, stdout)
 		if err != nil {
-			fmt.Fprintln(stderr, "mellifera:", err)
+			fmt.Fprintln(stderr, "mellifera:", oneLine(err))
 		}
 		return code
 	case "next":
@@ -140,7 +150,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 		code, err := next(file, st, runName, stdin, stdout)
 		if err != nil {
-			fmt.Fprintln(stderr, "mellifera:", err)
+			fmt.Fprintln(stderr, "mellifera:", oneLine(err))
 		}
 		return code
 	case "run new", "approve", "start", "brief", "land", "release", "clean", "log", "report":
@@ -150,7 +160,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 		code, err := workCommand(cmd, a, stdin, stdout)
 		if err != nil {
-			fmt.Fprintln(stderr, "mellifera:", err)
+			fmt.Fprintln(stderr, "mellifera:", oneLine(err))
 		}
 		return code
 	case "version":
@@ -231,7 +241,7 @@ func loadPlan(file string, stdin io.Reader) (g *graph.Graph, p *graph.Plan, prob
 func loadRaw(raw []byte) (g *graph.Graph, p *graph.Plan, problems []graph.Problem, err error) {
 	g, err = graph.Load(bytes.NewReader(raw))
 	if err == nil {
-		p, err = graph.Compute(g)
+		p, err = work.Analyze(g)
 	}
 	if problems = graph.Problems(err); len(problems) > 0 {
 		err = nil
@@ -379,8 +389,11 @@ func next(file string, st map[string]graph.TaskStatus, runName string, stdin io.
 			return exitUsage, fmt.Errorf("unknown task %q", id)
 		}
 	}
-	run, skip := graph.Ready(p, st), graph.NotRun(g, st)
-	if err := render.NextWithClaims(stdout, run, skip, graph.Done(p, st), claims, actions); err != nil {
+	run, skip, done, _, err := work.Evaluate(p, st)
+	if err != nil {
+		return exitUsage, err
+	}
+	if err := render.NextWithClaims(stdout, run, skip, done, claims, actions); err != nil {
 		return exitUsage, err
 	}
 	return exitOK, nil
@@ -618,15 +631,26 @@ func workCommand(cmd string, a cmdArgs, stdin io.Reader, stdout io.Writer) (int,
 	case "log", "report":
 		var l *work.Log
 		if l, err = work.RunLog(repo, run, p); err == nil {
+			var skip []string
+			var because map[string]string
+			if cmd == "report" {
+				st := map[string]graph.TaskStatus{} // where each task stands, as work decides it
+				for _, t := range l.Tasks {
+					st[t.Task] = t.Status
+				}
+				if _, skip, _, because, err = work.Evaluate(p, st); err != nil {
+					return exitUsage, err
+				}
+			}
 			switch {
 			case cmd == "log" && a.set["--text"]:
 				err = render.LogText(stdout, l)
 			case cmd == "log":
 				err = render.Log(stdout, l)
 			case a.set["--text"]:
-				err = render.ReportText(stdout, l, p)
+				err = render.ReportText(stdout, l, p, skip, because)
 			default:
-				err = render.Report(stdout, l, p)
+				err = render.Report(stdout, l, p, skip, because)
 			}
 		}
 	}

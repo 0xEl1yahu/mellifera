@@ -52,7 +52,7 @@ type skippedJSON struct {
 
 // buildReport sorts the plan's tasks into the report's sections, in the
 // plan's order. Tasks the plan doesn't have are left to the anomalies.
-func buildReport(l *work.Log, p *graph.Plan) reportJSON {
+func buildReport(l *work.Log, p *graph.Plan, skip []string, because map[string]string) reportJSON {
 	r := reportJSON{
 		OK: true, Run: l.Run, Built: []builtJSON{}, ChecksPassed: []checkJSON{},
 		Failed: []failedJSON{}, Skipped: []skippedJSON{},
@@ -84,8 +84,8 @@ func buildReport(l *work.Log, p *graph.Plan) reportJSON {
 			r.Failed = append(r.Failed, f)
 		}
 	}
-	for _, id := range graph.NotRun(p.Graph, st) {
-		r.Skipped = append(r.Skipped, skippedJSON{Task: id, Because: graph.FailedAbove(p, st, id)})
+	for _, id := range skip {
+		r.Skipped = append(r.Skipped, skippedJSON{Task: id, Because: because[id]})
 	}
 	for _, a := range l.Anomalies {
 		r.Anomalies = append(r.Anomalies, anomalyJSON{
@@ -106,9 +106,11 @@ func revisionOf(as []work.Attempt) string {
 	return ""
 }
 
-// Report writes the end-of-run report as JSON.
-func Report(w io.Writer, l *work.Log, p *graph.Plan) error {
-	return write(w, buildReport(l, p))
+// Report writes the end-of-run report as JSON. skip is the tasks that won't
+// run, and because the failed task above each, both as work.Evaluate gives
+// them: render doesn't score the graph.
+func Report(w io.Writer, l *work.Log, p *graph.Plan, skip []string, because map[string]string) error {
+	return write(w, buildReport(l, p, skip, because))
 }
 
 // errorLines is how many of an error's last lines the text keeps.
@@ -116,8 +118,8 @@ const errorLines = 20
 
 // ReportText writes the report as short lists, with each error cut to its
 // last errorLines lines.
-func ReportText(w io.Writer, l *work.Log, p *graph.Plan) error {
-	r := buildReport(l, p)
+func ReportText(w io.Writer, l *work.Log, p *graph.Plan, skip []string, because map[string]string) error {
+	r := buildReport(l, p, skip, because)
 	var b strings.Builder
 	fmt.Fprintf(&b, "Report for run %s\n", line(r.Run))
 

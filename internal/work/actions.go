@@ -40,14 +40,16 @@ func NextActions(repo, run string, p *graph.Plan) (map[string]graph.TaskStatus, 
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	ready := graph.Ready(p, st)
-	skip := graph.NotRun(p.Graph, st)
+	ready, skip, _, above, err := Evaluate(p, st)
+	if err != nil {
+		return nil, nil, nil, err
+	}
 
 	tasks := slices.Clone(p.Tasks)
 	slices.SortFunc(tasks, func(a, b graph.Planned) int { return a.Priority - b.Priority })
 	var out []Action
 	for _, t := range tasks {
-		if a, ok := action(run, t, chains[t.ID].status, st, ready, skip, p); ok {
+		if a, ok := action(run, t, chains[t.ID].status, st, ready, skip, above); ok {
 			out = append(out, a)
 		}
 	}
@@ -56,7 +58,7 @@ func NextActions(repo, run string, p *graph.Plan) (map[string]graph.TaskStatus, 
 
 // action is the first row of the table that fits task t, with history h.
 // ok is false when the task needs nothing.
-func action(run string, t graph.Planned, h []Event, st map[string]graph.TaskStatus, ready, skip []string, p *graph.Plan) (Action, bool) {
+func action(run string, t graph.Planned, h []Event, st map[string]graph.TaskStatus, ready, skip []string, above map[string]string) (Action, bool) {
 	id := t.ID
 	cmd := func(verb, rest string) string { return fmt.Sprintf("mellifera %s %s --run %s%s", verb, id, run, rest) }
 	start := []string{cmd("start", ""), cmd("brief", "")}
@@ -75,7 +77,7 @@ func action(run string, t graph.Planned, h []Event, st map[string]graph.TaskStat
 	case st[id] == graph.StatusFailed:
 		a.Do, a.Why = DoGiveUp, fmt.Sprintf("%s, %s, no attempts left", typ, tries)
 	case slices.Contains(skip, id):
-		a.Do, a.Why = DoSkip, "not started, downstream of failed task "+graph.FailedAbove(p, st, id)
+		a.Do, a.Why = DoSkip, "not started, downstream of failed task "+above[id]
 	case last.State == StateClaimed && last.Fingerprint != t.Fingerprint:
 		a.Do, a.Why = DoStart, fmt.Sprintf("claimed, %s, %s", ErrorTypePlanChanged, tries)
 		a.Commands = append([]string{cmd("release", " --reason "+string(ErrorTypeReleased))}, start...)

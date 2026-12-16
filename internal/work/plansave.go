@@ -101,7 +101,7 @@ func approveRaw(repo, run string, raw []byte, approver string) (PlanVersion, boo
 	if err != nil {
 		return PlanVersion{}, false, err
 	}
-	plan, err := graph.Compute(g)
+	plan, err := Analyze(g)
 	if err != nil {
 		return PlanVersion{}, false, err
 	}
@@ -216,5 +216,5 @@ func Frozen(repo, run string) (*graph.Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	return graph.Compute(g)
+	return Analyze(g)
 }
