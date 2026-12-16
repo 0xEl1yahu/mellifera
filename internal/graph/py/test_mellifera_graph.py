@@ -408,13 +408,52 @@ class ErrorTest(unittest.TestCase):
                           "skip", "tasks", "warnings", "waves"])
 
 
+class JSONTest(unittest.TestCase):
+    """The worker's JSON, by _json, is the json package's to the byte."""
+
+    def test_same_as_json(self):
+        checked = 0
+        for name in corpus_names():
+            with self.subTest(plan=name):
+                plan = read_json(os.path.join(CORPUS, name + ".json"))
+                for req in (request(plan), request(plan, "evaluate", {})):
+                    text = json.dumps(req, ensure_ascii=False)
+                    self.assertEqual(mg.json_loads(text), mg.json_loads_slow(text))
+                    resp = mg.handle(text.encode("utf-8"))
+                    self.assertEqual(mg.json_dumps(resp), mg.json_dumps_slow(resp))
+                    self.assertEqual(mg.json_dumps(resp),
+                                     json.dumps(resp, ensure_ascii=False, separators=(",", ":")))
+                checked += 1
+        self.assertGreater(checked, 10)
+
+    def test_refused_by_both(self):
+        cases = ["", " ", "{", "[1,]", '{"a":1} x', "\ufeff{}", '"\x01"', "nan",
+                 "[NaN]", "[-Infinity]", '{"a":1,"a":2}', "[1] [2]"]
+        for text in cases:
+            with self.subTest(text=text):
+                for loads in (mg.json_loads, mg.json_loads_slow):
+                    with self.assertRaises((ValueError, mg.WorkerError)):
+                        loads(text)
+
+    def test_accepted_by_both(self):
+        cases = [" {} ", "[]", '"\u00e9\ud83d\ude00"', '{"a":[1,-2.5e3,true,null]}\n', "1e999"]
+        for text in cases:
+            with self.subTest(text=text):
+                self.assertEqual(mg.json_loads(text), mg.json_loads_slow(text))
+
+
 class SubprocessTest(unittest.TestCase):
 
-    def run_worker(self, body, env=None):
+    def run_worker(self, body, env=None, before=None):
+        """The worker run as Go runs it. With before, that code runs first and
+        then the worker, under its own name, __main__."""
         with open(WORKER, encoding="utf-8") as f:
             source = f.read()
+        args = ["-c", source]
+        if before is not None:
+            args = ["-c", before + "\nexec(sys.argv[1])", source]
         return subprocess.run(
-            ["python3", "-I", "-B", "-c", source], input=body,
+            ["python3", "-I", "-B", "-S"] + args, input=body,
             capture_output=True, env=env, timeout=60, check=False)
 
     def test_worker_subprocess(self):
@@ -439,6 +478,28 @@ class SubprocessTest(unittest.TestCase):
                 "waves": [["A"], ["B"]], "critical_path": ["A", "B"], "warnings": [],
             },
         })
+
+    def test_worker_python_version(self):
+        # Too old: an error response naming the version, before the request
+        # is read, and exit 0.
+        proc = self.run_worker(b"not read", before="import sys; sys.version_info = (3, 12, 9)")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        resp = json.loads(proc.stdout.decode("utf-8"))
+        self.assertEqual(resp, {"protocol": 1, "operation": None, "error": {
+            "code": "python-version",
+            "message": "Python 3.12 is too old: the graph worker needs 3.13 or later"}})
+        self.assertIn(b"python-version", proc.stderr)
+
+    def test_worker_imports(self):
+        # json and re would cost a fresh interpreter ~5 ms on every call.
+        report = ("import atexit, sys; atexit.register(lambda: sys.stderr.write("
+                  "'modules: %s\\n' % sorted(m for m in ('json', 're') if m in sys.modules)))")
+        for req in (small(), small(operation="evaluate", statuses={"A": "passed"})):
+            with self.subTest(operation=req["operation"]):
+                proc = self.run_worker(json.dumps(req).encode("utf-8"), before=report)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertIn(b'"result"', proc.stdout)
+                self.assertIn(b"modules: []", proc.stderr)
 
     def test_worker_subprocess_error(self):
         proc = self.run_worker(json.dumps(with_task(0, depends_on=["B"])).encode("utf-8"))

@@ -1,9 +1,10 @@
 """Mellifera's graph worker: the task DAG's structure and scores, in Python.
 
-Go runs this file as `python3 -I -B -c <source>`. It reads one JSON request
-from stdin and writes one JSON response to stdout, nothing else; diagnostics
-go to stderr. It exits 0 whenever it wrote a response, an error response
-included, and nonzero only on a crash.
+Go runs this file as `python3 -I -B -S -c <source>`, once per call. It reads
+one JSON request from stdin and writes one JSON response to stdout, nothing
+else; diagnostics go to stderr. It exits 0 whenever it wrote a response, an
+error response included, and nonzero only on a crash. On a Python older than
+3.13 the response is the error "python-version", with operation null.
 
 Request:
     {"protocol": 1, "operation": "analyze" | "evaluate",
@@ -15,14 +16,27 @@ Response: {"protocol": 1, "operation": <echo>, "result": {...}}, or
 {"protocol": 1, "operation": <echo>, "error": {"code", "message"}}.
 
 Go's internal/graph is the reference: every list order, tie-break and piece
-of text here matches it. Standard library only, no recursion, and nothing
-iterates a set or a dict whose order isn't an insertion order we chose.
+of text here matches it. Standard library only, no recursion on the plan's
+shape, and nothing iterates a set or a dict whose order isn't an insertion
+order we chose.
+
+Each run starts a fresh interpreter, so startup counts: the worker imports
+only C modules (sys, _heapq, _json), not json or re, which pull in a dozen
+more. docs/superpowers/perf/budget.py holds it to its time budget.
 """
 
-import heapq
-import json
-import re
 import sys
+
+if __name__ == "__main__" and sys.version_info < (3, 13):
+    # Before anything else, in syntax old Pythons still parse.
+    _v = "Python %d.%d" % tuple(sys.version_info[:2])
+    sys.stderr.write("mellifera_graph: python-version: %s is too old\n" % _v)
+    sys.stdout.write('{"protocol":1,"operation":null,"error":{"code":"python-version",'
+                     '"message":"%s is too old: the graph worker needs 3.13 or later"}}\n' % _v)
+    sys.stdout.flush()
+    sys.exit(0)
+
+from _heapq import heappop, heappush
 
 PROTOCOL = 1
 OPERATIONS = ("analyze", "evaluate")
@@ -56,109 +70,77 @@ def bad_request(message):
 
 UNICODE_VERSION = "17.0.0"
 
-# Go's unicode.ToLower, where it changes a rune: (first, last, step, delta).
-# Every step-th rune from first to last lowers to itself plus delta.
+# Go's unicode.ToLower, where it changes a rune, as runs "first last step
+# delta" (hex, hex, decimal, decimal) or "rune delta": every step-th rune from
+# first to last lowers to itself plus delta. A string rather than a tuple of
+# tuples, which costs a fresh interpreter time to compile; it's read only
+# when a path isn't ASCII.
 _LOWER_RUNS = (
-    (0x41, 0x5A, 1, 32), (0xC0, 0xD6, 1, 32), (0xD8, 0xDE, 1, 32),
-    (0x100, 0x12E, 2, 1), (0x130, 0x130, 1, -199), (0x132, 0x136, 2, 1),
-    (0x139, 0x147, 2, 1), (0x14A, 0x176, 2, 1), (0x178, 0x178, 1, -121),
-    (0x179, 0x17D, 2, 1), (0x181, 0x181, 1, 210), (0x182, 0x184, 2, 1),
-    (0x186, 0x186, 1, 206), (0x187, 0x187, 1, 1), (0x189, 0x18A, 1, 205),
-    (0x18B, 0x18B, 1, 1), (0x18E, 0x18E, 1, 79), (0x18F, 0x18F, 1, 202),
-    (0x190, 0x190, 1, 203), (0x191, 0x191, 1, 1), (0x193, 0x193, 1, 205),
-    (0x194, 0x194, 1, 207), (0x196, 0x196, 1, 211), (0x197, 0x197, 1, 209),
-    (0x198, 0x198, 1, 1), (0x19C, 0x19C, 1, 211), (0x19D, 0x19D, 1, 213),
-    (0x19F, 0x19F, 1, 214), (0x1A0, 0x1A4, 2, 1), (0x1A6, 0x1A6, 1, 218),
-    (0x1A7, 0x1A7, 1, 1), (0x1A9, 0x1A9, 1, 218), (0x1AC, 0x1AC, 1, 1),
-    (0x1AE, 0x1AE, 1, 218), (0x1AF, 0x1AF, 1, 1), (0x1B1, 0x1B2, 1, 217),
-    (0x1B3, 0x1B5, 2, 1), (0x1B7, 0x1B7, 1, 219), (0x1B8, 0x1B8, 1, 1),
-    (0x1BC, 0x1BC, 1, 1), (0x1C4, 0x1C4, 1, 2), (0x1C5, 0x1C5, 1, 1),
-    (0x1C7, 0x1C7, 1, 2), (0x1C8, 0x1C8, 1, 1), (0x1CA, 0x1CA, 1, 2),
-    (0x1CB, 0x1DB, 2, 1), (0x1DE, 0x1EE, 2, 1), (0x1F1, 0x1F1, 1, 2),
-    (0x1F2, 0x1F4, 2, 1), (0x1F6, 0x1F6, 1, -97), (0x1F7, 0x1F7, 1, -56),
-    (0x1F8, 0x21E, 2, 1), (0x220, 0x220, 1, -130), (0x222, 0x232, 2, 1),
-    (0x23A, 0x23A, 1, 10795), (0x23B, 0x23B, 1, 1), (0x23D, 0x23D, 1, -163),
-    (0x23E, 0x23E, 1, 10792), (0x241, 0x241, 1, 1), (0x243, 0x243, 1, -195),
-    (0x244, 0x244, 1, 69), (0x245, 0x245, 1, 71), (0x246, 0x24E, 2, 1),
-    (0x370, 0x372, 2, 1), (0x376, 0x376, 1, 1), (0x37F, 0x37F, 1, 116),
-    (0x386, 0x386, 1, 38), (0x388, 0x38A, 1, 37), (0x38C, 0x38C, 1, 64),
-    (0x38E, 0x38F, 1, 63), (0x391, 0x3A1, 1, 32), (0x3A3, 0x3AB, 1, 32),
-    (0x3CF, 0x3CF, 1, 8), (0x3D8, 0x3EE, 2, 1), (0x3F4, 0x3F4, 1, -60),
-    (0x3F7, 0x3F7, 1, 1), (0x3F9, 0x3F9, 1, -7), (0x3FA, 0x3FA, 1, 1),
-    (0x3FD, 0x3FF, 1, -130), (0x400, 0x40F, 1, 80), (0x410, 0x42F, 1, 32),
-    (0x460, 0x480, 2, 1), (0x48A, 0x4BE, 2, 1), (0x4C0, 0x4C0, 1, 15),
-    (0x4C1, 0x4CD, 2, 1), (0x4D0, 0x52E, 2, 1), (0x531, 0x556, 1, 48),
-    (0x10A0, 0x10C5, 1, 7264), (0x10C7, 0x10C7, 1, 7264),
-    (0x10CD, 0x10CD, 1, 7264), (0x13A0, 0x13EF, 1, 38864),
-    (0x13F0, 0x13F5, 1, 8), (0x1C89, 0x1C89, 1, 1),
-    (0x1C90, 0x1CBA, 1, -3008), (0x1CBD, 0x1CBF, 1, -3008),
-    (0x1E00, 0x1E94, 2, 1), (0x1E9E, 0x1E9E, 1, -7615),
-    (0x1EA0, 0x1EFE, 2, 1), (0x1F08, 0x1F0F, 1, -8), (0x1F18, 0x1F1D, 1, -8),
-    (0x1F28, 0x1F2F, 1, -8), (0x1F38, 0x1F3F, 1, -8), (0x1F48, 0x1F4D, 1, -8),
-    (0x1F59, 0x1F5F, 2, -8), (0x1F68, 0x1F6F, 1, -8), (0x1F88, 0x1F8F, 1, -8),
-    (0x1F98, 0x1F9F, 1, -8), (0x1FA8, 0x1FAF, 1, -8), (0x1FB8, 0x1FB9, 1, -8),
-    (0x1FBA, 0x1FBB, 1, -74), (0x1FBC, 0x1FBC, 1, -9),
-    (0x1FC8, 0x1FCB, 1, -86), (0x1FCC, 0x1FCC, 1, -9),
-    (0x1FD8, 0x1FD9, 1, -8), (0x1FDA, 0x1FDB, 1, -100),
-    (0x1FE8, 0x1FE9, 1, -8), (0x1FEA, 0x1FEB, 1, -112),
-    (0x1FEC, 0x1FEC, 1, -7), (0x1FF8, 0x1FF9, 1, -128),
-    (0x1FFA, 0x1FFB, 1, -126), (0x1FFC, 0x1FFC, 1, -9),
-    (0x2126, 0x2126, 1, -7517), (0x212A, 0x212A, 1, -8383),
-    (0x212B, 0x212B, 1, -8262), (0x2132, 0x2132, 1, 28),
-    (0x2160, 0x216F, 1, 16), (0x2183, 0x2183, 1, 1), (0x24B6, 0x24CF, 1, 26),
-    (0x2C00, 0x2C2F, 1, 48), (0x2C60, 0x2C60, 1, 1),
-    (0x2C62, 0x2C62, 1, -10743), (0x2C63, 0x2C63, 1, -3814),
-    (0x2C64, 0x2C64, 1, -10727), (0x2C67, 0x2C6B, 2, 1),
-    (0x2C6D, 0x2C6D, 1, -10780), (0x2C6E, 0x2C6E, 1, -10749),
-    (0x2C6F, 0x2C6F, 1, -10783), (0x2C70, 0x2C70, 1, -10782),
-    (0x2C72, 0x2C72, 1, 1), (0x2C75, 0x2C75, 1, 1),
-    (0x2C7E, 0x2C7F, 1, -10815), (0x2C80, 0x2CE2, 2, 1),
-    (0x2CEB, 0x2CED, 2, 1), (0x2CF2, 0x2CF2, 1, 1), (0xA640, 0xA66C, 2, 1),
-    (0xA680, 0xA69A, 2, 1), (0xA722, 0xA72E, 2, 1), (0xA732, 0xA76E, 2, 1),
-    (0xA779, 0xA77B, 2, 1), (0xA77D, 0xA77D, 1, -35332),
-    (0xA77E, 0xA786, 2, 1), (0xA78B, 0xA78B, 1, 1),
-    (0xA78D, 0xA78D, 1, -42280), (0xA790, 0xA792, 2, 1),
-    (0xA796, 0xA7A8, 2, 1), (0xA7AA, 0xA7AA, 1, -42308),
-    (0xA7AB, 0xA7AB, 1, -42319), (0xA7AC, 0xA7AC, 1, -42315),
-    (0xA7AD, 0xA7AD, 1, -42305), (0xA7AE, 0xA7AE, 1, -42308),
-    (0xA7B0, 0xA7B0, 1, -42258), (0xA7B1, 0xA7B1, 1, -42282),
-    (0xA7B2, 0xA7B2, 1, -42261), (0xA7B3, 0xA7B3, 1, 928),
-    (0xA7B4, 0xA7C2, 2, 1), (0xA7C4, 0xA7C4, 1, -48),
-    (0xA7C5, 0xA7C5, 1, -42307), (0xA7C6, 0xA7C6, 1, -35384),
-    (0xA7C7, 0xA7C9, 2, 1), (0xA7CB, 0xA7CB, 1, -42343),
-    (0xA7CC, 0xA7DA, 2, 1), (0xA7DC, 0xA7DC, 1, -42561),
-    (0xA7F5, 0xA7F5, 1, 1), (0xFF21, 0xFF3A, 1, 32),
-    (0x10400, 0x10427, 1, 40), (0x104B0, 0x104D3, 1, 40),
-    (0x10570, 0x1057A, 1, 39), (0x1057C, 0x1058A, 1, 39),
-    (0x1058C, 0x10592, 1, 39), (0x10594, 0x10595, 1, 39),
-    (0x10C80, 0x10CB2, 1, 64), (0x10D50, 0x10D65, 1, 32),
-    (0x118A0, 0x118BF, 1, 32), (0x16E40, 0x16E5F, 1, 32),
-    (0x16EA0, 0x16EB8, 1, 27), (0x1E900, 0x1E921, 1, 34),
+    "41 5A 1 32, C0 D6 1 32, D8 DE 1 32, 100 12E 2 1, 130 -199, 132 136 2 1, "
+    "139 147 2 1, 14A 176 2 1, 178 -121, 179 17D 2 1, 181 210, 182 184 2 1, "
+    "186 206, 187 1, 189 18A 1 205, 18B 1, 18E 79, 18F 202, 190 203, 191 1, "
+    "193 205, 194 207, 196 211, 197 209, 198 1, 19C 211, 19D 213, 19F 214, "
+    "1A0 1A4 2 1, 1A6 218, 1A7 1, 1A9 218, 1AC 1, 1AE 218, 1AF 1, "
+    "1B1 1B2 1 217, 1B3 1B5 2 1, 1B7 219, 1B8 1, 1BC 1, 1C4 2, 1C5 1, 1C7 2, "
+    "1C8 1, 1CA 2, 1CB 1DB 2 1, 1DE 1EE 2 1, 1F1 2, 1F2 1F4 2 1, 1F6 -97, "
+    "1F7 -56, 1F8 21E 2 1, 220 -130, 222 232 2 1, 23A 10795, 23B 1, 23D -163, "
+    "23E 10792, 241 1, 243 -195, 244 69, 245 71, 246 24E 2 1, 370 372 2 1, "
+    "376 1, 37F 116, 386 38, 388 38A 1 37, 38C 64, 38E 38F 1 63, "
+    "391 3A1 1 32, 3A3 3AB 1 32, 3CF 8, 3D8 3EE 2 1, 3F4 -60, 3F7 1, 3F9 -7, "
+    "3FA 1, 3FD 3FF 1 -130, 400 40F 1 80, 410 42F 1 32, 460 480 2 1, "
+    "48A 4BE 2 1, 4C0 15, 4C1 4CD 2 1, 4D0 52E 2 1, 531 556 1 48, "
+    "10A0 10C5 1 7264, 10C7 7264, 10CD 7264, 13A0 13EF 1 38864, "
+    "13F0 13F5 1 8, 1C89 1, 1C90 1CBA 1 -3008, 1CBD 1CBF 1 -3008, "
+    "1E00 1E94 2 1, 1E9E -7615, 1EA0 1EFE 2 1, 1F08 1F0F 1 -8, "
+    "1F18 1F1D 1 -8, 1F28 1F2F 1 -8, 1F38 1F3F 1 -8, 1F48 1F4D 1 -8, "
+    "1F59 1F5F 2 -8, 1F68 1F6F 1 -8, 1F88 1F8F 1 -8, 1F98 1F9F 1 -8, "
+    "1FA8 1FAF 1 -8, 1FB8 1FB9 1 -8, 1FBA 1FBB 1 -74, 1FBC -9, "
+    "1FC8 1FCB 1 -86, 1FCC -9, 1FD8 1FD9 1 -8, 1FDA 1FDB 1 -100, "
+    "1FE8 1FE9 1 -8, 1FEA 1FEB 1 -112, 1FEC -7, 1FF8 1FF9 1 -128, "
+    "1FFA 1FFB 1 -126, 1FFC -9, 2126 -7517, 212A -8383, 212B -8262, 2132 28, "
+    "2160 216F 1 16, 2183 1, 24B6 24CF 1 26, 2C00 2C2F 1 48, 2C60 1, "
+    "2C62 -10743, 2C63 -3814, 2C64 -10727, 2C67 2C6B 2 1, 2C6D -10780, "
+    "2C6E -10749, 2C6F -10783, 2C70 -10782, 2C72 1, 2C75 1, "
+    "2C7E 2C7F 1 -10815, 2C80 2CE2 2 1, 2CEB 2CED 2 1, 2CF2 1, A640 A66C 2 1, "
+    "A680 A69A 2 1, A722 A72E 2 1, A732 A76E 2 1, A779 A77B 2 1, A77D -35332, "
+    "A77E A786 2 1, A78B 1, A78D -42280, A790 A792 2 1, A796 A7A8 2 1, "
+    "A7AA -42308, A7AB -42319, A7AC -42315, A7AD -42305, A7AE -42308, "
+    "A7B0 -42258, A7B1 -42282, A7B2 -42261, A7B3 928, A7B4 A7C2 2 1, "
+    "A7C4 -48, A7C5 -42307, A7C6 -35384, A7C7 A7C9 2 1, A7CB -42343, "
+    "A7CC A7DA 2 1, A7DC -42561, A7F5 1, FF21 FF3A 1 32, 10400 10427 1 40, "
+    "104B0 104D3 1 40, 10570 1057A 1 39, 1057C 1058A 1 39, 1058C 10592 1 39, "
+    "10594 10595 1 39, 10C80 10CB2 1 64, 10D50 10D65 1 32, 118A0 118BF 1 32, "
+    "16E40 16E5F 1 32, 16EA0 16EB8 1 27, 1E900 1E921 1 34"
 )
 
 # Go's unicode.IsSpace.
-_GO_SPACE = "".join(chr(r) for r in (
-    0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0x85, 0xA0, 0x1680,
-    0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008,
-    0x2009, 0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000,
-))
+_GO_SPACE = ("\t\n\x0b\x0c\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005"
+             "\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000")
+
+_LOWER = None  # {rune: lowered}, built on first use
 
 
 def _lower_table():
     table = {}
-    for first, last, step, delta in _LOWER_RUNS:
+    for run in _LOWER_RUNS.split(", "):
+        f = run.split()
+        if len(f) == 2:
+            first = last = int(f[0], 16)
+            step, delta = 1, int(f[1])
+        else:
+            first, last, step, delta = int(f[0], 16), int(f[1], 16), int(f[2]), int(f[3])
         for r in range(first, last + 1, step):
             table[chr(r)] = chr(r + delta)
     return table
 
 
-_LOWER = _lower_table()
-
-
 def go_lower(s):
     """Go's strings.ToLower: each rune by itself, by Go's table."""
+    global _LOWER
     if s.isascii():
         return s.lower()  # A-Z only, as in Go
+    if _LOWER is None:
+        _LOWER = _lower_table()
     return "".join([_LOWER.get(c, c) for c in s])
 
 
@@ -223,18 +205,63 @@ def inside(a, b):
 
 def shared_area(mine, theirs):
     """The first of mine that overlaps one of theirs, or None."""
-    for m in mine:
-        for t in theirs:
-            if not blank(m) and not blank(t) and (inside(m, t) or inside(t, m)):
+    return shared_normal(normal_area(mine), normal_area(theirs))
+
+
+def normal_area(area):
+    """An area made ready for shared_normal, cleaning and lowering each path
+    once: (path, normal, normal as a folder) for each path that isn't blank."""
+    out = []
+    for a in area:
+        if not blank(a):
+            n = go_lower(go_clean(a))
+            out.append((a, n, n.removesuffix("/") + "/"))
+    return tuple(out)
+
+
+def shared_normal(mine, theirs):
+    """shared_area on two normal_area results."""
+    for m, mn, mf in mine:
+        for _, tn, tf in theirs:
+            # inside(m, t) or inside(t, m)
+            if mn == tn or tn == "." or mn == "." or mn.startswith(tf) or tn.startswith(mf):
                 return m
     return None
+
+
+class Areas:
+    """Every task's area, normalised once, and shared_area between any two
+    of them, worked out once per pair of distinct areas. Tasks are compared
+    by kind: the number of their area, the same for the same list of paths."""
+
+    def __init__(self, tasks):
+        kinds = {}       # tuple(area) → its number
+        self.normal = []  # by number: normal_area
+        self.kind = {}   # task ID → the number of its area
+        for t in tasks:
+            key = tuple(t.area)
+            k = kinds.get(key)
+            if k is None:
+                k = kinds[key] = len(self.normal)
+                self.normal.append(normal_area(t.area))
+            self.kind[t.id] = k
+        self.memo = {}
+
+    def shared(self, mine, theirs):
+        """shared_area between areas of kinds mine and theirs."""
+        key = (mine, theirs)
+        try:
+            return self.memo[key]
+        except KeyError:
+            out = self.memo[key] = shared_normal(self.normal[mine], self.normal[theirs])
+            return out
 
 
 # ---------------------------------------------------------------------------
 # The request. Anything missing, extra or of the wrong type is a bad request:
 # Go admitted the plan already, so a surprise here is a bug in the caller.
 
-_ID_RE = re.compile(r"[A-Za-z0-9._-]+")  # Go's idRE, matched in full
+_ID_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-"  # Go's idRE
 
 _TOP_FIELDS = ("protocol", "operation", "milestones", "tasks")
 _TASK_FIELDS = ("id", "depends_on", "milestone", "effort", "area")
@@ -282,9 +309,8 @@ def decode_request(raw):
     except UnicodeDecodeError as e:
         raise bad_request("not valid UTF-8: %s" % e) from None
     try:
-        obj = json.loads(text, object_pairs_hook=_no_duplicate_keys,
-                         parse_constant=_no_constant)
-    except json.JSONDecodeError as e:
+        obj = json_loads(text)
+    except ValueError as e:  # json.JSONDecodeError is one
         raise bad_request("not valid JSON: %s" % e) from None
     except RecursionError:
         raise bad_request("not valid JSON: nested too deeply") from None
@@ -307,22 +333,26 @@ def _fields(obj, where, want):
 def _string(v, where):
     if not isinstance(v, str):
         raise bad_request("%s: want a string" % where)
-    try:
-        v.encode("utf-8")
-    except UnicodeEncodeError:
-        raise bad_request("%s: not valid Unicode" % where) from None
+    if not v.isascii():
+        try:
+            v.encode("utf-8")
+        except UnicodeEncodeError:
+            raise bad_request("%s: not valid Unicode" % where) from None
     return v
 
 
 def _strings(v, where):
     if not isinstance(v, list):
         raise bad_request("%s: want a list of strings" % where)
-    return [_string(s, "%s[%d]" % (where, i)) for i, s in enumerate(v)]
+    for i, s in enumerate(v):
+        if type(s) is not str or not s.isascii():  # the common case, checked cheaply
+            _string(s, "%s[%d]" % (where, i))
+    return v
 
 
 def _id(v, where):
     _string(v, where)
-    if not _ID_RE.fullmatch(v):
+    if v == "" or v.strip(_ID_CHARS) != "":  # all of v is ID characters
         raise bad_request("%s: bad id %s" % (where, _quote(v)))
     return v
 
@@ -355,9 +385,9 @@ def parse_request(obj):
         _fields(t, where, _TASK_FIELDS)
         id_ = _id(t["id"], where + ".id")
         deps = _strings(t["depends_on"], where + ".depends_on")
-        for j, d in enumerate(deps):
-            if d in deps[:j]:
-                raise bad_request("%s.depends_on: duplicate dependency %s" % (where, _quote(d)))
+        if len(set(deps)) != len(deps):
+            d = next(d for j, d in enumerate(deps) if d in deps[:j])
+            raise bad_request("%s.depends_on: duplicate dependency %s" % (where, _quote(d)))
         milestone = _string(t["milestone"], where + ".milestone")
         if milestone not in milestones:
             raise bad_request("%s.milestone: undeclared milestone %s" % (where, _quote(milestone)))
@@ -386,7 +416,82 @@ def parse_request(obj):
 
 def _quote(s):
     """A string quoted for a message, close to Go's %q."""
-    return json.dumps(s, ensure_ascii=False)
+    return json_string(s)
+
+
+# ---------------------------------------------------------------------------
+# JSON, by _json, the C half of the json package, called as json.loads and
+# json.dumps call it. Importing json itself imports re, enum, functools and
+# collections: about 5 ms of a fresh interpreter's time, a fifth of the
+# worker's budget. Where _json isn't there, or takes different arguments,
+# the json package does the job.
+
+try:
+    from _json import encode_basestring as json_string
+except ImportError:  # not CPython
+    from json.encoder import py_encode_basestring as json_string
+
+_JSON_SPACE = " \t\n\r"
+
+
+class _ScanContext:
+    """What _json.make_scanner reads off a json.JSONDecoder: json.loads with
+    object_pairs_hook=_no_duplicate_keys and parse_constant=_no_constant."""
+
+    def __init__(self):
+        self.strict = True
+        self.object_hook = None
+        self.object_pairs_hook = _no_duplicate_keys
+        self.array_hook = None  # read by Python 3.15 on
+        self.parse_float = float
+        self.parse_int = int
+        self.parse_constant = _no_constant
+        self.memo = {}
+
+
+def json_loads(text):
+    """json.loads(text), refusing duplicate keys, NaN and Infinity. Raises
+    ValueError for text that isn't one JSON value."""
+    try:
+        from _json import make_scanner
+        scan = make_scanner(_ScanContext())
+    except (ImportError, AttributeError, TypeError):
+        return json_loads_slow(text)
+    start = len(text) - len(text.lstrip(_JSON_SPACE))
+    try:
+        obj, end = scan(text, start)
+    except StopIteration as e:
+        raise ValueError("expecting a value at %d" % e.value) from None
+    if text[end:].strip(_JSON_SPACE):
+        raise ValueError("extra data at %d" % end)
+    return obj
+
+
+def json_loads_slow(text):
+    """json_loads by the json package."""
+    import json
+    return json.loads(text, object_pairs_hook=_no_duplicate_keys, parse_constant=_no_constant)
+
+
+def json_dumps(v):
+    """json.dumps(v, ensure_ascii=False, separators=(",", ":")), by the C
+    encoder json.dumps itself uses."""
+    try:
+        from _json import make_encoder
+        encode = make_encoder({}, _not_json, json_string, None, ":", ",", False, False, True)
+    except (ImportError, TypeError):
+        return json_dumps_slow(v)
+    return "".join(encode(v, 0))
+
+
+def json_dumps_slow(v):
+    """json_dumps by the json package."""
+    import json
+    return json.dumps(v, ensure_ascii=False, separators=(",", ":"))
+
+
+def _not_json(v):
+    raise TypeError("can't write %s as JSON" % type(v).__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -404,6 +509,7 @@ class Structure:
         self.pos = {id_: i for i, id_ in enumerate(self.order)}  # place in order
         self.blocks = blocks(tasks)              # {id: [id]}, in file order
         self.leads_to = leads_to(self.order, self.pos, self.blocks)  # in order
+        self.areas = Areas(tasks)
 
 
 def order(tasks):
@@ -439,18 +545,18 @@ def sort_tasks(tasks):
         waiting[t.id] = len(t.depends_on)
         dependants.setdefault(t.id, [])
         if not t.depends_on:
-            heapq.heappush(ready, i)
+            heappush(ready, i)
     for t in tasks:
         for d in t.depends_on:
             dependants[d].append(t.id)
     placed = []
     while ready:
-        id_ = tasks[heapq.heappop(ready)].id
+        id_ = tasks[heappop(ready)].id
         placed.append(id_)
         for d in dependants[id_]:
             waiting[d] -= 1
             if waiting[d] == 0:
-                heapq.heappush(ready, index[d])
+                heappush(ready, index[d])
     if len(placed) == len(tasks):
         return placed, None
     return None, find_cycle(tasks, waiting)
@@ -485,11 +591,11 @@ def leads_to(placed, pos, blocks_):
     last task back, so each task's dependants are done before it."""
     out = {}
     for id_ in reversed(placed):
-        downstream = {}
+        downstream = set(blocks_[id_])
         for b in blocks_[id_]:
-            downstream[b] = True
-            for d in out[b]:
-                downstream[d] = True
+            downstream.update(out[b])
+        # Sorted by place in order, which is unique, so the set's own order
+        # doesn't matter.
         out[id_] = sorted(downstream, key=pos.__getitem__)
     return {id_: out[id_] for id_ in placed}
 
@@ -526,12 +632,11 @@ def rank(s, milestones, chain):
     the task and everything it leads to), then the longest chain, then how
     many tasks it leads to, then file order."""
     index = {m: i for i, m in enumerate(milestones)}
+    own = {t.id: index[t.milestone] for t in s.tasks}
     milestone = {}
     for t in s.tasks:
-        m = index[t.milestone]
-        for id_ in s.leads_to[t.id]:
-            m = min(m, index[s.by_id[id_].milestone])
-        milestone[t.id] = m
+        m = own[t.id]
+        milestone[t.id] = min(m, min(map(own.__getitem__, s.leads_to[t.id]), default=m))
     # sorted is stable, so file order breaks the last tie.
     return sorted((t.id for t in s.tasks),
                   key=lambda id_: (milestone[id_], -chain[id_], -len(s.leads_to[id_])))
@@ -546,46 +651,76 @@ def waves(s, ranked):
     earlier waves; due tasks go in most important first, and one that shares
     an area with any task already in the wave waits for the next."""
     out = []
-    wave = {id_: 0 for id_ in ranked}
+    wave = {}
     waited = {}
     due = {}        # the wave each task was first due in
-    why = {}        # what kept a task out, like "x/ with A, B; y/ with C"
+    why = {}        # what kept a task out, as parts of "x/ with A, B; y/ with C"
     last_area = {}  # the last area named in why
-    left = list(ranked)  # unplaced, most important first
+    shared, kind, memo = s.areas.shared, s.areas.kind, s.areas.memo
+    rank_of = {id_: i for i, id_ in enumerate(ranked)}
+    waiting = {id_: len(s.by_id[id_].depends_on) for id_ in ranked}  # deps not yet in a wave
+    left = [id_ for id_ in ranked if not waiting[id_]]  # due and unplaced, most important first
     while left:
         n = len(out) + 1
         placed = []
         still = []
+        # Tasks of one area kind clash with the same tasks in placed, so
+        # each kind's clashes are worked out once a wave, as placed grows:
+        # kind → [how much of placed is checked, [(area, task)], [task]].
+        clashes = {}
         for id_ in left:
-            t = s.by_id[id_]
-            if any(wave[d] == 0 or wave[d] == n for d in t.depends_on):
-                still.append(id_)
-                continue
             if id_ not in due:
                 due[id_] = n
-            kept = False
-            for other in placed:
-                area = shared_area(t.area, s.by_id[other].area)
-                if area is None:
-                    continue
-                if id_ not in why:
-                    why[id_] = area + " with " + other
-                elif area == last_area[id_]:
-                    why[id_] += ", " + other
-                else:
-                    why[id_] += "; " + area + " with " + other
-                last_area[id_] = area
-                waited.setdefault(id_, []).append(other)
-                kept = True
-            if kept:
-                still.append(id_)
+            k = kind[id_]
+            c = clashes.get(k)
+            if c is None:
+                c = clashes[k] = [0, [], []]
+            if c[0] < len(placed):
+                for other in placed[c[0]:]:
+                    area = memo.get((k, kind[other]), memo)  # memo: not worked out yet
+                    if area is memo:
+                        area = shared(k, kind[other])
+                    if area is not None:
+                        c[1].append((area, other))
+                        c[2].append(other)
+                c[0] = len(placed)
+            if not c[1]:
+                wave[id_] = n
+                placed.append(id_)
                 continue
-            wave[id_] = n
-            placed.append(id_)
+            parts = why.get(id_)
+            if parts is None:
+                parts = why[id_] = []
+                waited[id_] = []
+            last = last_area.get(id_)
+            for area, other in c[1]:
+                if last is None:
+                    parts += (area, " with ", other)
+                elif area == last:
+                    parts += (", ", other)
+                else:
+                    parts += ("; ", area, " with ", other)
+                last = area
+            last_area[id_] = last
+            waited[id_] += c[2]
+            still.append(id_)
         if not placed:  # can't happen for a valid graph; never loop forever
             raise RuntimeError("no task fits wave %d" % n)
         out.append(placed)
+        # A task is due once its last dependency is in an earlier wave.
+        new = []
+        for id_ in placed:
+            for b in s.blocks[id_]:
+                waiting[b] -= 1
+                if not waiting[b]:
+                    new.append(b)
+        if new:
+            still += new
+            still.sort(key=rank_of.__getitem__)
         left = still
+    if len(wave) != len(ranked):  # can't happen for a valid graph
+        raise RuntimeError("not every task is in a wave")
+    why = {id_: "".join(parts) for id_, parts in why.items()}
     moved = {id_: "moved from wave %d to wave %d: shares %s" % (due[id_], wave[id_], text)
              for id_, text in why.items()}
     return out, wave, moved, waited
@@ -599,30 +734,21 @@ def critical_path(s, waves_, waited):
     for t in s.tasks:
         for before in waited.get(t.id, ()):
             after[before].append(t.id)
+    file = s.file.__getitem__
     for t in s.tasks:
-        nxt = list(s.blocks[t.id])
-        seen = set(nxt)
-        for id_ in after[t.id]:
-            if id_ not in seen:
-                seen.add(id_)
-                nxt.append(id_)
-        nxt.sort(key=s.file.__getitem__)
-        after[t.id] = nxt
+        # In file order, each once: file places are unique, so the order of
+        # the dict's keys doesn't matter.
+        after[t.id] = sorted(dict.fromkeys(s.blocks[t.id] + after[t.id]), key=file)
     # Every link goes to a later wave, so the last wave first works.
     chain = {}
     for w in reversed(waves_):
         for id_ in w:
-            longest = 0
-            for n in after[id_]:
-                longest = max(longest, chain[n])
+            longest = max(map(chain.__getitem__, after[id_]), default=0)
             chain[id_] = WEIGHT[s.by_id[id_].effort] + longest
     out = []
     nxt = [t.id for t in s.tasks]
     while nxt:
-        longest = nxt[0]
-        for id_ in nxt[1:]:
-            if chain[id_] > chain[longest]:
-                longest = id_
+        longest = max(nxt, key=chain.__getitem__)  # the first of the longest
         out.append(longest)
         nxt = after[longest]
     return out
@@ -710,7 +836,8 @@ def ready(s, ranked, statuses, downstream):
     """The pending tasks whose dependencies have all passed, most important
     first (Go's Ready). A downstream task is never listed: skip wins over run.
     A task is left out if its area overlaps a running task or one listed."""
-    busy = [s.by_id[id_].area for id_ in s.order if statuses.get(id_) == "running"]
+    shared, kind = s.areas.shared, s.areas.kind
+    busy = [kind[id_] for id_ in s.order if statuses.get(id_) == "running"]
     out = []
     for id_ in ranked:
         t = s.by_id[id_]
@@ -718,10 +845,10 @@ def ready(s, ranked, statuses, downstream):
             continue
         if any(statuses.get(d) != "passed" for d in t.depends_on):
             continue
-        if any(shared_area(t.area, a) is not None for a in busy):
+        if any(shared(kind[id_], b) is not None for b in busy):
             continue
         out.append(id_)
-        busy.append(t.area)
+        busy.append(kind[id_])
     return out
 
 
@@ -732,12 +859,16 @@ def evaluate(req):
     downstream = set(skip_all)
     run_ = ready(s, ranked, statuses, downstream)
     skip = [id_ for id_ in skip_all if id_ not in statuses]  # pending ones only
-    failed_above = {}
-    for id_ in skip:
-        for f in s.order:
-            if statuses.get(f) == "failed" and id_ in s.leads_to[f]:
-                failed_above[id_] = f
-                break
+    # For each skipped task, the first failed task in order it is downstream
+    # of: the failed tasks in order, each claiming what it leads to.
+    pending = set(skip)
+    above = {}
+    for f in s.order:
+        if statuses.get(f) == "failed":
+            for id_ in s.leads_to[f]:
+                if id_ in pending and id_ not in above:
+                    above[id_] = f
+    failed_above = {id_: above[id_] for id_ in skip if id_ in above}
     running = any(v == "running" for v in statuses.values())
     result.update({"run": run_, "skip": skip, "done": not running and not run_,
                    "failed_above": failed_above})
@@ -760,7 +891,7 @@ def handle(raw):
 
 
 def encode_response(resp):
-    return (json.dumps(resp, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+    return (json_dumps(resp) + "\n").encode("utf-8")
 
 
 def main():

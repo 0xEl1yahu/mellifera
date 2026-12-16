@@ -10,7 +10,6 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/0xEl1yahu/mellifera/internal/graph"
 )
@@ -49,14 +48,9 @@ func engineErr(kind error, stderr, format string, a ...any) error {
 // python3 on PATH.
 const EnginePythonEnv = "MELLIFERA_GRAPH_PYTHON"
 
-// minPython is the oldest Python the worker runs on: major, minor.
-var minPython = [2]int{3, 13}
-
-// versions caches each interpreter's version check, by path: it's asked once
-// per process.
-var versions sync.Map // path → error (nil when fine)
-
-// python finds the interpreter and checks its version.
+// python finds the interpreter. Its version is the worker's to check: one
+// process per call, not two (the worker answers "python-version" when the
+// interpreter is too old).
 func python() (string, error) {
 	name := os.Getenv(EnginePythonEnv)
 	if name == "" {
@@ -66,33 +60,7 @@ func python() (string, error) {
 	if err != nil {
 		return "", engineErr(ErrEngineMissing, "", "%s: %v", name, err)
 	}
-	if err, ok := versions.Load(py); ok {
-		if err != nil {
-			return "", err.(error)
-		}
-		return py, nil
-	}
-	err = checkVersion(py)
-	versions.Store(py, err)
-	return py, err
-}
-
-func checkVersion(py string) error {
-	var stderr bytes.Buffer
-	cmd := exec.Command(py, "-I", "-c", "import sys; print(sys.version_info[0], sys.version_info[1])")
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		return engineErr(ErrEngineVersion, stderr.String(), "%s: asking its version: %v", py, err)
-	}
-	var major, minor int
-	if _, err := fmt.Sscan(string(out), &major, &minor); err != nil {
-		return engineErr(ErrEngineVersion, stderr.String(), "%s: unreadable version %q", py, out)
-	}
-	if major < minPython[0] || major == minPython[0] && minor < minPython[1] {
-		return engineErr(ErrEngineVersion, "", "%s is %d.%d", py, major, minor)
-	}
-	return nil
+	return py, nil
 }
 
 // The protocol, as docs/SPEC.md and the worker's docstring give it.
@@ -269,7 +237,9 @@ func call(req workerRequest, res any, keys []string) error {
 		return err
 	}
 	var stdout, stderr bytes.Buffer
-	cmd := exec.Command(py, "-I", "-B", "-c", graph.WorkerSource)
+	// -S: the worker is standard library only, so site's start-up work is
+	// time spent for nothing.
+	cmd := exec.Command(py, "-I", "-B", "-S", "-c", graph.WorkerSource)
 	cmd.Stdin = bytes.NewReader(body)
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
@@ -282,6 +252,8 @@ func call(req workerRequest, res any, keys []string) error {
 	switch {
 	case resp.Protocol != protocol:
 		return engineErr(ErrEngineProtocol, stderr.String(), "protocol %d, want %d", resp.Protocol, protocol)
+	case resp.Error != nil && resp.Error.Code == "python-version": // before it read the request
+		return engineErr(ErrEngineVersion, stderr.String(), "%s: %s", py, resp.Error.Message)
 	case resp.Operation == nil || *resp.Operation != req.Operation:
 		return engineErr(ErrEngineProtocol, stderr.String(), "operation not echoed")
 	case resp.Error != nil && resp.Result != nil:

@@ -128,21 +128,24 @@ func TestEvaluateMatchesViews(t *testing.T) {
 }
 
 // stub writes a shell script standing in for Python, and points the engine
-// at it. It answers the version check with version and runs body for the
-// worker, with $REAL the real python3.
-func stub(t *testing.T, version, body string) {
+// at it. It runs body for the worker, with $REAL the real python3.
+func stub(t *testing.T, body string) {
 	t.Helper()
 	real, err := exec.LookPath("python3")
 	if err != nil {
 		t.Fatal(err)
 	}
-	script := fmt.Sprintf("#!/bin/sh\nREAL=%q\nif [ \"$2\" = \"-c\" ]; then echo %s; exit 0; fi\n%s\n", real, version, body)
+	script := fmt.Sprintf("#!/bin/sh\nREAL=%q\n%s\n", real, body)
 	path := filepath.Join(t.TempDir(), "python")
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv(EnginePythonEnv, path)
 }
+
+// tooOld is a worker body that runs the real worker on a Python that says
+// it's 3.12. The worker's source is the last of its arguments, after -c.
+const tooOld = `exec "$REAL" -I -B -S -c 'import sys; sys.version_info = (3, 12, 9); exec(sys.argv[1])' "$5"`
 
 // edit is a worker body that runs the real worker and rewrites its output.
 func edit(from, to string) string {
@@ -162,30 +165,31 @@ func smallPlan(t *testing.T) *graph.Graph {
 
 func TestEngineFailures(t *testing.T) {
 	cases := []struct {
-		name, version, body string
-		evaluate            bool
-		want                error
-		stderr              string
+		name, body string
+		evaluate   bool
+		want       error
+		stderr     string
 	}{
-		{name: "stub works", version: "3 13", body: `exec "$REAL" "$@"`},
-		{name: "too old", version: "3 12", body: `exec "$REAL" "$@"`, want: ErrEngineVersion},
-		{name: "unreadable version", version: "three", body: `exec "$REAL" "$@"`, want: ErrEngineVersion},
-		{name: "non-zero exit", version: "3 15", body: "echo boom >&2; exit 3", want: ErrEngineFailed, stderr: "boom"},
-		{name: "truncated JSON", version: "3 15", body: `printf '{"protocol":1,'`, want: ErrEngineFailed},
-		{name: "two objects", version: "3 15", body: `out=$("$REAL" "$@"); echo "$out"; echo "$out"`, want: ErrEngineFailed},
-		{name: "error response", version: "3 15", body: `echo '{"protocol":1,"operation":"analyze","error":{"code":"cycle","message":"no"}}'`, want: ErrEngineFailed},
-		{name: "wrong protocol", version: "3 15", body: edit(`"protocol":1`, `"protocol":2`), want: ErrEngineProtocol},
-		{name: "operation not echoed", version: "3 15", body: edit(`"operation":"analyze"`, `"operation":null`), want: ErrEngineProtocol},
-		{name: "unknown field", version: "3 15", body: edit(`"warnings"`, `"extra":1,"warnings"`), want: ErrEngineProtocol},
-		{name: "missing field", version: "3 15", body: edit(`,"on_critical_path":true`, ``), want: ErrEngineProtocol},
-		{name: "unknown id", version: "3 15", body: edit(`"order":\["A","B"\]`, `"order":["A","Z"]`), want: ErrEngineProtocol},
-		{name: "duplicated id", version: "3 15", body: edit(`"order":\["A","B"\]`, `"order":["A","A"]`), want: ErrEngineProtocol},
-		{name: "run and skip overlap", version: "3 15", evaluate: true, body: edit(`"skip":\[\]`, `"skip":["A"]`), want: ErrEngineProtocol},
+		{name: "stub works", body: `exec "$REAL" "$@"`},
+		{name: "too old", body: tooOld, want: ErrEngineVersion, stderr: "Python 3.12 is too old"},
+		{name: "too old, evaluate", evaluate: true, body: tooOld, want: ErrEngineVersion},
+		{name: "only the worker runs, with -I -B -S -c", body: `[ "$4" = "-c" ] || { echo "args: $*" >&2; exit 9; }; exec "$REAL" "$@"`},
+		{name: "non-zero exit", body: "echo boom >&2; exit 3", want: ErrEngineFailed, stderr: "boom"},
+		{name: "truncated JSON", body: `printf '{"protocol":1,'`, want: ErrEngineFailed},
+		{name: "two objects", body: `out=$("$REAL" "$@"); echo "$out"; echo "$out"`, want: ErrEngineFailed},
+		{name: "error response", body: `echo '{"protocol":1,"operation":"analyze","error":{"code":"cycle","message":"no"}}'`, want: ErrEngineFailed},
+		{name: "wrong protocol", body: edit(`"protocol":1`, `"protocol":2`), want: ErrEngineProtocol},
+		{name: "operation not echoed", body: edit(`"operation":"analyze"`, `"operation":null`), want: ErrEngineProtocol},
+		{name: "unknown field", body: edit(`"warnings"`, `"extra":1,"warnings"`), want: ErrEngineProtocol},
+		{name: "missing field", body: edit(`,"on_critical_path":true`, ``), want: ErrEngineProtocol},
+		{name: "unknown id", body: edit(`"order":\["A","B"\]`, `"order":["A","Z"]`), want: ErrEngineProtocol},
+		{name: "duplicated id", body: edit(`"order":\["A","B"\]`, `"order":["A","A"]`), want: ErrEngineProtocol},
+		{name: "run and skip overlap", evaluate: true, body: edit(`"skip":\[\]`, `"skip":["A"]`), want: ErrEngineProtocol},
 	}
 	g := smallPlan(t)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			stub(t, c.version, c.body)
+			stub(t, c.body)
 			var err error
 			if c.evaluate {
 				p, cerr := graph.Compute(g)
