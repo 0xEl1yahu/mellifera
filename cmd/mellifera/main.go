@@ -347,7 +347,10 @@ func nextArgs(args []string) (file string, st map[string]graph.TaskStatus, runNa
 // it couldn't read or write, or a status names a task the plan doesn't have.
 func next(file string, st map[string]graph.TaskStatus, runName string, stdin io.Reader, stdout io.Writer) (int, error) {
 	var (
-		p       *graph.Plan
+		g       *graph.Graph
+		run     []string
+		skip    []string
+		done    bool
 		claims  []render.NextClaim
 		actions []work.Action
 	)
@@ -356,19 +359,27 @@ func next(file string, st map[string]graph.TaskStatus, runName string, stdin io.
 		if err != nil {
 			return exitUsage, err
 		}
-		if p, err = work.Frozen(repo, runName); err != nil {
+		p, err := work.FrozenIdentified(repo, runName)
+		if err != nil {
 			return refusal(stdout, "", err)
 		}
-		var infos []work.ClaimInfo
-		if st, infos, actions, err = work.NextActions(repo, runName, p); err != nil {
+		n, err := work.NextActions(repo, runName, p)
+		if err != nil {
 			return exitUsage, err
 		}
-		for _, c := range infos {
+		g, st, actions, run, skip, done = p.Graph, n.Statuses, n.Actions, n.Run, n.Skip, n.Done
+		for _, c := range n.Claims {
 			claims = append(claims, render.NextClaim{Task: c.Task, Agent: c.Agent, Attempt: c.Attempt, Worktree: c.Worktree})
 		}
 	} else {
-		_, planned, problems, err := loadPlan(file, stdin)
-		if err == nil && len(problems) > 0 {
+		raw, err := readInput(file, stdin)
+		if err != nil {
+			return exitUsage, err
+		}
+		if g, err = graph.Load(bytes.NewReader(raw)); err == nil {
+			_, run, skip, done, _, err = work.AnalyzeEvaluate(g, st)
+		}
+		if problems := graph.Problems(err); len(problems) > 0 {
 			if err = render.Problems(stdout, problems); err != nil {
 				return exitUsage, err
 			}
@@ -377,9 +388,7 @@ func next(file string, st map[string]graph.TaskStatus, runName string, stdin io.
 		if err != nil {
 			return exitUsage, err
 		}
-		p = planned
 	}
-	g := p.Graph
 	known := make(map[string]bool, len(g.Tasks))
 	for _, t := range g.Tasks {
 		known[t.ID] = true
@@ -388,10 +397,6 @@ func next(file string, st map[string]graph.TaskStatus, runName string, stdin io.
 		if !known[id] {
 			return exitUsage, fmt.Errorf("unknown task %q", id)
 		}
-	}
-	run, skip, done, _, err := work.Evaluate(p, st)
-	if err != nil {
-		return exitUsage, err
 	}
 	if err := render.NextWithClaims(stdout, run, skip, done, claims, actions); err != nil {
 		return exitUsage, err
@@ -578,7 +583,13 @@ func workCommand(cmd string, a cmdArgs, stdin io.Reader, stdout io.Writer) (int,
 		return approve(repo, a.flags["--run"], a.flags["--by"], stdout)
 	}
 	run, id, f := a.flags["--run"], a.id, a.flags
-	p, err := work.Frozen(repo, run)
+	// report needs the worker's answer once, below, so it starts from the
+	// plan without it; every other command asks the worker for the plan.
+	freeze := work.Frozen
+	if cmd == "report" {
+		freeze = work.FrozenIdentified
+	}
+	p, err := freeze(repo, run)
 	if err != nil {
 		return refusal(stdout, id, err)
 	}
@@ -638,7 +649,7 @@ func workCommand(cmd string, a cmdArgs, stdin io.Reader, stdout io.Writer) (int,
 				for _, t := range l.Tasks {
 					st[t.Task] = t.Status
 				}
-				if _, skip, _, because, err = work.Evaluate(p, st); err != nil {
+				if p, _, skip, _, because, err = work.AnalyzeEvaluate(p.Graph, st); err != nil {
 					return exitUsage, err
 				}
 			}

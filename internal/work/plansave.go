@@ -198,6 +198,25 @@ func PlanVersions(repo, run string) ([]PlanVersion, error) {
 // Frozen returns the run's latest frozen plan, computed from the stored
 // file, or ErrNotApproved if the run has none.
 func Frozen(repo, run string) (*graph.Plan, error) {
+	g, err := frozenGraph(repo, run)
+	if err != nil {
+		return nil, err
+	}
+	return Analyze(g)
+}
+
+// FrozenIdentified is Frozen without the graph worker: the plan's ID, order
+// and fingerprints, and nothing the worker derives. NextActions fills in the
+// rest.
+func FrozenIdentified(repo, run string) (*graph.Plan, error) {
+	g, err := frozenGraph(repo, run)
+	if err != nil {
+		return nil, err
+	}
+	return graph.Identify(g)
+}
+
+func frozenGraph(repo, run string) (*graph.Graph, error) {
 	if err := checkRun(run); err != nil {
 		return nil, err
 	}
@@ -212,9 +231,5 @@ func Frozen(repo, run string) (*graph.Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	g, err := graph.Load(strings.NewReader(raw))
-	if err != nil {
-		return nil, err
-	}
-	return Analyze(g)
+	return graph.Load(strings.NewReader(raw))
 }

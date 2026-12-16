@@ -140,6 +140,13 @@ func Analyze(g *graph.Graph) (*graph.Plan, error) {
 	if err := res.check(g); err != nil {
 		return nil, err
 	}
+	res.fill(p)
+	return p, nil
+}
+
+// fill puts a checked result's derived fields into p, which graph.Identify
+// made for the same graph.
+func (res *analyzeResult) fill(p *graph.Plan) {
 	byID := make(map[string]graph.Planned, len(p.Tasks))
 	for _, t := range p.Tasks {
 		byID[t.ID] = t
@@ -159,7 +166,6 @@ func Analyze(g *graph.Graph) (*graph.Plan, error) {
 	for _, w := range res.Warnings {
 		p.Warnings = append(p.Warnings, graph.Warning{Task: w.Task, Field: w.Field, Text: w.Problem})
 	}
-	return p, nil
 }
 
 // Evaluate works out, with the graph worker, where a run of p stands: the
@@ -167,7 +173,31 @@ func Analyze(g *graph.Graph) (*graph.Plan, error) {
 // it's done (graph.Done), and for each skipped task the failed one above it
 // (graph.FailedAbove). Statuses of IDs not in p are ignored.
 func Evaluate(p *graph.Plan, st map[string]graph.TaskStatus) (run, skip []string, done bool, failedAbove map[string]string, err error) {
-	g := p.Graph
+	res, err := evaluate(p.Graph, st)
+	if err != nil {
+		return nil, nil, false, nil, err
+	}
+	return orNil(res.Run), orNil(res.Skip), res.Done, res.FailedAbove, nil
+}
+
+// AnalyzeEvaluate is Analyze and Evaluate in one worker call: g's plan, and
+// where a run of it stands. The evaluate answer carries every analyze field,
+// so a command that needs both starts one interpreter.
+func AnalyzeEvaluate(g *graph.Graph, st map[string]graph.TaskStatus) (p *graph.Plan, run, skip []string, done bool, failedAbove map[string]string, err error) {
+	if p, err = graph.Identify(g); err != nil {
+		return nil, nil, nil, false, nil, err
+	}
+	res, err := evaluate(g, st)
+	if err != nil {
+		return nil, nil, nil, false, nil, err
+	}
+	res.analyzeResult.fill(p)
+	return p, orNil(res.Run), orNil(res.Skip), res.Done, res.FailedAbove, nil
+}
+
+// evaluate asks the worker where a run of g stands and holds the answer to
+// g, as check does for analyze.
+func evaluate(g *graph.Graph, st map[string]graph.TaskStatus) (*evaluateResult, error) {
 	statuses := map[string]string{}
 	for _, t := range g.Tasks {
 		switch st[t.ID] {
@@ -179,35 +209,34 @@ func Evaluate(p *graph.Plan, st map[string]graph.TaskStatus) (run, skip []string
 		case graph.StatusFailed:
 			statuses[t.ID] = "failed"
 		default:
-			return nil, nil, false, nil, fmt.Errorf("task %s: unknown status %d", t.ID, st[t.ID])
+			return nil, fmt.Errorf("task %s: unknown status %d", t.ID, st[t.ID])
 		}
 	}
-	req := request(g, "evaluate", statuses)
 	var res evaluateResult
-	if err := call(req, &res, evaluateKeys); err != nil {
-		return nil, nil, false, nil, err
+	if err := call(request(g, "evaluate", statuses), &res, evaluateKeys); err != nil {
+		return nil, err
 	}
 	if err := res.check(g); err != nil {
-		return nil, nil, false, nil, err
+		return nil, err
 	}
 	known := ids(g)
 	if err := members("run", res.Run, known); err != nil {
-		return nil, nil, false, nil, err
+		return nil, err
 	}
 	if err := members("skip", res.Skip, known); err != nil {
-		return nil, nil, false, nil, err
+		return nil, err
 	}
 	for _, id := range res.Run {
 		if slices.Contains(res.Skip, id) {
-			return nil, nil, false, nil, engineErr(ErrEngineProtocol, "", "%s is in both run and skip", id)
+			return nil, engineErr(ErrEngineProtocol, "", "%s is in both run and skip", id)
 		}
 	}
 	for id, f := range res.FailedAbove {
 		if !slices.Contains(res.Skip, id) || !known[f] {
-			return nil, nil, false, nil, engineErr(ErrEngineProtocol, "", "failed_above: %s: %s", id, f)
+			return nil, engineErr(ErrEngineProtocol, "", "failed_above: %s: %s", id, f)
 		}
 	}
-	return orNil(res.Run), orNil(res.Skip), res.Done, res.FailedAbove, nil
+	return &res, nil
 }
 
 func request(g *graph.Graph, operation string, statuses map[string]string) workerRequest {

@@ -29,23 +29,43 @@ type Action struct {
 	Commands []string
 }
 
+// Next is where a run stands: the plan, worked out by the graph worker, and
+// what to start, skip and do.
+type Next struct {
+	Plan        *graph.Plan
+	Statuses    map[string]graph.TaskStatus
+	Claims      []ClaimInfo
+	Actions     []Action
+	Run, Skip   []string // tasks to start now, and tasks that won't run
+	Done        bool
+	FailedAbove map[string]string // for each skipped task, the failed one above it
+}
+
 // NextActions works out each task's next action from the run's claims,
 // following docs/SPEC.md's actions table: the first row that fits a task
 // decides. Tasks that need nothing (landed, or waiting) are left out; the
-// rest are listed by priority. It returns the statuses and claims too, all
-// from one read of each task's records (see readRun), so they agree. Only
-// git itself failing is an error.
-func NextActions(repo, run string, p *graph.Plan) (map[string]graph.TaskStatus, []ClaimInfo, []Action, error) {
+// rest are listed by priority. It reads the statuses and claims too, all
+// from one read of each task's records (see readRun), so they agree. p
+// needs only graph.Identify's fields: the plan it hands back is the worker's,
+// from the one call this makes. Only git itself failing is an error.
+func NextActions(repo, run string, p *graph.Plan) (*Next, error) {
 	st, claims, chains, err := readRun(repo, run, p)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
-	ready, skip, _, above, err := Evaluate(p, st)
+	planned, ready, skip, done, above, err := AnalyzeEvaluate(p.Graph, st)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 
-	tasks := slices.Clone(p.Tasks)
+	tasks := slices.Clone(planned.Tasks)
+	for i := range tasks { // the caller's fingerprints are the ones the claims are held to
+		for _, t := range p.Tasks {
+			if t.ID == tasks[i].ID {
+				tasks[i].Fingerprint = t.Fingerprint
+			}
+		}
+	}
 	slices.SortFunc(tasks, func(a, b graph.Planned) int { return a.Priority - b.Priority })
 	var out []Action
 	for _, t := range tasks {
@@ -53,7 +73,8 @@ func NextActions(repo, run string, p *graph.Plan) (map[string]graph.TaskStatus, 
 			out = append(out, a)
 		}
 	}
-	return st, claims, out, nil
+	return &Next{Plan: planned, Statuses: st, Claims: claims, Actions: out,
+		Run: ready, Skip: skip, Done: done, FailedAbove: above}, nil
 }
 
 // action is the first row of the table that fits task t, with history h.
