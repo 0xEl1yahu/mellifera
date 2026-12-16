@@ -221,15 +221,16 @@ func (c *checker) checkCycle(ids map[string]bool) {
 // if it's fine. Paths are relative to the repo's root, as git prints them, and
 // match by folder: no patterns.
 func badArea(a string) string {
-	clean := path.Clean(strings.TrimSpace(a))
+	p := strings.TrimSpace(a)
+	clean := path.Clean(p)
 	switch {
 	case blank(a):
 		return "" // reported as missing
-	case strings.HasPrefix(a, "/"):
+	case strings.HasPrefix(p, "/"):
 		return "use a path relative to the repo's root, without a leading /"
 	case clean == ".." || strings.HasPrefix(clean, "../"):
 		return "it leaves the repo"
-	case strings.ContainsAny(a, "*?["):
+	case strings.ContainsAny(p, "*?["):
 		return "patterns aren't supported: name the folder or file"
 	}
 	return ""
