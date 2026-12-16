@@ -661,14 +661,14 @@ def warnings(s, milestones, moved):
 # ---------------------------------------------------------------------------
 # Operations.
 
-def analyze(req):
+def analyze(req, want_ranked=False):
     s = Structure(req.tasks)
     ranked = rank(s, req.milestones, chains(s))
     priority = {id_: i + 1 for i, id_ in enumerate(ranked)}
     waves_, wave, moved, waited = waves(s, ranked)
     path = critical_path(s, waves_, waited)
     on_path = set(path)
-    return {
+    result = {
         "order": s.order,
         "tasks": [{
             "id": id_,
@@ -682,12 +682,65 @@ def analyze(req):
         "critical_path": path,
         "warnings": warnings(s, req.milestones, moved),
     }
+    if want_ranked:
+        return result, s, ranked
+    return result
+
+
+# ---------------------------------------------------------------------------
+# A run: what to start, what to skip, whether it is done. Go's Ready, NotRun,
+# Done and FailedAbove.
+
+def skipped(s, statuses):
+    """The tasks downstream of a failed one, in order (Go's downstreamOfFailed
+    and NotRun, before the pending test): an ID, or anything on the way to
+    it, has failed."""
+    failed_above = set()  # failed, or downstream of a failure
+    out = []
+    for id_ in s.order:  # dependencies are seen first
+        blocked = any(d in failed_above for d in s.by_id[id_].depends_on)
+        if blocked:
+            out.append(id_)
+        if blocked or statuses.get(id_) == "failed":
+            failed_above.add(id_)
+    return out
+
+
+def ready(s, ranked, statuses, downstream):
+    """The pending tasks whose dependencies have all passed, most important
+    first (Go's Ready). A downstream task is never listed: skip wins over run.
+    A task is left out if its area overlaps a running task or one listed."""
+    busy = [s.by_id[id_].area for id_ in s.order if statuses.get(id_) == "running"]
+    out = []
+    for id_ in ranked:
+        t = s.by_id[id_]
+        if id_ in statuses or id_ in downstream:
+            continue
+        if any(statuses.get(d) != "passed" for d in t.depends_on):
+            continue
+        if any(shared_area(t.area, a) is not None for a in busy):
+            continue
+        out.append(id_)
+        busy.append(t.area)
+    return out
 
 
 def evaluate(req):
-    result = analyze(req)
-    # run, skip, done and failed_above are placeholders until evaluate lands.
-    result.update({"run": [], "skip": [], "done": False, "failed_above": {}})
+    result, s, ranked = analyze(req, want_ranked=True)
+    statuses = req.statuses
+    skip_all = skipped(s, statuses)
+    downstream = set(skip_all)
+    run_ = ready(s, ranked, statuses, downstream)
+    skip = [id_ for id_ in skip_all if id_ not in statuses]  # pending ones only
+    failed_above = {}
+    for id_ in skip:
+        for f in s.order:
+            if statuses.get(f) == "failed" and id_ in s.leads_to[f]:
+                failed_above[id_] = f
+                break
+    running = any(v == "running" for v in statuses.values())
+    result.update({"run": run_, "skip": skip, "done": not running and not run_,
+                   "failed_above": failed_above})
     return result
 
 
