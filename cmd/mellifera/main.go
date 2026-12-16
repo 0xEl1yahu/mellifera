@@ -380,8 +380,7 @@ func next(file string, st map[string]graph.TaskStatus, runName string, stdin io.
 		}
 	}
 	run, skip := graph.Ready(p, st), graph.NotRun(g, st)
-	running := slices.ContainsFunc(g.Tasks, func(t graph.Task) bool { return st[t.ID] == graph.StatusRunning })
-	if err := render.NextWithClaims(stdout, run, skip, len(run) == 0 && !running, claims, actions); err != nil {
+	if err := render.NextWithClaims(stdout, run, skip, graph.Done(p, st), claims, actions); err != nil {
 		return exitUsage, err
 	}
 	return exitOK, nil
