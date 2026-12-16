@@ -59,7 +59,7 @@ func (g *Graph) Blocks(id string) []string {
 }
 
 // Ready lists the Pending tasks whose dependencies have all passed, most
-// important first. A task is left out if its area overlaps a running task or
+// important first. A task in NotRun is never listed: skip wins over run. A task is left out if its area overlaps a running task or
 // one already listed.
 func Ready(p *Plan, st map[string]TaskStatus) []string {
 	var busy [][]string // areas of running and chosen tasks
@@ -70,9 +70,10 @@ func Ready(p *Plan, st map[string]TaskStatus) []string {
 	}
 	tasks := slices.Clone(p.Tasks)
 	slices.SortFunc(tasks, func(a, b Planned) int { return a.Priority - b.Priority })
+	skipped := downstreamOfFailed(p, st)
 	var out []string
 	for _, t := range tasks {
-		if !pending(st, t.ID) || !allPassed(st, t.DependsOn) {
+		if !pending(st, t.ID) || !allPassed(st, t.DependsOn) || skipped[t.ID] {
 			continue
 		}
 		if slices.ContainsFunc(busy, func(a []string) bool { _, hit := sharedArea(t.Area, a); return hit }) {
@@ -80,6 +81,21 @@ func Ready(p *Plan, st map[string]TaskStatus) []string {
 		}
 		out = append(out, t.ID)
 		busy = append(busy, t.Area)
+	}
+	return out
+}
+
+// downstreamOfFailed marks the tasks with a Failed task anywhere upstream (the
+// NotRun set, read from a Plan's tasks, which are in order).
+func downstreamOfFailed(p *Plan, st map[string]TaskStatus) map[string]bool {
+	out := map[string]bool{}
+	failedAbove := map[string]bool{} // failed, or downstream of a failure
+	for _, t := range p.Tasks {
+		blocked := slices.ContainsFunc(t.DependsOn, func(d string) bool { return failedAbove[d] })
+		if blocked {
+			out[t.ID] = true
+		}
+		failedAbove[t.ID] = blocked || st[t.ID] == StatusFailed
 	}
 	return out
 }

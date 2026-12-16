@@ -168,6 +168,29 @@ func TestReadySharedArea(t *testing.T) {
 	}
 }
 
+// Skip wins over run: a task in NotRun is never Ready, even when its direct
+// dependencies passed.
+func TestSkipWinsOverRun(t *testing.T) {
+	tests := []struct {
+		name, plan, st, wantReady, wantSkip string
+	}{
+		{"render testdata snapshot", "T1; T2:T1; T3:T1; T4:T2,T3; T5:T1", "T1=failed T2=passed T3=passed", "", "T4 T5"},
+		{"failed middle, downstream task has passed parents", "A; B:A; C; D:B,C", "A=passed B=failed C=passed", "", "D"},
+		{"independent branch still runs", "A; B:A; X; Y:X", "A=failed X=passed", "Y", "B"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p, st := mkPlan(tt.plan), sts(t, tt.st)
+			if got := join(Ready(p, st)); got != tt.wantReady {
+				t.Errorf("Ready = %q, want %q", got, tt.wantReady)
+			}
+			if got := join(NotRun(mk(tt.plan), st)); got != tt.wantSkip {
+				t.Errorf("NotRun = %q, want %q", got, tt.wantSkip)
+			}
+		})
+	}
+}
+
 func TestDone(t *testing.T) {
 	tests := []struct {
 		name, plan, st string
