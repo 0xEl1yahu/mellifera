@@ -400,3 +400,39 @@ func TestComputeAlways(t *testing.T) {
 		}
 	}
 }
+
+// Identify fills only what names a plan, the same as Compute fills it.
+func TestIdentify(t *testing.T) {
+	cases := []struct {
+		name, form string
+	}{
+		{"one task", "A M1 S"},
+		{"chain", "A M1 S; B M1 M < A; C M2 L < B"},
+		{"out of file order", "B M1 S < A; A M1 S"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			g := plan(t, c.form)
+			id, err := Identify(g)
+			if err != nil {
+				t.Fatal(err)
+			}
+			full := compute(t, g)
+			if id.ID != full.ID || id.Graph != g {
+				t.Errorf("Identify = %s, %p; Compute = %s, %p", id.ID, id.Graph, full.ID, g)
+			}
+			for i, got := range id.Tasks {
+				want := Planned{Task: full.Tasks[i].Task, Fingerprint: full.Tasks[i].Fingerprint}
+				if !reflect.DeepEqual(got, want) {
+					t.Errorf("task %d = %+v, want %+v", i, got, want)
+				}
+			}
+			if len(id.Tasks) != len(full.Tasks) || id.Waves != nil || id.CriticalPath != nil || id.Warnings != nil {
+				t.Errorf("Identify filled more than identity: %+v", id)
+			}
+		})
+	}
+	if p, err := Identify(mk("T1:T2; T2:T1")); p != nil || !errors.Is(err, ErrCycle) {
+		t.Errorf("Identify = %v, %v", p, err)
+	}
+}

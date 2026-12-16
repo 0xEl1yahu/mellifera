@@ -42,22 +42,18 @@ type Warning struct {
 // from Load only fails if two tasks share a fingerprint; one built by hand
 // may also have no order.
 func Compute(g *Graph) (*Plan, error) {
-	order, err := g.Order()
+	p, err := Identify(g)
 	if err != nil {
 		return nil, err
 	}
-	p := &Plan{Graph: g, Tasks: make([]Planned, len(order))}
-	byID := make(map[string]*Planned, len(order))
-	for i, id := range order {
-		byID[id] = &p.Tasks[i]
-	}
-	pos := make(map[string]int, len(order)) // place in the order
-	for i, id := range order {
-		pos[id] = i
+	byID := make(map[string]*Planned, len(p.Tasks))
+	pos := make(map[string]int, len(p.Tasks)) // place in the order
+	for i := range p.Tasks {
+		byID[p.Tasks[i].ID] = &p.Tasks[i]
+		pos[p.Tasks[i].ID] = i
 	}
 	// blocks is depends_on read backwards, built once, in file order.
 	for _, t := range g.Tasks {
-		byID[t.ID].Task = t
 		byID[t.ID].Blocks = []string{}
 	}
 	for _, t := range g.Tasks {
@@ -66,23 +62,8 @@ func Compute(g *Graph) (*Plan, error) {
 		}
 	}
 
-	prints := make(map[string]string, len(order))
-	for i := range p.Tasks { // dependencies first, so their prints are ready
-		t := &p.Tasks[i]
-		if t.Fingerprint, err = fingerprint(t.Task, prints); err != nil {
-			return nil, err
-		}
-		prints[t.ID] = t.Fingerprint
-	}
-	if err := checkFingerprints(g.Tasks, prints); err != nil {
-		return nil, err
-	}
-	if p.ID, err = planID(g, prints); err != nil {
-		return nil, err
-	}
-
 	// chain is each task's effort plus the longest chain of effort after it.
-	chain := make(map[string]int, len(order))
+	chain := make(map[string]int, len(p.Tasks))
 	for i := len(p.Tasks) - 1; i >= 0; i-- { // what depends on a task first
 		t := &p.Tasks[i]
 		downstream := map[string]bool{}
@@ -126,6 +107,38 @@ func Compute(g *Graph) (*Plan, error) {
 			p.Warnings = append(p.Warnings, Warning{t.ID, "effort",
 				fmt.Sprintf("large task in the first milestone (%s): the thin slice should be small", t.Milestone)})
 		}
+	}
+	return p, nil
+}
+
+// Identify names a graph: it fills the plan's ID and, in order, each task
+// and its fingerprint, and nothing else. It fails as Compute does.
+func Identify(g *Graph) (*Plan, error) {
+	order, err := g.Order()
+	if err != nil {
+		return nil, err
+	}
+	p := &Plan{Graph: g, Tasks: make([]Planned, len(order))}
+	byID := make(map[string]*Planned, len(order))
+	for i, id := range order {
+		byID[id] = &p.Tasks[i]
+	}
+	for _, t := range g.Tasks {
+		byID[t.ID].Task = t
+	}
+	prints := make(map[string]string, len(order))
+	for i := range p.Tasks { // dependencies first, so their prints are ready
+		t := &p.Tasks[i]
+		if t.Fingerprint, err = fingerprint(t.Task, prints); err != nil {
+			return nil, err
+		}
+		prints[t.ID] = t.Fingerprint
+	}
+	if err := checkFingerprints(g.Tasks, prints); err != nil {
+		return nil, err
+	}
+	if p.ID, err = planID(g, prints); err != nil {
+		return nil, err
 	}
 	return p, nil
 }
