@@ -254,6 +254,75 @@ class AnalyzeTest(unittest.TestCase):
                 self.assertEqual(got["warnings"], want_warnings)
 
 
+class EvaluateTest(unittest.TestCase):
+
+    def test_evaluate_matches_corpus(self):
+        checked = 0
+        for name in corpus_names():
+            if name.startswith("invalid-") or name in NO_GOLDEN:
+                continue
+            with self.subTest(plan=name):
+                plan = read_json(os.path.join(CORPUS, name + ".json"))
+                golden = read_json(os.path.join(RENDERED, name + ".next.json"))
+                first = mg.Structure(mg.parse_request(request(plan)).tasks).order[0]
+                resp = run(request(plan, "evaluate", {first: "passed"}))
+                self.assertNotIn("error", resp)
+                got = resp["result"]
+                self.assertEqual(got["run"], golden["run"])
+                self.assertEqual(got["skip"], golden["skip"])
+                self.assertEqual(got["done"], golden["done"])
+                checked += 1
+        self.assertGreater(checked, 10)
+
+    def test_skip_wins(self):
+        plan = read_json(os.path.join(ROOT, "internal", "render", "testdata", "input.json"))
+        statuses = {"T1": "failed", "T2": "passed", "T3": "passed"}
+        got = run(request(plan, "evaluate", statuses))["result"]
+        self.assertEqual(got["run"], [])
+        self.assertEqual(got["skip"], ["T4", "T5"])
+        self.assertEqual(got["failed_above"], {"T4": "T1", "T5": "T1"})
+        self.assertTrue(got["done"])
+
+    def test_evaluate_table(self):
+        def task(id_, deps=(), area=("x/",), effort="S"):
+            return {"id": id_, "depends_on": list(deps), "milestone": "M1",
+                    "effort": effort, "area": list(area)}
+
+        cases = [
+            ("nothing started", [task("A"), task("B", ["A"])], {},
+             ["A"], [], False, {}),
+            ("running area excludes", [task("A", area=("x/",)), task("B", area=("x/y.go",)),
+                                       task("C", area=("z/",))],
+             {"A": "running"}, ["C"], [], False, {}),
+            ("running keeps run open", [task("A")], {"A": "running"}, [], [], False, {}),
+            ("more important task wins an area", [task("A", area=("x/",), effort="S"),
+                                                  task("B", area=("x/",), effort="L")],
+             {}, ["B"], [], False, {}),
+            ("transitive skips", [task("A"), task("B", ["A"], area=("b/",)),
+                                  task("C", ["B"], area=("c/",)),
+                                  task("D", area=("d/",))],
+             {"A": "failed"}, ["D"], ["B", "C"], False, {"B": "A", "C": "A"}),
+            ("skipped task already running is not listed", [task("A"), task("B", ["A"])],
+             {"A": "failed", "B": "running"}, [], [], False, {}),
+            ("all passed", [task("A"), task("B", ["A"])],
+             {"A": "passed", "B": "passed"}, [], [], True, {}),
+        ]
+        for name, tasks, statuses, want_run, want_skip, want_done, want_above in cases:
+            with self.subTest(case=name):
+                req = small(operation="evaluate", tasks=tasks, statuses=statuses)
+                got = run(req)["result"]
+                self.assertEqual(got["run"], want_run)
+                self.assertEqual(got["skip"], want_skip)
+                self.assertEqual(got["done"], want_done)
+                self.assertEqual(got["failed_above"], want_above)
+
+    def test_evaluate_chain_1200(self):
+        plan = read_json(os.path.join(CORPUS, "chain-1200.json"))
+        got = run(request(plan, "evaluate", {plan["tasks"][0]["id"]: "failed"}))["result"]
+        self.assertEqual(got["run"], [])
+        self.assertEqual(len(got["skip"]), 1199)
+
+
 class ErrorTest(unittest.TestCase):
 
     def test_graph_errors(self):
