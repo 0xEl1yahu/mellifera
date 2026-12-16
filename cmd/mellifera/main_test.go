@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -531,40 +533,54 @@ func TestEngineErrorExits2(t *testing.T) {
 	}
 }
 
-// Nothing but tests and the graph package itself may score a graph in Go:
-// the engine does it. A later change deletes the Go functions.
+// Go's graph scoring is gone: the engine does it. Nothing, tests included,
+// may define or use Compute, Ready, NotRun, Done or FailedAbove from the
+// graph package again. It reads the code, not the comments.
 func TestNoRuntimeGoScoring(t *testing.T) {
-	calls := regexp.MustCompile(`\bgraph\.(Compute|Ready|NotRun|Done|FailedAbove)\(`)
+	scoring := map[string]bool{"Compute": true, "Ready": true, "NotRun": true, "Done": true, "FailedAbove": true}
 	graphDir := filepath.Join("..", "..", "internal", "graph")
+	fset := token.NewFileSet()
 	var checked int
 	for _, root := range []string{"..", filepath.Join("..", "..", "internal")} {
 		err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-			switch {
-			case err != nil:
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
 				return err
-			case d.IsDir() && path == graphDir:
-				return filepath.SkipDir
-			case d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go"):
-				return nil
 			}
-			src, err := os.ReadFile(path)
+			f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
 			if err != nil {
 				return err
 			}
 			checked++
-			for i, line := range strings.Split(string(src), "\n") {
-				if calls.MatchString(line) {
-					t.Errorf("%s:%d calls Go graph scoring: %s", path, i+1, strings.TrimSpace(line))
+			inGraph := filepath.Dir(path) == graphDir
+			ast.Inspect(f, func(n ast.Node) bool {
+				var name string
+				switch n := n.(type) {
+				case *ast.SelectorExpr: // graph.Compute, from another package
+					if x, ok := n.X.(*ast.Ident); ok && x.Name == "graph" && scoring[n.Sel.Name] {
+						name = "graph." + n.Sel.Name
+					}
+				case *ast.FuncDecl: // defined in package graph
+					if inGraph && n.Recv == nil && scoring[n.Name.Name] {
+						name = "func " + n.Name.Name
+					}
+				case *ast.CallExpr: // called inside package graph
+					if fn, ok := n.Fun.(*ast.Ident); ok && inGraph && scoring[fn.Name] {
+						name = fn.Name + "()"
+					}
 				}
-			}
+				if name != "" {
+					t.Errorf("%s uses Go graph scoring: %s", fset.Position(n.Pos()), name)
+				}
+				return true
+			})
 			return nil
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	if checked < 10 {
-		t.Errorf("only %d non-test files checked: is the walk looking in the right place?", checked)
+	if checked < 50 {
+		t.Errorf("only %d files checked: is the walk looking in the right place?", checked)
 	}
 }
 

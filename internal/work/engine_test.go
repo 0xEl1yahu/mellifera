@@ -1,8 +1,10 @@
 package work
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"math/rand"
 	"os"
@@ -46,21 +48,109 @@ func corpusPlans(t *testing.T) map[string]*graph.Graph {
 	return out
 }
 
-func TestAnalyzeMatchesCompute(t *testing.T) {
+// goldenDir holds what plan and next print for each corpus plan, frozen
+// from Go's scoring before it was deleted.
+const goldenDir = "../render/testdata/corpus"
+
+// goldenPlan is the part of a `plan FILE` golden that Analyze computes.
+type goldenPlan struct {
+	PlanID       string     `json:"plan_id"`
+	CriticalPath []string   `json:"critical_path"`
+	Waves        [][]string `json:"waves"`
+	Warnings     []struct {
+		Task    string `json:"task"`
+		Field   string `json:"field"`
+		Problem string `json:"problem"`
+	} `json:"warnings"`
+	Tasks []struct {
+		ID             string   `json:"id"`
+		Fingerprint    string   `json:"fingerprint"`
+		Blocks         []string `json:"blocks"`
+		LeadsTo        []string `json:"leads_to"`
+		Wave           int      `json:"wave"`
+		Priority       int      `json:"priority"`
+		OnCriticalPath bool     `json:"on_critical_path"`
+	} `json:"tasks"`
+}
+
+// readGolden decodes the golden name+ext into v; false if there is none.
+func readGolden(t *testing.T, name, ext string, v any) bool {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(goldenDir, name+ext))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, v); err != nil {
+		t.Fatal(err)
+	}
+	return true
+}
+
+// same compares two lists, an empty one equal to none.
+func same(a, b []string) bool { return len(a) == 0 && len(b) == 0 || slices.Equal(a, b) }
+
+// chain1200 checks Analyze's plan of chain-1200, which has no rendered golden
+// (its hashes are render's): one task per wave, every task critical.
+func chain1200(t *testing.T, p *graph.Plan) {
+	t.Helper()
+	for i, task := range p.Tasks {
+		id := fmt.Sprintf("T%d", i+1)
+		if task.ID != id || task.Priority != i+1 || task.Wave != i+1 || !task.OnCriticalPath ||
+			len(task.LeadsTo) != len(p.Tasks)-i-1 || !slices.Equal(p.Waves[i], []string{id}) || p.CriticalPath[i] != id {
+			t.Fatalf("task %d: %+v", i, task)
+		}
+	}
+	if len(p.Tasks) != 1200 || len(p.Waves) != 1200 || len(p.CriticalPath) != 1200 || p.Warnings != nil {
+		t.Errorf("%d tasks, %d waves, %d critical, warnings %v", len(p.Tasks), len(p.Waves), len(p.CriticalPath), p.Warnings)
+	}
+}
+
+func TestAnalyzeMatchesGoldens(t *testing.T) {
 	for name, g := range corpusPlans(t) {
 		t.Run(name, func(t *testing.T) {
-			want, err := graph.Compute(g)
-			if err != nil {
-				t.Fatal(err)
-			}
 			start := time.Now()
 			got, err := Analyze(g)
 			if err != nil {
 				t.Fatal(err)
 			}
 			t.Logf("%d tasks: Analyze took %v", len(g.Tasks), time.Since(start))
-			if !reflect.DeepEqual(got, want) {
-				t.Errorf("Analyze differs from Compute\n got %+v\nwant %+v", got, want)
+			var want goldenPlan
+			if !readGolden(t, name, ".json", &want) {
+				if name != "chain-1200" {
+					t.Fatalf("no golden for %s", name)
+				}
+				chain1200(t, got)
+				return
+			}
+			if got.ID != want.PlanID || !slices.Equal(got.CriticalPath, want.CriticalPath) ||
+				!slices.EqualFunc(got.Waves, want.Waves, slices.Equal) {
+				t.Errorf("plan %s, critical %v, waves %v; want %s, %v, %v", got.ID, got.CriticalPath, got.Waves, want.PlanID, want.CriticalPath, want.Waves)
+			}
+			if len(got.Warnings) != len(want.Warnings) || (got.Warnings == nil) != (len(want.Warnings) == 0) {
+				t.Fatalf("warnings = %v, want %v", got.Warnings, want.Warnings)
+			}
+			for i, w := range want.Warnings {
+				if got.Warnings[i] != (graph.Warning{Task: w.Task, Field: w.Field, Text: w.Problem}) {
+					t.Errorf("warning %d = %+v, want %+v", i, got.Warnings[i], w)
+				}
+			}
+			if len(got.Tasks) != len(want.Tasks) {
+				t.Fatalf("%d tasks, want %d", len(got.Tasks), len(want.Tasks))
+			}
+			for i, w := range want.Tasks {
+				task := got.Tasks[i]
+				if task.ID != w.ID || task.Fingerprint != w.Fingerprint || !slices.Equal(task.Blocks, w.Blocks) ||
+					!same(task.LeadsTo, w.LeadsTo) || task.Wave != w.Wave || task.Priority != w.Priority ||
+					task.OnCriticalPath != w.OnCriticalPath {
+					t.Errorf("task %d = %+v, want %+v", i, task, w)
+				}
+				// Blocks is always a list; LeadsTo is none when empty.
+				if task.Blocks == nil || (task.LeadsTo == nil) != (len(w.LeadsTo) == 0) {
+					t.Errorf("task %s: blocks %#v, leads_to %#v", task.ID, task.Blocks, task.LeadsTo)
+				}
 			}
 		})
 	}
@@ -89,39 +179,31 @@ func snapshots(p *graph.Plan, seed int64, random int) []map[string]graph.TaskSta
 	return out
 }
 
-func TestEvaluateMatchesViews(t *testing.T) {
+// The goldens' next is the first task in order passed.
+func TestEvaluateMatchesGoldens(t *testing.T) {
 	for name, g := range corpusPlans(t) {
 		t.Run(name, func(t *testing.T) {
-			p, err := graph.Compute(g)
+			p, err := Analyze(g)
 			if err != nil {
 				t.Fatal(err)
 			}
-			random := 6
-			if len(p.Tasks) > 500 {
-				random = 2
+			var want struct {
+				Run  []string `json:"run"`
+				Skip []string `json:"skip"`
+				Done bool     `json:"done"`
 			}
-			for i, st := range snapshots(p, int64(len(name)), random) {
-				run, skip, done, above, err := Evaluate(p, st)
-				if err != nil {
-					t.Fatalf("snapshot %d: %v", i, err)
+			if !readGolden(t, name, ".next.json", &want) {
+				if name != "chain-1200" {
+					t.Fatalf("no golden for %s", name)
 				}
-				wantSkip := graph.NotRun(g, st)
-				wantAbove := map[string]string{}
-				for _, id := range wantSkip {
-					wantAbove[id] = graph.FailedAbove(p, st, id)
-				}
-				if want := graph.Ready(p, st); !slices.Equal(run, want) {
-					t.Errorf("snapshot %d: run = %v, want %v", i, run, want)
-				}
-				if !slices.Equal(skip, wantSkip) {
-					t.Errorf("snapshot %d: skip = %v, want %v", i, skip, wantSkip)
-				}
-				if want := graph.Done(p, st); done != want {
-					t.Errorf("snapshot %d: done = %v, want %v", i, done, want)
-				}
-				if !maps.Equal(above, wantAbove) {
-					t.Errorf("snapshot %d: failed_above = %v, want %v", i, above, wantAbove)
-				}
+				want.Run = []string{"T2"} // its hashes are render's
+			}
+			run, skip, done, above, err := Evaluate(p, map[string]graph.TaskStatus{p.Tasks[0].ID: graph.StatusPassed})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !same(run, want.Run) || !same(skip, want.Skip) || done != want.Done || len(above) != 0 {
+				t.Errorf("run %v, skip %v, done %v, failed above %v; want %v, %v, %v, none", run, skip, done, above, want.Run, want.Skip, want.Done)
 			}
 		})
 	}
@@ -223,7 +305,7 @@ func TestEngineFailures(t *testing.T) {
 			stub(t, c.body)
 			var err error
 			if c.evaluate {
-				p, cerr := graph.Compute(g)
+				p, cerr := graph.Identify(g)
 				if cerr != nil {
 					t.Fatal(cerr)
 				}

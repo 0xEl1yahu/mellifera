@@ -59,17 +59,16 @@ func sampleReportLog() *work.Log {
 }
 
 // skips is what the caller hands the renderer: the tasks that won't run and
-// the failed task above each. Here graph's own views give it; the commands
-// get it from work.Evaluate.
-func skips(p *graph.Plan, l *work.Log) ([]string, map[string]string) {
+// the failed task above each, from work.Evaluate as the commands get them.
+func skips(t *testing.T, p *graph.Plan, l *work.Log) ([]string, map[string]string) {
+	t.Helper()
 	st := map[string]graph.TaskStatus{}
-	for _, t := range l.Tasks {
-		st[t.Task] = t.Status
+	for _, task := range l.Tasks {
+		st[task.Task] = task.Status
 	}
-	skip := graph.NotRun(p.Graph, st)
-	because := map[string]string{}
-	for _, id := range skip {
-		because[id] = graph.FailedAbove(p, st, id)
+	_, skip, _, because, err := work.Evaluate(p, st)
+	if err != nil {
+		t.Fatal(err)
 	}
 	return skip, because
 }
@@ -92,7 +91,7 @@ func TestReport(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var b bytes.Buffer
 			l, p := sampleReportLog(), plan(t, input)
-			skip, because := skips(p, l)
+			skip, because := skips(t, p, l)
 			if err := tt.render(&b, l, p, skip, because); err != nil {
 				t.Fatal(err)
 			}
@@ -160,7 +159,7 @@ func TestReportSections(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			l, p := &work.Log{Run: "r", Tasks: tt.tasks}, plan(t, input)
-			skip, because := skips(p, l)
+			skip, because := skips(t, p, l)
 			r := buildReport(l, p, skip, because)
 			ids := func(n int, id func(int) string) []string {
 				var out []string

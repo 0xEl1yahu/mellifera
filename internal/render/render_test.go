@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/0xEl1yahu/mellifera/internal/graph"
+	"github.com/0xEl1yahu/mellifera/internal/work"
 )
 
 func read(t *testing.T, path string) string {
@@ -27,7 +28,7 @@ func plan(t *testing.T, input string) *graph.Plan {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := graph.Compute(g)
+	p, err := work.Analyze(g)
 	if err != nil {
 		t.Fatal(err)
 	}

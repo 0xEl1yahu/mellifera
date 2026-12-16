@@ -1,15 +1,13 @@
 package main
 
 import (
-	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/0xEl1yahu/mellifera/internal/graph"
-	"github.com/0xEl1yahu/mellifera/internal/render"
 )
 
 const (
@@ -17,29 +15,6 @@ const (
 	parityGolden  = "../../internal/render/testdata/corpus"
 	parityContrad = "../../internal/render/testdata/input.json"
 )
-
-// goReferenceJSON renders graph.Compute's plan the way `plan FILE` does. It is
-// the Go reference, used only by tests.
-func goReferenceJSON(t *testing.T, file string) string {
-	t.Helper()
-	raw, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	g, err := graph.Load(bytes.NewReader(raw))
-	if err != nil {
-		t.Fatal(err)
-	}
-	p, err := graph.Compute(g)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var b bytes.Buffer
-	if err := render.JSON(&b, p); err != nil {
-		t.Fatal(err)
-	}
-	return b.String()
-}
 
 func readParity(t *testing.T, path string) string {
 	t.Helper()
@@ -63,7 +38,7 @@ func TestCLIParity(t *testing.T) {
 		goldenJSON := filepath.Join(parityGolden, name+".json")
 		if _, err := os.Stat(goldenJSON); err != nil {
 			if os.IsNotExist(err) {
-				continue // no golden (chain-1200): compared with Go below
+				continue // no rendered golden (chain-1200): its hashes are checked below
 			}
 			t.Fatal(err)
 		}
@@ -109,31 +84,36 @@ func TestCLIParity(t *testing.T) {
 		})
 	}
 
-	// No goldens for chain-1200 (output is quadratic in chain length), so
-	// every large plan is compared with the Go reference.
-	var big []string
-	for _, file := range files {
-		name := filepath.Base(file)
-		if name == "chain-1200.json" || strings.HasPrefix(name, "generated-") {
-			big = append(big, file)
-		}
-	}
-	if !slices.ContainsFunc(big, func(f string) bool { return filepath.Base(f) == "chain-1200.json" }) {
+	// chain-1200's output is quadratic in chain length, so its goldens are
+	// SHA-256 hashes of what plan, plan --text and next --passed T1 printed.
+	chain := filepath.Join(parityCorpus, "chain-1200.json")
+	if !slices.Contains(files, chain) {
 		t.Fatal("chain-1200 is missing from the corpus")
 	}
-	for _, file := range big {
-		t.Run("go-reference/"+strings.TrimSuffix(filepath.Base(file), ".json"), func(t *testing.T) {
-			code, out, errOut := runIn("", "plan", file)
+	hashes := strings.Split(readParity(t, filepath.Join(parityGolden, "chain-1200.sha256")), "\n")
+	hashed := 0
+	for _, tt := range []struct {
+		label string
+		args  []string
+	}{
+		{"plan", []string{"plan", chain}},
+		{"plan --text", []string{"plan", chain, "--text"}},
+		{"next --passed T1", []string{"next", chain, "--passed", "T1"}},
+	} {
+		t.Run("hashed/chain-1200/"+tt.label, func(t *testing.T) {
+			code, out, errOut := runIn("", tt.args...)
 			compared++
 			if code != 0 {
 				t.Fatalf("exit %d, want 0 (stderr %q)", code, errOut)
 			}
-			if want := goReferenceJSON(t, file); out != want {
-				t.Error("plan output differs from graph.Compute")
+			sum := sha256.Sum256([]byte(out))
+			if want := tt.label + " " + hex.EncodeToString(sum[:]); !slices.Contains(hashes, want) {
+				t.Errorf("output's hash is not in chain-1200.sha256: want a line %q", want)
 			}
 		})
+		hashed++
 	}
-	t.Logf("%d corpus files with goldens, %d big plans against Go, %d comparisons", goldens, len(big), compared)
+	t.Logf("%d corpus files with goldens, %d hashed outputs, %d comparisons", goldens, hashed, compared)
 }
 
 // TestCLIParityContradictory runs next with a task both failed and passed
