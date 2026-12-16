@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import unittest
 
 import mellifera_graph as mg
@@ -159,7 +160,10 @@ class StructureTest(unittest.TestCase):
 
     def test_chain_1200(self):
         plan = read_json(os.path.join(CORPUS, "chain-1200.json"))
+        start = time.monotonic()
         resp = run(request(plan))
+        elapsed = time.monotonic() - start
+        self.assertLess(elapsed, 5.0, "chain-1200 took %.2fs" % elapsed)
         self.assertNotIn("error", resp)
         got = resp["result"]
         ids = ["T%d" % i for i in range(1, 1201)]
@@ -167,6 +171,11 @@ class StructureTest(unittest.TestCase):
         self.assertEqual(got["tasks"][0]["leads_to"], ids[1:])
         self.assertEqual(got["tasks"][0]["blocks"], ["T2"])
         self.assertEqual(got["tasks"][-1]["leads_to"], [])
+        self.assertEqual(got["waves"], [[i] for i in ids])
+        self.assertEqual(got["critical_path"], ids)
+        self.assertEqual([t["priority"] for t in got["tasks"]], list(range(1, 1201)))
+        self.assertEqual([t["wave"] for t in got["tasks"]], list(range(1, 1201)))
+        self.assertTrue(all(t["on_critical_path"] for t in got["tasks"]))
 
     def test_order_ties(self):
         # A newly ready task earlier in the file goes before one already queued.
@@ -182,6 +191,67 @@ class StructureTest(unittest.TestCase):
                 req = small(tasks=[{"id": i, "depends_on": d, "milestone": "M1",
                                     "effort": "S", "area": ["x/"]} for i, d in tasks])
                 self.assertEqual(run(req)["result"]["order"], want)
+
+
+class AnalyzeTest(unittest.TestCase):
+
+    def test_analyze_matches_corpus(self):
+        checked = 0
+        for name in corpus_names():
+            if name.startswith("invalid-") or name in NO_GOLDEN:
+                continue
+            with self.subTest(plan=name):
+                plan = read_json(os.path.join(CORPUS, name + ".json"))
+                golden_path = os.path.join(RENDERED, name + ".json")
+                self.assertTrue(os.path.exists(golden_path), "no rendered golden for " + name)
+                golden = read_json(golden_path)
+                resp = run(request(plan))
+                self.assertNotIn("error", resp)
+                got = resp["result"]
+                self.assertEqual(got["order"], [t["id"] for t in golden["tasks"]])
+                fields = ("id", "blocks", "leads_to", "priority", "wave", "on_critical_path")
+                self.assertEqual(got["tasks"],
+                                 [{f: t[f] for f in fields} for t in golden["tasks"]])
+                self.assertEqual(got["waves"], golden["waves"])
+                self.assertEqual(got["critical_path"], golden["critical_path"])
+                self.assertEqual(got["warnings"], golden["warnings"])
+                checked += 1
+        self.assertGreater(checked, 10)
+
+    def test_waves_and_warnings(self):
+        def task(id_, deps=(), area=("x/",), effort="S", milestone="M1"):
+            return {"id": id_, "depends_on": list(deps), "milestone": milestone,
+                    "effort": effort, "area": list(area)}
+        cases = [
+            # name, milestones, tasks, want waves, want critical path, want warnings
+            ("same area joins with a comma", ["M1"],
+             [task("A", area=["x/a"]), task("B", area=["x/b"]), task("C", area=["x/"])],
+             [["A", "B"], ["C"]], ["A", "C"],
+             [{"task": "C", "field": "area",
+               "problem": "moved from wave 1 to wave 2: shares x/ with A, B"}]),
+            ("kept out twice", ["M1"],
+             [task("A", effort="M", area=["a/"]), task("B", deps=["A"], area=["b/"]),
+              task("C", area=["a/", "b/"])],
+             [["A"], ["B"], ["C"]], ["A", "B", "C"],
+             [{"task": "C", "field": "area",
+               "problem": "moved from wave 1 to wave 3: shares a/ with A; b/ with B"}]),
+            ("untested and large first", ["M1", "M2"],
+             [task("A", effort="L", area=["p/x.go", "p/y.go", "p/y_test.go", "q/"]),
+              task("B", effort="L", milestone="M2", area=["r/"])],
+             [["A", "B"]], ["A"],
+             [{"task": "A", "field": "area",
+               "problem": "lists p/x.go but not p/x_test.go: changing a file usually changes its tests"},
+              {"task": "A", "field": "effort",
+               "problem": "large task in the first milestone (M1): the thin slice should be small"}]),
+            ("folder covers its tests", ["M1"],
+             [task("A", area=["p/", "p/x.go"])], [["A"]], ["A"], []),
+        ]
+        for name, milestones, tasks, want_waves, want_path, want_warnings in cases:
+            with self.subTest(name):
+                got = run(small(milestones=milestones, tasks=tasks))["result"]
+                self.assertEqual(got["waves"], want_waves)
+                self.assertEqual(got["critical_path"], want_path)
+                self.assertEqual(got["warnings"], want_warnings)
 
 
 class ErrorTest(unittest.TestCase):
@@ -292,12 +362,12 @@ class SubprocessTest(unittest.TestCase):
             "result": {
                 "order": ["A", "B"],
                 "tasks": [
-                    {"id": "A", "blocks": ["B"], "leads_to": ["B"], "priority": 0,
-                     "wave": 0, "on_critical_path": False},
-                    {"id": "B", "blocks": [], "leads_to": [], "priority": 0,
-                     "wave": 0, "on_critical_path": False},
+                    {"id": "A", "blocks": ["B"], "leads_to": ["B"], "priority": 1,
+                     "wave": 1, "on_critical_path": True},
+                    {"id": "B", "blocks": [], "leads_to": [], "priority": 2,
+                     "wave": 2, "on_critical_path": True},
                 ],
-                "waves": [], "critical_path": [], "warnings": [],
+                "waves": [["A"], ["B"]], "critical_path": ["A", "B"], "warnings": [],
             },
         })
 

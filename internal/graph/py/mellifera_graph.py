@@ -495,25 +495,192 @@ def leads_to(placed, pos, blocks_):
 
 
 # ---------------------------------------------------------------------------
+# Scores: priority, waves, the critical path and warnings. The second half of
+# Go's Compute, with chain, rank, waves, criticalPath and untested.
+
+WEIGHT = {"S": 1, "M": 2, "L": 4}  # how much each effort counts for in a chain
+
+
+def in_area(path, area):
+    """Go's InArea: path is one of the area's paths or under one of them."""
+    for a in area:
+        if not blank(a) and inside(path, a):
+            return True
+    return False
+
+
+def chains(s):
+    """Each task's effort plus the longest chain of effort after it, along
+    dependencies only. Built from the last task in order back."""
+    out = {}
+    for id_ in reversed(s.order):
+        longest = 0
+        for b in s.blocks[id_]:
+            longest = max(longest, out[b])
+        out[id_] = WEIGHT[s.by_id[id_].effort] + longest
+    return out
+
+
+def rank(s, milestones, chain):
+    """Every task ID, most important first: by milestone (the earliest among
+    the task and everything it leads to), then the longest chain, then how
+    many tasks it leads to, then file order."""
+    index = {m: i for i, m in enumerate(milestones)}
+    milestone = {}
+    for t in s.tasks:
+        m = index[t.milestone]
+        for id_ in s.leads_to[t.id]:
+            m = min(m, index[s.by_id[id_].milestone])
+        milestone[t.id] = m
+    # sorted is stable, so file order breaks the last tie.
+    return sorted((t.id for t in s.tasks),
+                  key=lambda id_: (milestone[id_], -chain[id_], -len(s.leads_to[id_])))
+
+
+def waves(s, ranked):
+    """(waves, wave, moved, waited): each wave's task IDs most important
+    first, each task's wave, a message for every task a shared area moved to
+    a later wave, and for each such task the tasks that kept it out.
+
+    One wave at a time: a task is due once all its dependencies are in
+    earlier waves; due tasks go in most important first, and one that shares
+    an area with any task already in the wave waits for the next."""
+    out = []
+    wave = {id_: 0 for id_ in ranked}
+    waited = {}
+    due = {}        # the wave each task was first due in
+    why = {}        # what kept a task out, like "x/ with A, B; y/ with C"
+    last_area = {}  # the last area named in why
+    left = list(ranked)  # unplaced, most important first
+    while left:
+        n = len(out) + 1
+        placed = []
+        still = []
+        for id_ in left:
+            t = s.by_id[id_]
+            if any(wave[d] == 0 or wave[d] == n for d in t.depends_on):
+                still.append(id_)
+                continue
+            if id_ not in due:
+                due[id_] = n
+            kept = False
+            for other in placed:
+                area = shared_area(t.area, s.by_id[other].area)
+                if area is None:
+                    continue
+                if id_ not in why:
+                    why[id_] = area + " with " + other
+                elif area == last_area[id_]:
+                    why[id_] += ", " + other
+                else:
+                    why[id_] += "; " + area + " with " + other
+                last_area[id_] = area
+                waited.setdefault(id_, []).append(other)
+                kept = True
+            if kept:
+                still.append(id_)
+                continue
+            wave[id_] = n
+            placed.append(id_)
+        if not placed:  # can't happen for a valid graph; never loop forever
+            raise RuntimeError("no task fits wave %d" % n)
+        out.append(placed)
+        left = still
+    moved = {id_: "moved from wave %d to wave %d: shares %s" % (due[id_], wave[id_], text)
+             for id_, text in why.items()}
+    return out, wave, moved, waited
+
+
+def critical_path(s, waves_, waited):
+    """The longest chain of effort from its start to its end. A link is a
+    dependency, or a wait for a shared area. Ties go to the task first in the
+    file."""
+    after = {t.id: [] for t in s.tasks}  # what waited for each task
+    for t in s.tasks:
+        for before in waited.get(t.id, ()):
+            after[before].append(t.id)
+    for t in s.tasks:
+        nxt = list(s.blocks[t.id])
+        seen = set(nxt)
+        for id_ in after[t.id]:
+            if id_ not in seen:
+                seen.add(id_)
+                nxt.append(id_)
+        nxt.sort(key=s.file.__getitem__)
+        after[t.id] = nxt
+    # Every link goes to a later wave, so the last wave first works.
+    chain = {}
+    for w in reversed(waves_):
+        for id_ in w:
+            longest = 0
+            for n in after[id_]:
+                longest = max(longest, chain[n])
+            chain[id_] = WEIGHT[s.by_id[id_].effort] + longest
+    out = []
+    nxt = [t.id for t in s.tasks]
+    while nxt:
+        longest = nxt[0]
+        for id_ in nxt[1:]:
+            if chain[id_] > chain[longest]:
+                longest = id_
+        out.append(longest)
+        nxt = after[longest]
+    return out
+
+
+def untested(area):
+    """The Go files in an area whose test file isn't in it, by name only."""
+    out = []
+    for a in area:
+        if not a.endswith(".go") or a.endswith("_test.go"):
+            continue
+        if not in_area(a.removesuffix(".go") + "_test.go", area):
+            out.append(a)
+    return out
+
+
+def warnings(s, milestones, moved):
+    """Per task in order: moved, then untested Go files, then a large task in
+    the first milestone. Go's text exactly."""
+    out = []
+    for id_ in s.order:
+        t = s.by_id[id_]
+        if id_ in moved:
+            out.append({"task": id_, "field": "area", "problem": moved[id_]})
+        for f in untested(t.area):
+            out.append({"task": id_, "field": "area", "problem":
+                        "lists %s but not %s: changing a file usually changes its tests"
+                        % (f, f.removesuffix(".go") + "_test.go")})
+        if t.effort == "L" and t.milestone == milestones[0]:
+            out.append({"task": id_, "field": "effort", "problem":
+                        "large task in the first milestone (%s): the thin slice should be small"
+                        % t.milestone})
+    return out
+
+
+# ---------------------------------------------------------------------------
 # Operations.
 
 def analyze(req):
     s = Structure(req.tasks)
-    # priority, wave, on_critical_path, waves, critical_path and warnings are
-    # placeholders until the scoring half lands.
+    ranked = rank(s, req.milestones, chains(s))
+    priority = {id_: i + 1 for i, id_ in enumerate(ranked)}
+    waves_, wave, moved, waited = waves(s, ranked)
+    path = critical_path(s, waves_, waited)
+    on_path = set(path)
     return {
         "order": s.order,
         "tasks": [{
             "id": id_,
             "blocks": s.blocks[id_],
             "leads_to": s.leads_to[id_],
-            "priority": 0,
-            "wave": 0,
-            "on_critical_path": False,
+            "priority": priority[id_],
+            "wave": wave[id_],
+            "on_critical_path": id_ in on_path,
         } for id_ in s.order],
-        "waves": [],
-        "critical_path": [],
-        "warnings": [],
+        "waves": waves_,
+        "critical_path": path,
+        "warnings": warnings(s, req.milestones, moved),
     }
 
 
