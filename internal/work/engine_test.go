@@ -127,6 +127,37 @@ func TestEvaluateMatchesViews(t *testing.T) {
 	}
 }
 
+// AnalyzeEvaluate's plan is Analyze's, and its answer is Evaluate's.
+func TestAnalyzeEvaluateMatchesBoth(t *testing.T) {
+	for name, g := range corpusPlans(t) {
+		if len(g.Tasks) > 500 {
+			continue
+		}
+		t.Run(name, func(t *testing.T) {
+			p, err := Analyze(g)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i, st := range snapshots(p, int64(len(name)), 2) {
+				wantRun, wantSkip, wantDone, wantAbove, err := Evaluate(p, st)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, run, skip, done, above, err := AnalyzeEvaluate(g, st)
+				if err != nil {
+					t.Fatalf("snapshot %d: %v", i, err)
+				}
+				if !reflect.DeepEqual(got, p) {
+					t.Errorf("snapshot %d: plan differs from Analyze's", i)
+				}
+				if !slices.Equal(run, wantRun) || !slices.Equal(skip, wantSkip) || done != wantDone || !maps.Equal(above, wantAbove) {
+					t.Errorf("snapshot %d: %v %v %v %v, want %v %v %v %v", i, run, skip, done, above, wantRun, wantSkip, wantDone, wantAbove)
+				}
+			}
+		})
+	}
+}
+
 // stub writes a shell script standing in for Python, and points the engine
 // at it. It runs body for the worker, with $REAL the real python3.
 func stub(t *testing.T, body string) {

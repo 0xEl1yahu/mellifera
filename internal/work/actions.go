@@ -29,34 +29,57 @@ type Action struct {
 	Commands []string
 }
 
+// Next is where a run stands: the plan, worked out by the graph worker, and
+// what to start, skip and do.
+type Next struct {
+	Plan        *graph.Plan
+	Statuses    map[string]graph.TaskStatus
+	Claims      []ClaimInfo
+	Actions     []Action
+	Run, Skip   []string // tasks to start now, and tasks that won't run
+	Done        bool
+	FailedAbove map[string]string // for each skipped task, the failed one above it
+}
+
 // NextActions works out each task's next action from the run's claims,
 // following docs/SPEC.md's actions table: the first row that fits a task
 // decides. Tasks that need nothing (landed, or waiting) are left out; the
-// rest are listed by priority. It returns the statuses and claims too, all
-// from one read of each task's records (see readRun), so they agree. Only
-// git itself failing is an error.
-func NextActions(repo, run string, p *graph.Plan) (map[string]graph.TaskStatus, []ClaimInfo, []Action, error) {
+// rest are listed by priority. It reads the statuses and claims too, all
+// from one read of each task's records (see readRun), so they agree. p
+// needs only graph.Identify's fields: the plan it hands back is the worker's,
+// from the one call this makes. Only git itself failing is an error.
+func NextActions(repo, run string, p *graph.Plan) (*Next, error) {
 	st, claims, chains, err := readRun(repo, run, p)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
-	ready := graph.Ready(p, st)
-	skip := graph.NotRun(p.Graph, st)
+	planned, ready, skip, done, above, err := AnalyzeEvaluate(p.Graph, st)
+	if err != nil {
+		return nil, err
+	}
 
-	tasks := slices.Clone(p.Tasks)
+	tasks := slices.Clone(planned.Tasks)
+	for i := range tasks { // the caller's fingerprints are the ones the claims are held to
+		for _, t := range p.Tasks {
+			if t.ID == tasks[i].ID {
+				tasks[i].Fingerprint = t.Fingerprint
+			}
+		}
+	}
 	slices.SortFunc(tasks, func(a, b graph.Planned) int { return a.Priority - b.Priority })
 	var out []Action
 	for _, t := range tasks {
-		if a, ok := action(run, t, chains[t.ID].status, st, ready, skip, p); ok {
+		if a, ok := action(run, t, chains[t.ID].status, st, ready, skip, above); ok {
 			out = append(out, a)
 		}
 	}
-	return st, claims, out, nil
+	return &Next{Plan: planned, Statuses: st, Claims: claims, Actions: out,
+		Run: ready, Skip: skip, Done: done, FailedAbove: above}, nil
 }
 
 // action is the first row of the table that fits task t, with history h.
 // ok is false when the task needs nothing.
-func action(run string, t graph.Planned, h []Event, st map[string]graph.TaskStatus, ready, skip []string, p *graph.Plan) (Action, bool) {
+func action(run string, t graph.Planned, h []Event, st map[string]graph.TaskStatus, ready, skip []string, above map[string]string) (Action, bool) {
 	id := t.ID
 	cmd := func(verb, rest string) string { return fmt.Sprintf("mellifera %s %s --run %s%s", verb, id, run, rest) }
 	start := []string{cmd("start", ""), cmd("brief", "")}
@@ -75,7 +98,7 @@ func action(run string, t graph.Planned, h []Event, st map[string]graph.TaskStat
 	case st[id] == graph.StatusFailed:
 		a.Do, a.Why = DoGiveUp, fmt.Sprintf("%s, %s, no attempts left", typ, tries)
 	case slices.Contains(skip, id):
-		a.Do, a.Why = DoSkip, "not started, downstream of failed task "+graph.FailedAbove(p, st, id)
+		a.Do, a.Why = DoSkip, "not started, downstream of failed task "+above[id]
 	case last.State == StateClaimed && last.Fingerprint != t.Fingerprint:
 		a.Do, a.Why = DoStart, fmt.Sprintf("claimed, %s, %s", ErrorTypePlanChanged, tries)
 		a.Commands = append([]string{cmd("release", " --reason "+string(ErrorTypeReleased))}, start...)

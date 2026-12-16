@@ -185,10 +185,11 @@ func TestNextActions(t *testing.T) {
 				}
 				p = &changed
 			}
-			_, _, got, err := NextActions(repo, testRun, p)
+			n, err := NextActions(repo, testRun, p)
 			if err != nil {
 				t.Fatal(err)
 			}
+			got := n.Actions
 			var mine *Action
 			for i := range got {
 				if got[i].Task == tt.task {
@@ -239,10 +240,11 @@ func TestCrashedUsesAttempt(t *testing.T) {
 			if st["a"] != tt.status {
 				t.Errorf("a's status = %v, want %v", st["a"], tt.status)
 			}
-			_, _, got, err := NextActions(repo, testRun, p)
+			n, err := NextActions(repo, testRun, p)
 			if err != nil {
 				t.Fatal(err)
 			}
+			got := n.Actions
 			var mine *Action
 			for i := range got {
 				if got[i].Task == "a" {
@@ -267,10 +269,11 @@ func TestNextActionsOrder(t *testing.T) {
 		graph.Task{ID: "z", Area: []string{"src/deep"}, DependsOn: []string{"x"}},
 		graph.Task{ID: "w", Area: []string{"src/a.txt"}},
 	)
-	_, _, got, err := NextActions(repo, testRun, p)
+	n, err := NextActions(repo, testRun, p)
 	if err != nil {
 		t.Fatal(err)
 	}
+	got := n.Actions
 	prio := map[string]int{}
 	for _, t := range p.Tasks {
 		prio[t.ID] = t.Priority
@@ -307,10 +310,11 @@ func TestNextActionsOneRead(t *testing.T) {
 		}
 	}
 	defer func() { afterReadTask = nil }()
-	st, claims, acts, err := NextActions(repo, testRun, p)
+	n, err := NextActions(repo, testRun, p)
 	if err != nil {
 		t.Fatal(err)
 	}
+	st, claims, acts := n.Statuses, n.Claims, n.Actions
 	if reads != 1 {
 		t.Errorf("a was read %d times, want once", reads)
 	}
