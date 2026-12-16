@@ -111,6 +111,7 @@ Every problem is listed at once, and nothing partial is returned. Refuse:
 - a bad `effort` or `intelligence` value;
 - an empty `done_when`;
 - a missing or empty `area`, or an empty path in it;
+- an `area` path that isn't relative to the repo's root, judged after trimming spaces, so ` /etc` is refused;
 - bad `resources`;
 - two tasks with the same fingerprint.
 
@@ -124,12 +125,12 @@ backwards. Storing both would let them disagree.
 |---|---|
 | `fingerprint` | `tk_` plus the first 12 hex characters of SHA-256 over the task's canonical fields (label included) **plus the fingerprints of the tasks it depends on**, the way git names commits. It changes when the task or anything upstream of it changes, and stays the same when unrelated tasks change. Fingerprints show which tasks changed between two versions of a plan. Within one plan, tasks are named by their labels, like `T2`, including in `next`. |
 | `plan_id` | `pl_` plus a hash over `plan`, the milestones and every task's fingerprint. |
-| `order` | Every task, dependencies first (Kahn's algorithm; of the tasks ready at the same time, the one earliest in the file comes first). |
+| `order` | Every task, dependencies first (Kahn's algorithm: of the tasks ready to place, the one earliest in the file always goes next). |
 | `blocks` | Tasks that list this one in `depends_on`, in file order. |
 | `leads_to` | Everything downstream of this task, at any depth, in order. |
-| `critical_path` | The longest chain through the graph, weighted by effort (S = 1, M = 2, L = 4). A link is a dependency, or a wait for a shared area: a task moved to a later wave by its `area` waits for every task in that wave whose `area` it shares, and each of those is a link. |
+| `critical_path` | The longest chain through the graph, weighted by effort (S = 1, M = 2, L = 4). A link is a dependency, or a wait for a shared area: a task kept out of a wave by its `area` waits for every task, in each wave it was kept out of, whose `area` it shares, and each of those is a link. |
 | `priority` | A rank from 1. Sort by: milestone order, taking each task's milestone as the earliest among it and everything it leads to (what the thin slice needs is part of the thin slice, so a task never ranks below one that needs it), then the weighted chain from this task to the end (longest first), then how many tasks it leads to (most first), then file order. |
-| `waves` | A task's level is 1 + the highest level among its dependencies. Within a level, if two tasks share an `area` (one path equal to, or a prefix of, the other, folder by folder and ignoring case), the lower-priority one moves to the next level. Repeat until no wave has a clash. |
+| `waves` | Filled one wave at a time. A task is due once all its dependencies are in earlier waves. Due tasks are taken most important first (by `priority`). A due task whose `area` shares a path with the `area` of any task already in the wave (one path equal to, or a prefix of, the other, folder by folder and ignoring case) waits for a later wave. The first due task always gets in, so every wave has at least one task. |
 | `warnings` | A task pushed to a later wave by a shared area; a large (`L`) task in the first milestone; an area that lists a Go file `x.go` but not its `x_test.go` (a folder covers both). Warnings never fail the plan. |
 
 "Canonical" means: decode, then re-encode with sorted keys and no extra
@@ -211,13 +212,13 @@ so the caller passes the statuses every time.
 | `ok` | `true`, as in `plan` |
 | `run` | The IDs to start now, most important first (by `priority`). |
 | `skip` | The IDs of tasks that haven't started and are downstream of a failed task (in its `leads_to`), in `order`. They will never run. |
-| `done` | `true` when nothing is running, nothing is runnable, and nothing is left to wait for. |
+| `done` | `true` when nothing is running and nothing is runnable (see below). |
 
 A task is runnable when it hasn't started, every task it depends on has
 passed, and its `area` overlaps neither a running task nor a more important
 task already in `run`. Overlap is the same test as for `waves`: one path equal
 to, or a prefix of, the other. A task that isn't runnable and isn't skipped is
-waiting. `done` is about what's left to schedule, not whether the work is
+waiting. `done` is `graph.Done`'s rule: nothing running and nothing runnable. It is about what's left to schedule, not whether the work is
 right: Mellifera still never decides that.
 
 Exit codes are the same as for `plan`: 0 for valid input, 1 for invalid input
