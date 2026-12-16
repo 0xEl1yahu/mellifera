@@ -21,8 +21,8 @@ func longError(n int) string {
 }
 
 // sampleReportLog is a run on testdata/input.json: T1 and T3 landed, T2
-// failed both attempts, so T4 is skipped, and T5 isn't started. The times
-// are fixed.
+// failed both attempts, so T4 is skipped, and T5 isn't started. T3 landed
+// before land recorded the revision, so it has none. The times are fixed.
 func sampleReportLog() *work.Log {
 	t0 := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
 	ok := func(cmd string) work.Step { return work.Step{Name: "check", Command: cmd, Duration: time.Second} }
@@ -31,7 +31,8 @@ func sampleReportLog() *work.Log {
 		Tasks: []work.TaskLog{
 			{Task: "T1", Attempts: []work.Attempt{{
 				Number: 1, Start: t0, End: t0.Add(time.Minute), Result: work.ResultSuccess,
-				Steps: []work.Step{{Name: "merge"}, ok("go test ./internal/limit/...")},
+				Steps:          []work.Step{{Name: "merge"}, ok("go test ./internal/limit/...")},
+				LandedRevision: "3f1c9a2b7d4e5f60718293a4b5c6d7e8f9012345",
 			}}, Status: graph.StatusPassed},
 			{Task: "T2", Attempts: []work.Attempt{
 				{

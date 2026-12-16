@@ -216,8 +216,9 @@ func Land(repo, run string, p *graph.Plan, id string, who Who) error {
 		return fail(ErrorTypeOutsideArea, &OutsideAreaError{Files: outside})
 	}
 
-	// The landed record, written now and moved into place in step 5 together
-	// with the run's branch, so neither moves without the other.
+	// The landed record, written in each pass once the merge is known and
+	// moved into place in step 5 together with the run's branch, so neither
+	// moves without the other and it names the merge that landed.
 	cref := claimRef(run, id)
 	claimCommit, last, err := tip(repo, cref)
 	if err != nil {
@@ -228,10 +229,6 @@ func Land(repo, run string, p *graph.Plan, id string, who Who) error {
 	}
 	e := claim
 	e.State = StateLanded
-	landed, err := writeEvent(repo, e, claimCommit)
-	if err != nil {
-		return err
-	}
 
 	// 3 to 5, again from 3 whenever another land moved the run's branch.
 	for stuck := 0; ; {
@@ -248,6 +245,10 @@ func Land(repo, run string, p *graph.Plan, id string, who Who) error {
 			return fail(ErrorTypeConflict, refusal)
 		case refusal != nil:
 			return fail(ErrorTypeCheckFailed, refusal)
+		}
+		landed, err := revisionWrite(repo, e, merge, claimCommit)
+		if err != nil {
+			return err
 		}
 		if beforeLandCommit != nil {
 			beforeLandCommit()
