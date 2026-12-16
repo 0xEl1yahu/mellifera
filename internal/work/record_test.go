@@ -72,7 +72,7 @@ func TestErrorTypesClosed(t *testing.T) {
 		"blocked-by", "released",
 		"claimed", "not-holder", "not-ready", "dirty-area", "wrong-branch",
 		"land-running", "already-landed", "no-attempts-left", "plan-changed",
-		"area-in-other-run", "run-branch-checked-out",
+		"area-in-other-run", "area-in-use", "run-branch-checked-out",
 		"cleanup-failed", "forced",
 	}
 	for _, e := range listed {
