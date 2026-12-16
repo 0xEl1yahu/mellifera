@@ -20,8 +20,9 @@ const (
 )
 
 // Order lists every task, dependencies first, by Kahn's algorithm. It's
-// deterministic: starting tasks in file order, then a FIFO queue visiting each
-// task's dependants in file order. A graph from Load always has an order; a
+// deterministic: whenever several tasks are ready to be placed, the one that
+// comes earliest in the file goes first (a min-heap on file position, not a
+// FIFO queue), and placing a task releases its dependants in file order. A graph from Load always has an order; a
 // graph built by hand may not (ErrDuplicateID, ErrUnknownDependency, ErrCycle).
 func (g *Graph) Order() ([]string, error) {
 	ids := make(map[string]bool, len(g.Tasks))
@@ -81,6 +82,16 @@ func Ready(p *Plan, st map[string]TaskStatus) []string {
 		busy = append(busy, t.Area)
 	}
 	return out
+}
+
+// Done reports whether a run has nothing left to start: no task is Ready and
+// none is Running. A Running task may yet free an area or pass, so it keeps the
+// run open.
+func Done(p *Plan, st map[string]TaskStatus) bool {
+	if slices.ContainsFunc(p.Tasks, func(t Planned) bool { return st[t.ID] == StatusRunning }) {
+		return false
+	}
+	return len(Ready(p, st)) == 0
 }
 
 // NotRun lists, in order, the Pending tasks with a Failed task anywhere
