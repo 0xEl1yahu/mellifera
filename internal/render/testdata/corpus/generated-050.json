@@ -1,0 +1,1941 @@
+{
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_38ad9c96bcfc",
+  "plan": "Generated 50",
+  "critical_path": [
+    "T1",
+    "T5",
+    "T3",
+    "T16",
+    "T10",
+    "T7",
+    "T24",
+    "T23",
+    "T32",
+    "T19",
+    "T21",
+    "T22",
+    "T27",
+    "T34",
+    "T40",
+    "T8"
+  ],
+  "waves": [
+    [
+      "T1",
+      "T4",
+      "T12",
+      "T15",
+      "T44"
+    ],
+    [
+      "T5",
+      "T2",
+      "T13"
+    ],
+    [
+      "T6",
+      "T18",
+      "T42"
+    ],
+    [
+      "T3",
+      "T14",
+      "T25",
+      "T50",
+      "T48"
+    ],
+    [
+      "T16",
+      "T11",
+      "T9"
+    ],
+    [
+      "T10",
+      "T17",
+      "T38"
+    ],
+    [
+      "T28",
+      "T7",
+      "T26",
+      "T20",
+      "T30",
+      "T31"
+    ],
+    [
+      "T24",
+      "T41",
+      "T47",
+      "T39"
+    ],
+    [
+      "T23"
+    ],
+    [
+      "T32",
+      "T49",
+      "T37"
+    ],
+    [
+      "T33",
+      "T36",
+      "T19",
+      "T35"
+    ],
+    [
+      "T21"
+    ],
+    [
+      "T45",
+      "T22"
+    ],
+    [
+      "T29",
+      "T27"
+    ],
+    [
+      "T34",
+      "T43"
+    ],
+    [
+      "T40",
+      "T46"
+    ],
+    [
+      "T8"
+    ]
+  ],
+  "warnings": [
+    {
+      "task": "T1",
+      "field": "area",
+      "problem": "lists web/f2.go but not web/f2_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T3",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 4: shares cmd/a/ with T4, T5; cmd/ with T6"
+    },
+    {
+      "task": "T5",
+      "field": "area",
+      "problem": "lists pkg/c/f2.go but not pkg/c/f2_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T6",
+      "field": "area",
+      "problem": "lists cmd/f2.go but not cmd/f2_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T7",
+      "field": "area",
+      "problem": "moved from wave 4 to wave 7: shares cmd/d/ with T3; web/a/ with T16; cmd/d/ with T10"
+    },
+    {
+      "task": "T8",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 17: shares cmd/ with T4; pkg/f1.go with T12; internal/ with T15; cmd/ with T5; internal/ with T2, T6; cmd/ with T42, T3; pkg/f1.go with T14; internal/ with T48; cmd/ with T9, T10; internal/ with T17, T38; cmd/ with T7; internal/ with T26; cmd/ with T31; pkg/f1.go with T41; internal/ with T47; cmd/ with T39; internal/ with T23; cmd/ with T32; internal/ with T36; cmd/ with T35, T21, T22; pkg/f1.go with T29; internal/ with T27; cmd/ with T34; pkg/f1.go with T40"
+    },
+    {
+      "task": "T8",
+      "field": "area",
+      "problem": "lists pkg/f1.go but not pkg/f1_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T9",
+      "field": "area",
+      "problem": "moved from wave 4 to wave 5: shares cmd/ with T3"
+    },
+    {
+      "task": "T10",
+      "field": "area",
+      "problem": "moved from wave 5 to wave 6: shares web/f/f0.go with T16"
+    },
+    {
+      "task": "T10",
+      "field": "area",
+      "problem": "lists cmd/d/f2.go but not cmd/d/f2_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T10",
+      "field": "area",
+      "problem": "lists web/f/f0.go but not web/f/f0_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T12",
+      "field": "area",
+      "problem": "lists pkg/f1.go but not pkg/f1_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T13",
+      "field": "area",
+      "problem": "lists web/f0.go but not web/f0_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T13",
+      "field": "area",
+      "problem": "lists docs/f3.go but not docs/f3_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T13",
+      "field": "area",
+      "problem": "lists pkg/d/f1.go but not pkg/d/f1_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T14",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 4: shares pkg/ with T12, T5, T13, T42"
+    },
+    {
+      "task": "T16",
+      "field": "area",
+      "problem": "moved from wave 4 to wave 5: shares web/ with T3"
+    },
+    {
+      "task": "T17",
+      "field": "area",
+      "problem": "lists docs/c/f2.go but not docs/c/f2_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T17",
+      "field": "area",
+      "problem": "lists internal/e/f1.go but not internal/e/f1_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T17",
+      "field": "area",
+      "problem": "lists docs/f3.go but not docs/f3_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T18",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 3: shares web/ with T1, T13"
+    },
+    {
+      "task": "T19",
+      "field": "area",
+      "problem": "moved from wave 6 to wave 11: shares web/ with T10, T7, T26, T20, T24, T23, T32"
+    },
+    {
+      "task": "T21",
+      "field": "area",
+      "problem": "lists docs/b/f0.go but not docs/b/f0_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T22",
+      "field": "area",
+      "problem": "lists pkg/b/f0.go but not pkg/b/f0_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T23",
+      "field": "area",
+      "problem": "moved from wave 7 to wave 9: shares web/ with T7, T24"
+    },
+    {
+      "task": "T24",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 8: shares web/ with T1, T13, T18, T3, T16, T10, T7"
+    },
+    {
+      "task": "T25",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 4: shares web/f2.go with T1; docs/f3.go with T13; web/a/f2.go with T18; docs/f3.go with T42"
+    },
+    {
+      "task": "T25",
+      "field": "area",
+      "problem": "lists web/a/f2.go but not web/a/f2_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T25",
+      "field": "area",
+      "problem": "lists docs/f3.go but not docs/f3_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T25",
+      "field": "area",
+      "problem": "lists web/f2.go but not web/f2_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T26",
+      "field": "area",
+      "problem": "moved from wave 6 to wave 7: shares pkg/f/ with T10"
+    },
+    {
+      "task": "T26",
+      "field": "area",
+      "problem": "lists internal/c/f0.go but not internal/c/f0_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T27",
+      "field": "area",
+      "problem": "moved from wave 8 to wave 14: shares internal/ with T47; cmd/ with T39; internal/ with T23; docs/f3.go with T32; internal/ with T36; cmd/ with T35, T21; docs/f3.go with T45; cmd/ with T22"
+    },
+    {
+      "task": "T27",
+      "field": "area",
+      "problem": "lists docs/f3.go but not docs/f3_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T29",
+      "field": "area",
+      "problem": "moved from wave 9 to wave 14: shares web/a/ with T23, T32, T19; pkg/ with T35; pkg/c/f1.go with T21; web/a/ with T45"
+    },
+    {
+      "task": "T30",
+      "field": "area",
+      "problem": "lists pkg/f3.go but not pkg/f3_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T31",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 7: shares cmd/a/ with T4, T5; web/f/f0.go with T18; pkg/d/f0.go with T42; cmd/a/ with T3; pkg/d/f0.go with T14; web/f/f0.go with T16; cmd/a/ with T9; pkg/d/f0.go with T10"
+    },
+    {
+      "task": "T31",
+      "field": "area",
+      "problem": "lists pkg/d/f0.go but not pkg/d/f0_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T31",
+      "field": "area",
+      "problem": "lists web/f/f0.go but not web/f/f0_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T32",
+      "field": "area",
+      "problem": "moved from wave 4 to wave 10: shares cmd/c/ with T3; web/a/ with T16; docs/ with T11; cmd/c/ with T9; docs/ with T17, T28; web/a/ with T7, T24, T23"
+    },
+    {
+      "task": "T33",
+      "field": "area",
+      "problem": "moved from wave 10 to wave 11: shares docs/d/f3.go with T32"
+    },
+    {
+      "task": "T33",
+      "field": "area",
+      "problem": "lists docs/d/f3.go but not docs/d/f3_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T33",
+      "field": "effort",
+      "problem": "large task in the first milestone (M1): the thin slice should be small"
+    },
+    {
+      "task": "T34",
+      "field": "area",
+      "problem": "moved from wave 11 to wave 15: shares docs/ with T33; web/d/f0.go with T19; cmd/f2.go with T35; docs/ with T21; web/d/f0.go with T45; cmd/f2.go with T22; docs/ with T27"
+    },
+    {
+      "task": "T34",
+      "field": "area",
+      "problem": "lists web/d/f0.go but not web/d/f0_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T34",
+      "field": "area",
+      "problem": "lists cmd/f2.go but not cmd/f2_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T35",
+      "field": "area",
+      "problem": "moved from wave 4 to wave 11: shares cmd/ with T3; pkg/f/ with T14; cmd/ with T9, T10, T7; pkg/f/ with T26, T41, T23; cmd/ with T32"
+    },
+    {
+      "task": "T37",
+      "field": "area",
+      "problem": "moved from wave 8 to wave 10: shares pkg/ with T41; internal/ with T47; cmd/f2.go with T39; pkg/ with T23"
+    },
+    {
+      "task": "T37",
+      "field": "area",
+      "problem": "lists cmd/f2.go but not cmd/f2_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T38",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 6: shares cmd/b/ with T4; internal/b/ with T15; cmd/b/ with T5; internal/b/ with T2, T6; web/a/ with T18; cmd/b/ with T42, T3; web/a/ with T25; internal/b/ with T48; web/a/ with T16; cmd/b/ with T9"
+    },
+    {
+      "task": "T39",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 8: shares cmd/ with T4, T5, T6, T42, T3, T9, T10, T38, T7"
+    },
+    {
+      "task": "T40",
+      "field": "area",
+      "problem": "moved from wave 7 to wave 16: shares docs/ with T28; pkg/ with T26, T30, T31, T41, T23; docs/ with T32, T33; pkg/ with T35, T21; docs/ with T45; pkg/ with T22, T29; docs/ with T27, T34"
+    },
+    {
+      "task": "T41",
+      "field": "area",
+      "problem": "moved from wave 5 to wave 8: shares docs/e/ with T11; pkg/ with T10; docs/e/ with T28; pkg/ with T26"
+    },
+    {
+      "task": "T42",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 3: shares cmd/b/ with T4; pkg/ with T12, T5, T13"
+    },
+    {
+      "task": "T42",
+      "field": "effort",
+      "problem": "large task in the first milestone (M1): the thin slice should be small"
+    },
+    {
+      "task": "T43",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 15: shares web/f2.go with T1; cmd/f/ with T4; pkg/ with T12, T5, T13; web/f2.go with T18; pkg/ with T42; cmd/f/ with T3; pkg/ with T14; web/f2.go with T25, T16; cmd/f/ with T9; pkg/ with T10, T26, T30, T31; web/f2.go with T24; pkg/ with T41; cmd/f/ with T39; web/f2.go with T23; pkg/ with T37; web/f2.go with T19; pkg/ with T35, T21; web/f2.go with T45; pkg/ with T22, T29; cmd/f/ with T27"
+    },
+    {
+      "task": "T43",
+      "field": "area",
+      "problem": "lists web/f2.go but not web/f2_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T44",
+      "field": "area",
+      "problem": "lists docs/f1.go but not docs/f1_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T45",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 13: shares web/ with T1; docs/ with T15; web/ with T13, T18; docs/ with T42; web/ with T3, T25; docs/ with T50; web/ with T16; docs/ with T11; web/ with T10; docs/ with T17, T28; web/ with T7, T26, T20, T24; docs/ with T41; web/ with T23, T32, T49; docs/ with T33; web/ with T19; docs/ with T21"
+    },
+    {
+      "task": "T46",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 16: shares cmd/ with T4; internal/a/ with T15; cmd/ with T5; internal/a/ with T2, T6; cmd/ with T42, T3; internal/a/ with T48; cmd/ with T9, T10, T38, T7, T31, T39; internal/a/ with T23; cmd/ with T32; internal/a/ with T37, T36; cmd/ with T35, T21, T22; internal/a/ with T27; cmd/ with T34, T43"
+    },
+    {
+      "task": "T47",
+      "field": "area",
+      "problem": "lists internal/e/f3.go but not internal/e/f3_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T48",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 4: shares internal/ with T15, T2, T6; docs/a/ with T42"
+    },
+    {
+      "task": "T49",
+      "field": "area",
+      "problem": "moved from wave 9 to wave 10: shares web/d/ with T23"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T1",
+      "fingerprint": "tk_a487bc5da625",
+      "title": "t T1",
+      "instructions": "do T1",
+      "milestone": "M1",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/f2.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [
+        "T2",
+        "T5",
+        "T7",
+        "T13"
+      ],
+      "leads_to": [
+        "T2",
+        "T5",
+        "T6",
+        "T7",
+        "T9",
+        "T13",
+        "T16",
+        "T17",
+        "T21",
+        "T22",
+        "T23",
+        "T26",
+        "T28",
+        "T29",
+        "T30",
+        "T32",
+        "T33",
+        "T34",
+        "T36",
+        "T37",
+        "T40",
+        "T47",
+        "T49"
+      ],
+      "wave": 1,
+      "priority": 1,
+      "on_critical_path": true
+    },
+    {
+      "id": "T2",
+      "fingerprint": "tk_3f3e2526380a",
+      "title": "t T2",
+      "instructions": "do T2",
+      "milestone": "M2",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "internal/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T1"
+      ],
+      "blocks": [
+        "T6",
+        "T26"
+      ],
+      "leads_to": [
+        "T6",
+        "T7",
+        "T9",
+        "T16",
+        "T17",
+        "T21",
+        "T22",
+        "T23",
+        "T26",
+        "T28",
+        "T29",
+        "T30",
+        "T32",
+        "T33",
+        "T34",
+        "T36",
+        "T37",
+        "T40",
+        "T47",
+        "T49"
+      ],
+      "wave": 2,
+      "priority": 3,
+      "on_critical_path": false
+    },
+    {
+      "id": "T3",
+      "fingerprint": "tk_3dbb8074fb44",
+      "title": "t T3",
+      "instructions": "do T3",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "cmd/a/",
+        "web/b/",
+        "cmd/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [
+        "T10",
+        "T11"
+      ],
+      "leads_to": [
+        "T10",
+        "T11",
+        "T19",
+        "T20",
+        "T21",
+        "T22",
+        "T27",
+        "T28",
+        "T47",
+        "T49"
+      ],
+      "wave": 4,
+      "priority": 7,
+      "on_critical_path": true
+    },
+    {
+      "id": "T4",
+      "fingerprint": "tk_ffbabbfd664d",
+      "title": "t T4",
+      "instructions": "do T4",
+      "milestone": "M3",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "cmd/",
+        "cmd/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [
+        "T6"
+      ],
+      "leads_to": [
+        "T6",
+        "T7",
+        "T9",
+        "T16",
+        "T17",
+        "T21",
+        "T22",
+        "T23",
+        "T26",
+        "T28",
+        "T29",
+        "T30",
+        "T32",
+        "T33",
+        "T34",
+        "T36",
+        "T37",
+        "T40",
+        "T47",
+        "T49"
+      ],
+      "wave": 1,
+      "priority": 4,
+      "on_critical_path": false
+    },
+    {
+      "id": "T5",
+      "fingerprint": "tk_6d6eebb98857",
+      "title": "t T5",
+      "instructions": "do T5",
+      "milestone": "M2",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/f/",
+        "pkg/c/f2.go",
+        "cmd/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T1"
+      ],
+      "blocks": [
+        "T16",
+        "T33"
+      ],
+      "leads_to": [
+        "T16",
+        "T17",
+        "T22",
+        "T23",
+        "T26",
+        "T28",
+        "T30",
+        "T33",
+        "T40",
+        "T47",
+        "T49"
+      ],
+      "wave": 2,
+      "priority": 2,
+      "on_critical_path": true
+    },
+    {
+      "id": "T6",
+      "fingerprint": "tk_5732e91b94dd",
+      "title": "t T6",
+      "instructions": "do T6",
+      "milestone": "M2",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "internal/",
+        "cmd/f2.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T4",
+        "T2"
+      ],
+      "blocks": [
+        "T7",
+        "T9",
+        "T16",
+        "T17",
+        "T21",
+        "T23",
+        "T29",
+        "T32"
+      ],
+      "leads_to": [
+        "T7",
+        "T9",
+        "T16",
+        "T17",
+        "T21",
+        "T22",
+        "T23",
+        "T26",
+        "T28",
+        "T29",
+        "T30",
+        "T32",
+        "T33",
+        "T34",
+        "T36",
+        "T37",
+        "T40",
+        "T47",
+        "T49"
+      ],
+      "wave": 3,
+      "priority": 6,
+      "on_critical_path": false
+    },
+    {
+      "id": "T7",
+      "fingerprint": "tk_1999fc41875e",
+      "title": "t T7",
+      "instructions": "do T7",
+      "milestone": "M1",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/a/",
+        "cmd/d/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T6",
+        "T1"
+      ],
+      "blocks": [
+        "T21",
+        "T37"
+      ],
+      "leads_to": [
+        "T21",
+        "T22",
+        "T37"
+      ],
+      "wave": 7,
+      "priority": 14,
+      "on_critical_path": true
+    },
+    {
+      "id": "T8",
+      "fingerprint": "tk_935cc9288add",
+      "title": "t T8",
+      "instructions": "do T8",
+      "milestone": "M3",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "internal/",
+        "cmd/",
+        "pkg/f1.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 17,
+      "priority": 47,
+      "on_critical_path": true
+    },
+    {
+      "id": "T9",
+      "fingerprint": "tk_6cc63819c6d2",
+      "title": "t T9",
+      "instructions": "do T9",
+      "milestone": "M3",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "cmd/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T6"
+      ],
+      "blocks": [
+        "T26",
+        "T29"
+      ],
+      "leads_to": [
+        "T26",
+        "T29",
+        "T49"
+      ],
+      "wave": 5,
+      "priority": 15,
+      "on_critical_path": false
+    },
+    {
+      "id": "T10",
+      "fingerprint": "tk_ff372eecc7ca",
+      "title": "t T10",
+      "instructions": "do T10",
+      "milestone": "M2",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "cmd/d/f2.go",
+        "pkg/",
+        "web/f/f0.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T3"
+      ],
+      "blocks": [
+        "T20",
+        "T28"
+      ],
+      "leads_to": [
+        "T20",
+        "T27",
+        "T28",
+        "T47",
+        "T49"
+      ],
+      "wave": 6,
+      "priority": 10,
+      "on_critical_path": true
+    },
+    {
+      "id": "T11",
+      "fingerprint": "tk_7db0834ab678",
+      "title": "t T11",
+      "instructions": "do T11",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "docs/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T3"
+      ],
+      "blocks": [
+        "T19"
+      ],
+      "leads_to": [
+        "T19",
+        "T21",
+        "T22"
+      ],
+      "wave": 5,
+      "priority": 11,
+      "on_critical_path": false
+    },
+    {
+      "id": "T12",
+      "fingerprint": "tk_090540fcbd30",
+      "title": "t T12",
+      "instructions": "do T12",
+      "milestone": "M1",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/e/",
+        "pkg/f1.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [
+        "T16",
+        "T17",
+        "T33"
+      ],
+      "leads_to": [
+        "T16",
+        "T17",
+        "T22",
+        "T23",
+        "T26",
+        "T28",
+        "T30",
+        "T33",
+        "T40",
+        "T47",
+        "T49"
+      ],
+      "wave": 1,
+      "priority": 5,
+      "on_critical_path": false
+    },
+    {
+      "id": "T13",
+      "fingerprint": "tk_38e208a383bf",
+      "title": "t T13",
+      "instructions": "do T13",
+      "milestone": "M2",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/f0.go",
+        "docs/f3.go",
+        "pkg/d/f1.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T1"
+      ],
+      "blocks": [
+        "T28"
+      ],
+      "leads_to": [
+        "T28",
+        "T47",
+        "T49"
+      ],
+      "wave": 2,
+      "priority": 9,
+      "on_critical_path": false
+    },
+    {
+      "id": "T14",
+      "fingerprint": "tk_0116380bed11",
+      "title": "t T14",
+      "instructions": "do T14",
+      "milestone": "M2",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [
+        "T41"
+      ],
+      "leads_to": [
+        "T41"
+      ],
+      "wave": 4,
+      "priority": 24,
+      "on_critical_path": false
+    },
+    {
+      "id": "T15",
+      "fingerprint": "tk_8cc64e17a58f",
+      "title": "t T15",
+      "instructions": "do T15",
+      "milestone": "M2",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "internal/e/",
+        "docs/d/",
+        "internal/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [
+        "T22"
+      ],
+      "leads_to": [
+        "T22"
+      ],
+      "wave": 1,
+      "priority": 33,
+      "on_critical_path": false
+    },
+    {
+      "id": "T16",
+      "fingerprint": "tk_4f6db95ce61d",
+      "title": "t T16",
+      "instructions": "do T16",
+      "milestone": "M3",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/",
+        "web/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T6",
+        "T5",
+        "T12"
+      ],
+      "blocks": [
+        "T17",
+        "T26",
+        "T28"
+      ],
+      "leads_to": [
+        "T17",
+        "T22",
+        "T23",
+        "T26",
+        "T28",
+        "T30",
+        "T33",
+        "T40",
+        "T47",
+        "T49"
+      ],
+      "wave": 5,
+      "priority": 8,
+      "on_critical_path": true
+    },
+    {
+      "id": "T17",
+      "fingerprint": "tk_d36152b1cda7",
+      "title": "t T17",
+      "instructions": "do T17",
+      "milestone": "M2",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "docs/c/f2.go",
+        "internal/e/f1.go",
+        "docs/f3.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T6",
+        "T12",
+        "T16"
+      ],
+      "blocks": [
+        "T22",
+        "T23",
+        "T30",
+        "T40"
+      ],
+      "leads_to": [
+        "T22",
+        "T23",
+        "T30",
+        "T33",
+        "T40"
+      ],
+      "wave": 6,
+      "priority": 16,
+      "on_critical_path": false
+    },
+    {
+      "id": "T18",
+      "fingerprint": "tk_5f19be193328",
+      "title": "t T18",
+      "instructions": "do T18",
+      "milestone": "M3",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [
+        "T20",
+        "T35",
+        "T36"
+      ],
+      "leads_to": [
+        "T20",
+        "T27",
+        "T35",
+        "T36"
+      ],
+      "wave": 3,
+      "priority": 13,
+      "on_critical_path": false
+    },
+    {
+      "id": "T19",
+      "fingerprint": "tk_a9a94930a1de",
+      "title": "t T19",
+      "instructions": "do T19",
+      "milestone": "M2",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T11"
+      ],
+      "blocks": [
+        "T21"
+      ],
+      "leads_to": [
+        "T21",
+        "T22"
+      ],
+      "wave": 11,
+      "priority": 29,
+      "on_critical_path": true
+    },
+    {
+      "id": "T20",
+      "fingerprint": "tk_3e11cd801fa4",
+      "title": "t T20",
+      "instructions": "do T20",
+      "milestone": "M1",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/c/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T18",
+        "T10"
+      ],
+      "blocks": [
+        "T27"
+      ],
+      "leads_to": [
+        "T27"
+      ],
+      "wave": 7,
+      "priority": 22,
+      "on_critical_path": false
+    },
+    {
+      "id": "T21",
+      "fingerprint": "tk_729e0cf7d4ad",
+      "title": "t T21",
+      "instructions": "do T21",
+      "milestone": "M2",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/",
+        "docs/b/f0.go",
+        "cmd/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T19",
+        "T7",
+        "T6"
+      ],
+      "blocks": [
+        "T22"
+      ],
+      "leads_to": [
+        "T22"
+      ],
+      "wave": 12,
+      "priority": 31,
+      "on_critical_path": true
+    },
+    {
+      "id": "T22",
+      "fingerprint": "tk_4bfee53134d5",
+      "title": "t T22",
+      "instructions": "do T22",
+      "milestone": "M3",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "cmd/",
+        "pkg/b/f0.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T21",
+        "T15",
+        "T17"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 13,
+      "priority": 40,
+      "on_critical_path": true
+    },
+    {
+      "id": "T23",
+      "fingerprint": "tk_545de2f113b6",
+      "title": "t T23",
+      "instructions": "do T23",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/",
+        "internal/a/",
+        "web/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T17",
+        "T6"
+      ],
+      "blocks": [
+        "T33"
+      ],
+      "leads_to": [
+        "T33"
+      ],
+      "wave": 9,
+      "priority": 18,
+      "on_critical_path": true
+    },
+    {
+      "id": "T24",
+      "fingerprint": "tk_65f830146ebd",
+      "title": "t T24",
+      "instructions": "do T24",
+      "milestone": "M3",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [
+        "T29",
+        "T36"
+      ],
+      "leads_to": [
+        "T29",
+        "T36"
+      ],
+      "wave": 8,
+      "priority": 17,
+      "on_critical_path": true
+    },
+    {
+      "id": "T25",
+      "fingerprint": "tk_bc98e7612907",
+      "title": "t T25",
+      "instructions": "do T25",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/a/f2.go",
+        "docs/f3.go",
+        "web/f2.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 4,
+      "priority": 25,
+      "on_critical_path": false
+    },
+    {
+      "id": "T26",
+      "fingerprint": "tk_880120479363",
+      "title": "t T26",
+      "instructions": "do T26",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/e/",
+        "pkg/f/",
+        "internal/c/f0.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T9",
+        "T16",
+        "T2"
+      ],
+      "blocks": [
+        "T49"
+      ],
+      "leads_to": [
+        "T49"
+      ],
+      "wave": 7,
+      "priority": 19,
+      "on_critical_path": false
+    },
+    {
+      "id": "T27",
+      "fingerprint": "tk_f24695a8cb5f",
+      "title": "t T27",
+      "instructions": "do T27",
+      "milestone": "M3",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "docs/f3.go",
+        "cmd/",
+        "internal/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T20"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 14,
+      "priority": 41,
+      "on_critical_path": true
+    },
+    {
+      "id": "T28",
+      "fingerprint": "tk_d19fe041f992",
+      "title": "t T28",
+      "instructions": "do T28",
+      "milestone": "M1",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "docs/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T16",
+        "T10",
+        "T13"
+      ],
+      "blocks": [
+        "T47"
+      ],
+      "leads_to": [
+        "T47",
+        "T49"
+      ],
+      "wave": 7,
+      "priority": 12,
+      "on_critical_path": false
+    },
+    {
+      "id": "T29",
+      "fingerprint": "tk_04e62bf2f9f3",
+      "title": "t T29",
+      "instructions": "do T29",
+      "milestone": "M3",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/a/",
+        "pkg/c/f1.go",
+        "pkg/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T6",
+        "T9",
+        "T24"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 14,
+      "priority": 39,
+      "on_critical_path": false
+    },
+    {
+      "id": "T30",
+      "fingerprint": "tk_66e2da958b9a",
+      "title": "t T30",
+      "instructions": "do T30",
+      "milestone": "M3",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/f3.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T17"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 7,
+      "priority": 42,
+      "on_critical_path": false
+    },
+    {
+      "id": "T31",
+      "fingerprint": "tk_7e809871ae2d",
+      "title": "t T31",
+      "instructions": "do T31",
+      "milestone": "M3",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/d/f0.go",
+        "cmd/a/",
+        "web/f/f0.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 7,
+      "priority": 43,
+      "on_critical_path": false
+    },
+    {
+      "id": "T32",
+      "fingerprint": "tk_9e6748f68ee2",
+      "title": "t T32",
+      "instructions": "do T32",
+      "milestone": "M1",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "docs/",
+        "web/a/",
+        "cmd/c/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T6"
+      ],
+      "blocks": [
+        "T34",
+        "T36"
+      ],
+      "leads_to": [
+        "T34",
+        "T36"
+      ],
+      "wave": 10,
+      "priority": 21,
+      "on_critical_path": true
+    },
+    {
+      "id": "T33",
+      "fingerprint": "tk_581e4d6e17a1",
+      "title": "t T33",
+      "instructions": "do T33",
+      "milestone": "M1",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "docs/d/f3.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T23",
+        "T12",
+        "T5"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 11,
+      "priority": 23,
+      "on_critical_path": false
+    },
+    {
+      "id": "T34",
+      "fingerprint": "tk_adf5fac4f198",
+      "title": "t T34",
+      "instructions": "do T34",
+      "milestone": "M3",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/d/f0.go",
+        "docs/",
+        "cmd/f2.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T32"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 15,
+      "priority": 44,
+      "on_critical_path": true
+    },
+    {
+      "id": "T35",
+      "fingerprint": "tk_b1b24cf01ad7",
+      "title": "t T35",
+      "instructions": "do T35",
+      "milestone": "M2",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "cmd/",
+        "pkg/f/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T18"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 11,
+      "priority": 34,
+      "on_critical_path": false
+    },
+    {
+      "id": "T36",
+      "fingerprint": "tk_f55208b1cdcd",
+      "title": "t T36",
+      "instructions": "do T36",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "internal/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T18",
+        "T24",
+        "T32"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 11,
+      "priority": 26,
+      "on_critical_path": false
+    },
+    {
+      "id": "T37",
+      "fingerprint": "tk_141594ad4e78",
+      "title": "t T37",
+      "instructions": "do T37",
+      "milestone": "M3",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "cmd/f2.go",
+        "pkg/",
+        "internal/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T7"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 10,
+      "priority": 48,
+      "on_critical_path": false
+    },
+    {
+      "id": "T38",
+      "fingerprint": "tk_41d204a218eb",
+      "title": "t T38",
+      "instructions": "do T38",
+      "milestone": "M2",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/a/",
+        "internal/b/",
+        "cmd/b/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 6,
+      "priority": 37,
+      "on_critical_path": false
+    },
+    {
+      "id": "T39",
+      "fingerprint": "tk_81f5e6b7900d",
+      "title": "t T39",
+      "instructions": "do T39",
+      "milestone": "M2",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "cmd/",
+        "cmd/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 8,
+      "priority": 38,
+      "on_critical_path": false
+    },
+    {
+      "id": "T40",
+      "fingerprint": "tk_11c334e13613",
+      "title": "t T40",
+      "instructions": "do T40",
+      "milestone": "M3",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/",
+        "docs/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T17"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 16,
+      "priority": 45,
+      "on_critical_path": true
+    },
+    {
+      "id": "T41",
+      "fingerprint": "tk_6eaa49c9a0c1",
+      "title": "t T41",
+      "instructions": "do T41",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/",
+        "docs/e/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T14"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 8,
+      "priority": 27,
+      "on_critical_path": false
+    },
+    {
+      "id": "T42",
+      "fingerprint": "tk_8d9aa04e9461",
+      "title": "t T42",
+      "instructions": "do T42",
+      "milestone": "M1",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/",
+        "docs/",
+        "cmd/b/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [
+        "T50"
+      ],
+      "leads_to": [
+        "T50"
+      ],
+      "wave": 3,
+      "priority": 20,
+      "on_critical_path": false
+    },
+    {
+      "id": "T43",
+      "fingerprint": "tk_100584a1cd42",
+      "title": "t T43",
+      "instructions": "do T43",
+      "milestone": "M3",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/f2.go",
+        "pkg/",
+        "cmd/f/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 15,
+      "priority": 49,
+      "on_critical_path": false
+    },
+    {
+      "id": "T44",
+      "fingerprint": "tk_7494ae93a407",
+      "title": "t T44",
+      "instructions": "do T44",
+      "milestone": "M3",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "docs/f1.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 1,
+      "priority": 46,
+      "on_critical_path": false
+    },
+    {
+      "id": "T45",
+      "fingerprint": "tk_a7f757f8570f",
+      "title": "t T45",
+      "instructions": "do T45",
+      "milestone": "M2",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/",
+        "docs/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 13,
+      "priority": 35,
+      "on_critical_path": false
+    },
+    {
+      "id": "T46",
+      "fingerprint": "tk_0d12da208195",
+      "title": "t T46",
+      "instructions": "do T46",
+      "milestone": "M3",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "internal/a/",
+        "cmd/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 16,
+      "priority": 50,
+      "on_critical_path": false
+    },
+    {
+      "id": "T47",
+      "fingerprint": "tk_148c76816f34",
+      "title": "t T47",
+      "instructions": "do T47",
+      "milestone": "M3",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "internal/e/f3.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T28"
+      ],
+      "blocks": [
+        "T49"
+      ],
+      "leads_to": [
+        "T49"
+      ],
+      "wave": 8,
+      "priority": 30,
+      "on_critical_path": false
+    },
+    {
+      "id": "T48",
+      "fingerprint": "tk_14f6075de50c",
+      "title": "t T48",
+      "instructions": "do T48",
+      "milestone": "M2",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "docs/a/",
+        "internal/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 4,
+      "priority": 36,
+      "on_critical_path": false
+    },
+    {
+      "id": "T49",
+      "fingerprint": "tk_0fbca652d8ba",
+      "title": "t T49",
+      "instructions": "do T49",
+      "milestone": "M2",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/d/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T26",
+        "T47"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 10,
+      "priority": 32,
+      "on_critical_path": false
+    },
+    {
+      "id": "T50",
+      "fingerprint": "tk_554f62b27067",
+      "title": "t T50",
+      "instructions": "do T50",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "docs/d/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T42"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 4,
+      "priority": 28,
+      "on_critical_path": false
+    }
+  ]
+}

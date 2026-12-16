@@ -3,7 +3,7 @@ package graph
 import (
 	"fmt"
 	"math/rand"
-	"strings"
+	"slices"
 	"testing"
 )
 
@@ -18,7 +18,7 @@ func benchPlan(b *testing.B, n int) *Graph {
 			Area: []string{fmt.Sprintf("a%d/", rnd.Intn(20))}}
 		for range rnd.Intn(4) {
 			if i > 0 {
-				if d := fmt.Sprintf("T%d", rnd.Intn(i)); !strings.Contains(strings.Join(t.DependsOn, ","), d) {
+				if d := fmt.Sprintf("T%d", rnd.Intn(i)); !slices.Contains(t.DependsOn, d) {
 					t.DependsOn = append(t.DependsOn, d)
 				}
 			}

@@ -168,6 +168,27 @@ func TestReadySharedArea(t *testing.T) {
 	}
 }
 
+func TestDone(t *testing.T) {
+	tests := []struct {
+		name, plan, st string
+		want           bool
+	}{
+		{"nothing started", "T1; T2:T1", "", false},
+		{"one running", "T1; T2", "T1=running T2=passed", false},
+		{"all passed", "T1; T2:T1", "T1=passed T2=passed", true},
+		{"a failure, the rest skipped", diamond, "A=passed B=failed C=passed", true},
+		{"a failure and everything downstream skipped", "T1; T2:T1", "T1=failed", true},
+		{"waiting on a running task's area", "A@pkg/x; B@pkg/x", "A=running", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Done(mkPlan(tt.plan), sts(t, tt.st)); got != tt.want {
+				t.Errorf("Done = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestNotRun(t *testing.T) {
 	tests := []struct {
 		name, graph, st, want string

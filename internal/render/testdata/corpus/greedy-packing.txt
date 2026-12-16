@@ -1,0 +1,17 @@
+Greedy packing
+4 tasks in 3 waves. Critical path: A → B → C
+Waves show what can run side by side. During the run, each task starts as soon
+as what it needs has passed, so some may start earlier.
+
+WAVE  TASK  TITLE  MILESTONE  EFFORT  INTELLIGENCE  NEEDS
+1     A     t A    M1         S       low           –
+1     D     t D    M1         S       low           –
+2     B     t B    M1         S       low           –
+3     C     t C    M1         S       low           –
+
+Milestones
+  M1  milestone M1
+
+Warnings
+  B  moved from wave 1 to wave 2: shares x/ with A
+  C  moved from wave 1 to wave 3: shares z/ with D; y/ with B

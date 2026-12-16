@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "plan": "Diamond",
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "milestone M1"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "A",
+      "title": "t A",
+      "instructions": "do A",
+      "depends_on": null,
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "a/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "B",
+      "title": "t B",
+      "instructions": "do B",
+      "depends_on": [
+        "A"
+      ],
+      "milestone": "M1",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "b/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "C",
+      "title": "t C",
+      "instructions": "do C",
+      "depends_on": [
+        "A"
+      ],
+      "milestone": "M1",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "c/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "D",
+      "title": "t D",
+      "instructions": "do D",
+      "depends_on": [
+        "B",
+        "C"
+      ],
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "d/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    }
+  ]
+}

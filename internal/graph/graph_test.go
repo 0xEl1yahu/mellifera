@@ -315,6 +315,29 @@ func TestLoadCannotRead(t *testing.T) {
 	}
 }
 
+// Whitespace around an area path is ignored by every check, so a path that is
+// absolute or leaves the repo once trimmed is refused however it is padded.
+func TestAreaTrimmedBeforeChecks(t *testing.T) {
+	const absolute = "use a path relative to the repo's root, without a leading /"
+	tests := []struct {
+		name string
+		area string
+		want string // the reason badArea gives, or "" if accepted
+	}{
+		{"leading space before an absolute path", " /etc", absolute},
+		{"leading tab before an absolute path", "\t/etc", absolute},
+		{"leading spaces before a path that leaves the repo", "  ../x", "it leaves the repo"},
+		{"trailing slash is accepted", " x/", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := badArea(tt.area); got != tt.want {
+				t.Errorf("badArea(%q) = %q, want %q", tt.area, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestSortTasks(t *testing.T) {
 	task := func(id string, deps ...string) Task { return Task{ID: id, DependsOn: deps} }
 	tests := []struct {

@@ -1,0 +1,174 @@
+{
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_3a9be4c47b94",
+  "plan": "Unicode areas",
+  "critical_path": [
+    "A",
+    "B"
+  ],
+  "waves": [
+    [
+      "A",
+      "C",
+      "E"
+    ],
+    [
+      "B",
+      "D",
+      "F"
+    ]
+  ],
+  "warnings": [
+    {
+      "task": "B",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 2: shares dokumente/ with A"
+    },
+    {
+      "task": "D",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 2: shares übung/ with C"
+    },
+    {
+      "task": "F",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 2: shares ǆ/ with E"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "A",
+      "fingerprint": "tk_3e7baa0f5a11",
+      "title": "t A",
+      "instructions": "do A",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "Dokumente/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 1,
+      "priority": 1,
+      "on_critical_path": true
+    },
+    {
+      "id": "B",
+      "fingerprint": "tk_310f5168f7ef",
+      "title": "t B",
+      "instructions": "do B",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "dokumente/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 2,
+      "priority": 2,
+      "on_critical_path": true
+    },
+    {
+      "id": "C",
+      "fingerprint": "tk_727d1082fec2",
+      "title": "t C",
+      "instructions": "do C",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "Übung/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 1,
+      "priority": 3,
+      "on_critical_path": false
+    },
+    {
+      "id": "D",
+      "fingerprint": "tk_9c0b939bcc7c",
+      "title": "t D",
+      "instructions": "do D",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "übung/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 2,
+      "priority": 4,
+      "on_critical_path": false
+    },
+    {
+      "id": "E",
+      "fingerprint": "tk_5400a5891b66",
+      "title": "t E",
+      "instructions": "do E",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "日本語/",
+        "ǅ/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 1,
+      "priority": 5,
+      "on_critical_path": false
+    },
+    {
+      "id": "F",
+      "fingerprint": "tk_9f6214a8077d",
+      "title": "t F",
+      "instructions": "do F",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "ǆ/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 2,
+      "priority": 6,
+      "on_critical_path": false
+    }
+  ]
+}

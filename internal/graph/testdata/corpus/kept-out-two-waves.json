@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "plan": "Kept out twice",
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "milestone M1"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "A",
+      "title": "t A",
+      "instructions": "do A",
+      "depends_on": null,
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "x/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "B",
+      "title": "t B",
+      "instructions": "do B",
+      "depends_on": null,
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "x/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "C",
+      "title": "t C",
+      "instructions": "do C",
+      "depends_on": null,
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "x/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "D",
+      "title": "t D",
+      "instructions": "do D",
+      "depends_on": null,
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "w/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    }
+  ]
+}

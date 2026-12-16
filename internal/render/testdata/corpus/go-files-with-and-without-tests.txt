@@ -1,0 +1,18 @@
+Go files
+5 tasks in 2 waves. Critical path: A → D
+Waves show what can run side by side. During the run, each task starts as soon
+as what it needs has passed, so some may start earlier.
+
+WAVE  TASK  TITLE  MILESTONE  EFFORT  INTELLIGENCE  NEEDS
+1     A     t A    M1         S       low           –
+1     B     t B    M1         S       low           –
+1     C     t C    M1         S       low           –
+1     E     t E    M1         S       low           –
+2     D     t D    M1         S       low           –
+
+Milestones
+  M1  milestone M1
+
+Warnings
+  A  lists pkg/a.go but not pkg/a_test.go: changing a file usually changes its tests
+  D  moved from wave 1 to wave 2: shares pkg/ with A, B, C

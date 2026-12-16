@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "plan": "Go files",
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "milestone M1"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "A",
+      "title": "t A",
+      "instructions": "do A",
+      "depends_on": null,
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/a.go"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "B",
+      "title": "t B",
+      "instructions": "do B",
+      "depends_on": null,
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/b.go",
+        "pkg/b_test.go"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "C",
+      "title": "t C",
+      "instructions": "do C",
+      "depends_on": null,
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/c_test.go"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "D",
+      "title": "t D",
+      "instructions": "do D",
+      "depends_on": null,
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "E",
+      "title": "t E",
+      "instructions": "do E",
+      "depends_on": null,
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "other/e.go",
+        "other/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,199 @@
+{
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_3949a8fb58cd",
+  "plan": "Generated 5",
+  "critical_path": [
+    "T1",
+    "T2",
+    "T3",
+    "T5"
+  ],
+  "waves": [
+    [
+      "T1"
+    ],
+    [
+      "T2"
+    ],
+    [
+      "T3",
+      "T4"
+    ],
+    [
+      "T5"
+    ]
+  ],
+  "warnings": [
+    {
+      "task": "T2",
+      "field": "area",
+      "problem": "lists web/c/f0.go but not web/c/f0_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T3",
+      "field": "area",
+      "problem": "lists docs/f1.go but not docs/f1_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T3",
+      "field": "area",
+      "problem": "lists docs/f0.go but not docs/f0_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T4",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 3: shares internal/f/f0.go with T1; pkg/ with T2"
+    },
+    {
+      "task": "T4",
+      "field": "area",
+      "problem": "lists internal/f/f0.go but not internal/f/f0_test.go: changing a file usually changes its tests"
+    },
+    {
+      "task": "T5",
+      "field": "effort",
+      "problem": "large task in the first milestone (M1): the thin slice should be small"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T1",
+      "fingerprint": "tk_c653473133c8",
+      "title": "t T1",
+      "instructions": "do T1",
+      "milestone": "M1",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "internal/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [
+        "T2",
+        "T3"
+      ],
+      "leads_to": [
+        "T2",
+        "T3",
+        "T5"
+      ],
+      "wave": 1,
+      "priority": 1,
+      "on_critical_path": true
+    },
+    {
+      "id": "T2",
+      "fingerprint": "tk_1d82c4d66d77",
+      "title": "t T2",
+      "instructions": "do T2",
+      "milestone": "M2",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/f/",
+        "web/c/f0.go",
+        "cmd/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T1"
+      ],
+      "blocks": [
+        "T3"
+      ],
+      "leads_to": [
+        "T3",
+        "T5"
+      ],
+      "wave": 2,
+      "priority": 2,
+      "on_critical_path": true
+    },
+    {
+      "id": "T3",
+      "fingerprint": "tk_a043c33d8810",
+      "title": "t T3",
+      "instructions": "do T3",
+      "milestone": "M2",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "docs/f1.go",
+        "docs/c/",
+        "docs/f0.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T1",
+        "T2"
+      ],
+      "blocks": [
+        "T5"
+      ],
+      "leads_to": [
+        "T5"
+      ],
+      "wave": 3,
+      "priority": 3,
+      "on_critical_path": true
+    },
+    {
+      "id": "T4",
+      "fingerprint": "tk_01df07dd0806",
+      "title": "t T4",
+      "instructions": "do T4",
+      "milestone": "M3",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/",
+        "internal/f/f0.go"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 3,
+      "priority": 5,
+      "on_critical_path": false
+    },
+    {
+      "id": "T5",
+      "fingerprint": "tk_a97c2b61d00b",
+      "title": "t T5",
+      "instructions": "do T5",
+      "milestone": "M1",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/e/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "T3"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 4,
+      "priority": 4,
+      "on_critical_path": true
+    }
+  ]
+}
