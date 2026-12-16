@@ -1,0 +1,401 @@
+{
+  "version": 1,
+  "plan": "Generated 20",
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "milestone M1"
+    },
+    {
+      "id": "M2",
+      "name": "milestone M2"
+    },
+    {
+      "id": "M3",
+      "name": "milestone M3"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "t T1",
+      "instructions": "do T1",
+      "depends_on": null,
+      "milestone": "M3",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/d/f3.go",
+        "pkg/",
+        "web/f2.go"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "t T2",
+      "instructions": "do T2",
+      "depends_on": [
+        "T1"
+      ],
+      "milestone": "M3",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "internal/a/",
+        "internal/a/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "t T3",
+      "instructions": "do T3",
+      "depends_on": [
+        "T1"
+      ],
+      "milestone": "M3",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "cmd/",
+        "docs/f1.go"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "t T4",
+      "instructions": "do T4",
+      "depends_on": [
+        "T2"
+      ],
+      "milestone": "M1",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "internal/e/",
+        "cmd/b/f0.go"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "T5",
+      "title": "t T5",
+      "instructions": "do T5",
+      "depends_on": [
+        "T1",
+        "T2"
+      ],
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "cmd/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "T6",
+      "title": "t T6",
+      "instructions": "do T6",
+      "depends_on": null,
+      "milestone": "M3",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/c/f1.go",
+        "internal/f1.go",
+        "pkg/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "T7",
+      "title": "t T7",
+      "instructions": "do T7",
+      "depends_on": [
+        "T5"
+      ],
+      "milestone": "M1",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "internal/d/f2.go"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "T8",
+      "title": "t T8",
+      "instructions": "do T8",
+      "depends_on": null,
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/f/",
+        "docs/",
+        "docs/d/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "T9",
+      "title": "t T9",
+      "instructions": "do T9",
+      "depends_on": [
+        "T2",
+        "T4"
+      ],
+      "milestone": "M3",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "cmd/b/",
+        "docs/f1.go",
+        "internal/d/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "T10",
+      "title": "t T10",
+      "instructions": "do T10",
+      "depends_on": [
+        "T1"
+      ],
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "docs/",
+        "internal/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "T11",
+      "title": "t T11",
+      "instructions": "do T11",
+      "depends_on": [
+        "T1",
+        "T7",
+        "T10"
+      ],
+      "milestone": "M3",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "docs/e/f1.go",
+        "web/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "T12",
+      "title": "t T12",
+      "instructions": "do T12",
+      "depends_on": null,
+      "milestone": "M3",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "internal/",
+        "docs/d/",
+        "web/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "T13",
+      "title": "t T13",
+      "instructions": "do T13",
+      "depends_on": [
+        "T6"
+      ],
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/",
+        "web/",
+        "web/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "T14",
+      "title": "t T14",
+      "instructions": "do T14",
+      "depends_on": [
+        "T8",
+        "T7",
+        "T2"
+      ],
+      "milestone": "M2",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/e/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "T15",
+      "title": "t T15",
+      "instructions": "do T15",
+      "depends_on": [
+        "T6",
+        "T5"
+      ],
+      "milestone": "M3",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "web/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "T16",
+      "title": "t T16",
+      "instructions": "do T16",
+      "depends_on": [
+        "T11",
+        "T7",
+        "T15"
+      ],
+      "milestone": "M2",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "docs/f1.go"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "T17",
+      "title": "t T17",
+      "instructions": "do T17",
+      "depends_on": [
+        "T10"
+      ],
+      "milestone": "M1",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "docs/f3.go",
+        "pkg/b/",
+        "cmd/a/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "T18",
+      "title": "t T18",
+      "instructions": "do T18",
+      "depends_on": null,
+      "milestone": "M3",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "pkg/",
+        "pkg/f/f0.go"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "T19",
+      "title": "t T19",
+      "instructions": "do T19",
+      "depends_on": null,
+      "milestone": "M1",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "internal/",
+        "docs/c/f3.go"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "T20",
+      "title": "t T20",
+      "instructions": "do T20",
+      "depends_on": [
+        "T11",
+        "T16",
+        "T15"
+      ],
+      "milestone": "M3",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "docs/",
+        "cmd/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    }
+  ]
+}

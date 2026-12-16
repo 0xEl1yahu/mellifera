@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "plan": "Ties",
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "milestone M1"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "E",
+      "title": "t E",
+      "instructions": "do E",
+      "depends_on": [
+        "R"
+      ],
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "e/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "Q",
+      "title": "t Q",
+      "instructions": "do Q",
+      "depends_on": null,
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "q/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "R",
+      "title": "t R",
+      "instructions": "do R",
+      "depends_on": null,
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "r/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    },
+    {
+      "id": "S",
+      "title": "t S",
+      "instructions": "do S",
+      "depends_on": null,
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "s/"
+      ],
+      "done_when": [
+        "true"
+      ]
+    }
+  ]
+}
