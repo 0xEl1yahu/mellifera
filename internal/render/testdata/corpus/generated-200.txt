@@ -1,0 +1,501 @@
+Generated 200
+200 tasks in 49 waves. Critical path: T1 → T2 → T3 → T11 → T12 → T4 → T5 → T22 → T29 → T30 → T60 → T10 → T36 → T26 → T19 → T50 → T85 → T123 → T164 → T18 → T129 → T93 → T148 → T66 → T42 → T183 → T120 → T127 → T87 → T138 → T150 → T100 → T106 → T159 → T168 → T166 → T185 → T108 → T169 → T27 → T128 → T145 → T175 → T58 → T144 → T161 → T178 → T187 → T196
+Waves show what can run side by side. During the run, each task starts as soon
+as what it needs has passed, so some may start earlier.
+
+WAVE  TASK  TITLE   MILESTONE  EFFORT  INTELLIGENCE  NEEDS
+1     T1    t T1    M2         M       low           –
+1     T9    t T9    M1         S       low           –
+1     T21   t T21   M2         M       low           –
+1     T54   t T54   M1         S       low           –
+1     T55   t T55   M3         S       low           –
+1     T122  t T122  M1         M       low           –
+1     T151  t T151  M1         M       low           –
+1     T78   t T78   M3         L       low           –
+2     T2    t T2    M2         S       low           T1
+2     T28   t T28   M3         S       low           –
+2     T14   t T14   M3         M       low           –
+2     T23   t T23   M1         L       low           T1, T9
+2     T111  t T111  M3         S       low           –
+2     T52   t T52   M1         L       low           –
+2     T25   t T25   M2         L       low           –
+2     T139  t T139  M2         S       low           –
+2     T136  t T136  M1         S       low           –
+2     T186  t T186  M3         L       low           –
+3     T3    t T3    M3         L       low           T2
+3     T113  t T113  M2         L       low           T111
+3     T56   t T56   M2         S       low           –
+3     T76   t T76   M1         M       low           –
+3     T198  t T198  M1         L       low           T28
+4     T11   t T11   M3         S       low           T3
+4     T63   t T63   M3         S       low           –
+4     T89   t T89   M2         L       low           –
+5     T12   t T12   M1         L       low           T11
+5     T6    t T6    M1         L       low           T2
+5     T194  t T194  M1         S       low           –
+6     T4    t T4    M1         M       low           T1, T3
+6     T16   t T16   M3         M       low           T12
+6     T17   t T17   M2         S       low           T11, T12, T2
+6     T79   t T79   M1         L       low           T52
+6     T34   t T34   M1         S       low           T9, T23
+6     T140  t T140  M1         S       low           –
+6     T70   t T70   M3         L       low           –
+6     T102  t T102  M3         L       low           –
+7     T5    t T5    M1         S       low           T4, T1
+7     T24   t T24   M3         L       low           T12
+7     T13   t T13   M3         L       low           T4, T6
+7     T8    t T8    M3         L       low           T2, T4, T1
+7     T82   t T82   M3         L       low           T23, T17
+7     T135  t T135  M2         S       low           T113, T70
+8     T22   t T22   M3         L       low           T5, T16
+8     T15   t T15   M3         M       low           T14, T6, T9
+8     T31   t T31   M3         S       low           T12
+8     T86   t T86   M2         L       low           T8
+8     T47   t T47   M2         M       low           –
+8     T95   t T95   M1         M       low           T13
+8     T73   t T73   M3         M       low           T55
+8     T117  t T117  M3         S       low           –
+9     T29   t T29   M3         S       low           T22, T28, T24
+9     T20   t T20   M1         L       low           T17, T9, T15
+9     T39   t T39   M2         M       low           T24, T31
+9     T33   t T33   M2         M       low           T28, T4, T12
+9     T98   t T98   M1         S       low           T82, T47
+9     T146  t T146  M1         M       low           –
+9     T174  t T174  M1         M       low           T15
+10    T30   t T30   M1         L       low           T29
+10    T32   t T32   M3         S       low           T11, T16
+10    T74   t T74   M1         L       low           T17
+10    T41   t T41   M1         S       low           T39, T22, T11
+11    T60   t T60   M2         L       low           T4
+11    T75   t T75   M2         S       low           T13, T5
+11    T44   t T44   M3         M       low           T25, T29
+12    T10   t T10   M3         M       low           T3
+12    T80   t T80   M3         S       low           T63, T60, T9
+12    T69   t T69   M3         M       low           –
+12    T37   t T37   M2         M       low           T6
+13    T36   t T36   M1         M       low           T6, T10
+13    T7    t T7    M3         L       low           T6
+13    T40   t T40   M2         M       low           T10
+14    T94   t T94   M3         L       low           T75, T30
+14    T26   t T26   M3         M       low           T6, T20, T3
+14    T83   t T83   M1         S       low           T80, T13, T36
+14    T61   t T61   M3         L       low           T39, T21
+14    T130  t T130  M1         S       low           –
+14    T68   t T68   M2         M       low           T1
+14    T48   t T48   M2         L       low           T47, T40
+14    T199  t T199  M3         L       low           T82, T41
+15    T19   t T19   M2         S       low           T10
+15    T99   t T99   M3         S       low           T80, T32, T83
+15    T104  t T104  M1         L       low           T94, T98, T82
+15    T46   t T46   M1         L       low           T36, T9
+15    T126  t T126  M1         S       low           T86
+16    T50   t T50   M3         L       low           T19, T33, T29
+16    T119  t T119  M1         L       low           T99, T26, T86
+16    T81   t T81   M2         L       low           T7, T26
+17    T85   t T85   M2         M       low           –
+17    T64   t T64   M1         L       low           T50
+17    T167  t T167  M1         M       low           T81, T139, T68
+17    T71   t T71   M2         M       low           –
+17    T105  t T105  M3         L       low           T104
+17    T143  t T143  M2         M       low           T37, T12
+18    T123  t T123  M3         L       low           T54, T61
+18    T97   t T97   M1         S       low           T55, T19, T85
+18    T38   t T38   M2         M       low           T30
+18    T35   t T35   M1         M       low           T5
+18    T49   t T49   M2         L       low           T48
+19    T164  t T164  M1         L       low           T74, T104, T119
+19    T53   t T53   M2         L       low           T19, T13, T47
+19    T131  t T131  M3         M       low           T97, T113, T12
+19    T124  t T124  M1         S       low           T81
+19    T197  t T197  M2         L       low           T64, T9, T80
+19    T91   t T91   M3         S       low           T37, T35
+19    T154  t T154  M2         S       low           T5
+19    T88   t T88   M3         S       low           T1, T34
+19    T125  t T125  M3         L       low           T85
+19    T133  t T133  M3         L       low           T105, T50
+20    T18   t T18   M3         S       low           –
+20    T121  t T121  M1         L       low           T97, T40, T5
+20    T165  t T165  M1         S       low           –
+20    T67   t T67   M3         M       low           –
+21    T129  t T129  M1         L       low           T69, T18, T55
+21    T45   t T45   M3         S       low           T14, T21
+22    T93   t T93   M3         S       low           T29
+22    T59   t T59   M1         S       low           T38, T56
+22    T134  t T134  M1         L       low           T68, T131, T123
+22    T96   t T96   M1         M       low           T12, T53
+22    T189  t T189  M1         L       low           T85, T18, T124
+22    T57   t T57   M1         S       low           T46, T32
+23    T148  t T148  M2         L       low           T2, T36
+23    T107  t T107  M1         S       low           T97, T99
+23    T172  t T172  M1         S       low           T25, T45, T69
+23    T137  t T137  M2         S       low           T60, T56, T129
+23    T116  t T116  M1         S       low           T75, T57
+23    T132  t T132  M1         S       low           T26, T10
+24    T66   t T66   M1         M       low           T17, T52, T47
+24    T77   t T77   M3         S       low           T56, T44, T17
+24    T155  t T155  M3         L       low           T86, T26
+24    T101  t T101  M1         L       low           T26, T56, T93
+24    T141  t T141  M3         S       low           T4, T88, T75
+25    T42   t T42   M1         L       low           T20, T2
+25    T90   t T90   M2         M       low           T77
+25    T170  t T170  M1         M       low           T39, T30, T96
+26    T183  t T183  M3         L       low           T164, T98
+26    T92   t T92   M1         M       low           –
+26    T160  t T160  M1         S       low           T90
+26    T115  t T115  M2         L       low           T66, T24
+26    T103  t T103  M2         S       low           T50, T89, T93
+26    T184  t T184  M2         M       low           T105, T134
+27    T120  t T120  M1         M       low           –
+27    T153  t T153  M1         L       low           –
+27    T190  t T190  M1         S       low           T183
+28    T127  t T127  M1         L       low           T126, T24
+28    T177  t T177  M1         M       low           T11
+28    T163  t T163  M3         L       low           T130
+29    T87   t T87   M2         M       low           T19, T61
+29    T84   t T84   M3         L       low           T6, T54, T17
+30    T138  t T138  M1         S       low           T71, T36, T41
+30    T191  t T191  M1         M       low           –
+31    T150  t T150  M1         S       low           T137, T76, T148
+31    T179  t T179  M1         S       low           T121, T120
+31    T51   t T51   M3         M       low           T15, T8
+31    T158  t T158  M3         M       low           T6, T148
+31    T149  t T149  M3         S       low           –
+32    T100  t T100  M1         M       low           –
+32    T112  t T112  M1         S       low           T11, T64, T12
+32    T200  t T200  M3         S       low           T179, T136
+33    T106  t T106  M1         M       low           T2, T21
+33    T110  t T110  M2         S       low           –
+33    T65   t T65   M3         L       low           –
+34    T159  t T159  M1         S       low           T138
+34    T147  t T147  M2         M       low           –
+35    T168  t T168  M1         S       low           T64, T155, T87
+35    T157  t T157  M3         S       low           T1, T30, T10
+35    T188  t T188  M2         M       low           T76, T122, T91
+35    T193  t T193  M3         L       low           T32, T167
+36    T166  t T166  M3         S       low           T107, T84, T163
+36    T176  t T176  M2         M       low           T22, T148
+36    T180  t T180  M2         S       low           T99, T2, T157
+36    T192  t T192  M3         L       low           T121, T172
+37    T185  t T185  M2         L       low           T166, T79
+37    T62   t T62   M2         M       low           T33
+38    T108  t T108  M3         S       low           T51, T25, T81
+38    T109  t T109  M2         S       low           T103, T16, T41
+38    T181  t T181  M3         L       low           T166, T95, T50
+39    T169  t T169  M2         M       low           –
+39    T72   t T72   M3         L       low           –
+40    T27   t T27   M3         S       low           T20
+40    T43   t T43   M3         S       low           T10
+41    T128  t T128  M2         M       low           T32, T38, T111
+41    T195  t T195  M2         S       low           T169, T24
+41    T152  t T152  M3         S       low           T121, T94, T72
+42    T145  t T145  M2         M       low           T108
+42    T173  t T173  M2         S       low           T27, T23, T5
+42    T118  t T118  M3         S       low           T86, T70, T43
+43    T175  t T175  M2         S       low           T92
+43    T171  t T171  M3         S       low           T48, T90, T42
+44    T58   t T58   M3         S       low           –
+44    T162  t T162  M3         L       low           T45, T88
+45    T144  t T144  M3         M       low           T59, T93, T58
+45    T182  t T182  M3         L       low           T64
+45    T142  t T142  M3         S       low           T84
+46    T161  t T161  M3         S       low           T144, T67
+46    T114  t T114  M3         M       low           T64, T108, T79
+46    T156  t T156  M3         S       low           T151, T150
+47    T178  t T178  M3         M       low           T90, T161
+48    T187  t T187  M3         M       low           T118
+49    T196  t T196  M3         S       low           T182, T140, T110
+
+Milestones
+  M1  milestone M1
+  M2  milestone M2
+  M3  milestone M3
+
+Warnings
+  T1    lists web/f/f2.go but not web/f/f2_test.go: changing a file usually changes its tests
+  T4    moved from wave 4 to wave 6: shares web/b/f2.go with T11, T12
+  T6    moved from wave 3 to wave 5: shares docs/ with T3, T11
+  T6    large task in the first milestone (M1): the thin slice should be small
+  T7    moved from wave 6 to wave 13: shares docs/ with T17, T13, T22, T15, T31, T39, T33, T32, T60, T75, T80
+  T7    lists cmd/f0.go but not cmd/f0_test.go: changing a file usually changes its tests
+  T10   moved from wave 4 to wave 12: shares web/ with T11, T12; pkg/e/f0.go with T4; internal/ with T16; web/ with T5, T24; internal/ with T13; pkg/e/f0.go with T15, T29, T30; internal/ with T60
+  T10   lists pkg/e/f0.go but not pkg/e/f0_test.go: changing a file usually changes its tests
+  T12   large task in the first milestone (M1): the thin slice should be small
+  T14   moved from wave 1 to wave 2: shares docs/b/ with T1
+  T14   lists web/b/f2.go but not web/b/f2_test.go: changing a file usually changes its tests
+  T15   moved from wave 6 to wave 8: shares pkg/ with T4; docs/f3.go with T13
+  T15   lists docs/f3.go but not docs/f3_test.go: changing a file usually changes its tests
+  T17   lists docs/a/f2.go but not docs/a/f2_test.go: changing a file usually changes its tests
+  T18   moved from wave 1 to wave 20: shares pkg/ with T9, T111, T113, T63, T6, T4, T8, T82, T15, T29, T30, T75, T10, T80, T69, T36, T26, T61, T19, T50, T85, T123, T97, T164
+  T19   moved from wave 13 to wave 15: shares pkg/ with T36, T26
+  T20   lists cmd/f2.go but not cmd/f2_test.go: changing a file usually changes its tests
+  T20   large task in the first milestone (M1): the thin slice should be small
+  T21   lists cmd/f0.go but not cmd/f0_test.go: changing a file usually changes its tests
+  T23   lists internal/f0.go but not internal/f0_test.go: changing a file usually changes its tests
+  T23   large task in the first milestone (M1): the thin slice should be small
+  T24   moved from wave 6 to wave 7: shares web/c/ with T4
+  T25   moved from wave 1 to wave 2: shares docs/e/f1.go with T1
+  T25   lists docs/e/f1.go but not docs/e/f1_test.go: changing a file usually changes its tests
+  T26   moved from wave 10 to wave 14: shares pkg/f0.go with T30; docs/f/f1.go with T60; pkg/f0.go with T75; web/d/ with T10; pkg/f0.go with T36
+  T26   lists pkg/f0.go but not pkg/f0_test.go: changing a file usually changes its tests
+  T26   lists docs/f/f1.go but not docs/f/f1_test.go: changing a file usually changes its tests
+  T27   moved from wave 10 to wave 40: shares pkg/ with T30; docs/ with T32, T60; pkg/ with T75; docs/ with T44; pkg/ with T10, T80, T69, T37, T36; docs/ with T7; pkg/ with T26; docs/ with T83; pkg/ with T61; docs/ with T68, T48; pkg/ with T19; docs/ with T126; pkg/ with T50; docs/ with T81; pkg/ with T85, T123, T97, T38, T35, T164, T131; docs/ with T124, T197, T91; pkg/ with T18; docs/ with T121; pkg/ with T129; docs/ with T45; pkg/ with T93; docs/ with T59, T96, T189, T57; pkg/ with T148; docs/ with T107, T172, T132; pkg/ with T66, T77; docs/ with T155; pkg/ with T101, T42, T183, T120; docs/ with T153, T127; pkg/ with T177, T87; docs/ with T138; pkg/ with T191; docs/ with T150, T179; pkg/ with T51; docs/ with T100; pkg/ with T112; docs/ with T106, T159, T168, T166, T185; pkg/ with T108, T169
+  T28   moved from wave 1 to wave 2: shares docs/f3.go with T1
+  T28   lists docs/f3.go but not docs/f3_test.go: changing a file usually changes its tests
+  T29   lists web/a/f1.go but not web/a/f1_test.go: changing a file usually changes its tests
+  T29   lists internal/f2.go but not internal/f2_test.go: changing a file usually changes its tests
+  T30   large task in the first milestone (M1): the thin slice should be small
+  T31   moved from wave 6 to wave 8: shares internal/d/ with T16; docs/a/ with T17, T13
+  T32   moved from wave 7 to wave 10: shares docs/ with T13, T22, T15, T31, T39
+  T33   moved from wave 7 to wave 9: shares docs/f/f3.go with T13, T15
+  T33   lists docs/f/f3.go but not docs/f/f3_test.go: changing a file usually changes its tests
+  T34   moved from wave 3 to wave 6: shares docs/f/ with T3, T11, T6
+  T35   moved from wave 8 to wave 18: shares pkg/e/ with T15; internal/ with T31, T86, T95, T29, T39, T30, T60; pkg/e/ with T75; internal/ with T10; pkg/e/ with T36; internal/ with T40, T130; pkg/e/ with T19; internal/ with T104, T119; pkg/e/ with T85
+  T37   moved from wave 6 to wave 12: shares pkg/f3.go with T4; cmd/d/f2.go with T70, T5; pkg/f3.go with T15, T29, T30; cmd/d/f2.go with T74; pkg/f3.go with T75
+  T37   lists cmd/d/f2.go but not cmd/d/f2_test.go: changing a file usually changes its tests
+  T37   lists pkg/f3.go but not pkg/f3_test.go: changing a file usually changes its tests
+  T38   moved from wave 11 to wave 18: shares cmd/ with T75; web/a/f3.go with T10; cmd/ with T69; web/a/f3.go with T36; cmd/ with T7; web/a/f3.go with T94; pkg/f0.go with T26; cmd/ with T130; pkg/f0.go with T19; cmd/ with T99; web/a/f3.go with T119; cmd/ with T81; pkg/f0.go with T85; cmd/ with T64
+  T38   lists web/a/f3.go but not web/a/f3_test.go: changing a file usually changes its tests
+  T38   lists pkg/f0.go but not pkg/f0_test.go: changing a file usually changes its tests
+  T39   lists docs/a/f2.go but not docs/a/f2_test.go: changing a file usually changes its tests
+  T41   lists web/f1.go but not web/f1_test.go: changing a file usually changes its tests
+  T42   moved from wave 10 to wave 25: shares pkg/ with T30; docs/ with T32, T60, T75, T44; pkg/ with T10; docs/ with T80, T69; pkg/ with T36; docs/ with T7; internal/ with T40; docs/ with T26, T83; pkg/ with T61; internal/ with T130; docs/ with T68; pkg/ with T19; internal/ with T104; pkg/ with T50; internal/ with T119; docs/ with T81, T85, T123; pkg/ with T97, T38, T35; docs/ with T164; internal/ with T53; pkg/ with T131, T18; docs/ with T121; pkg/ with T129; docs/ with T45; pkg/ with T93; docs/ with T59, T148, T107; pkg/ with T66, T77
+  T42   large task in the first milestone (M1): the thin slice should be small
+  T43   moved from wave 13 to wave 40: shares cmd/ with T7, T130, T48, T99, T46, T81, T64, T143, T38, T53, T121, T45, T134, T172, T137, T116, T77, T90, T92, T190, T163, T84, T138, T179, T112, T110, T159, T157, T176, T62, T109, T72
+  T44   moved from wave 10 to wave 11: shares docs/f0.go with T32; web/ with T74
+  T44   lists docs/f0.go but not docs/f0_test.go: changing a file usually changes its tests
+  T45   moved from wave 3 to wave 21: shares docs/ with T3; cmd/ with T113; docs/ with T11, T6, T17, T79, T34; cmd/ with T5; docs/ with T13, T22, T15, T31; cmd/ with T20; docs/ with T39, T33, T32; cmd/ with T74; docs/ with T60, T75, T44, T80, T69, T7, T26, T83; cmd/ with T130; docs/ with T68; cmd/ with T99; docs/ with T81, T85; cmd/ with T64; docs/ with T123; cmd/ with T38; docs/ with T164; cmd/ with T53; docs/ with T121
+  T46   moved from wave 14 to wave 15: shares web/ with T94, T26
+  T46   large task in the first milestone (M1): the thin slice should be small
+  T47   moved from wave 1 to wave 8: shares web/ with T1, T14, T3, T11, T12, T4, T5, T24
+  T48   lists docs/b/f0.go but not docs/b/f0_test.go: changing a file usually changes its tests
+  T49   moved from wave 15 to wave 18: shares web/e/ with T46, T119, T64
+  T51   moved from wave 9 to wave 31: shares pkg/f1.go with T29; internal/b/ with T146; pkg/f1.go with T30; internal/b/ with T60; pkg/f1.go with T75; internal/b/ with T10; pkg/f1.go with T36; internal/b/ with T130; pkg/f1.go with T19; internal/b/ with T119; pkg/f1.go with T85; internal/b/ with T71, T35; pkg/f1.go with T164, T18, T129, T93; internal/b/ with T57; pkg/f1.go with T148; internal/b/ with T132, T66; pkg/f1.go with T42, T183, T120, T177, T87; internal/b/ with T84, T191
+  T51   lists pkg/f1.go but not pkg/f1_test.go: changing a file usually changes its tests
+  T52   moved from wave 1 to wave 2: shares internal/d/ with T21
+  T52   large task in the first milestone (M1): the thin slice should be small
+  T53   moved from wave 16 to wave 19: shares internal/f/f3.go with T119; cmd/ with T81, T64, T38
+  T53   lists internal/f/f3.go but not internal/f/f3_test.go: changing a file usually changes its tests
+  T54   lists cmd/e/f3.go but not cmd/e/f3_test.go: changing a file usually changes its tests
+  T55   lists cmd/f1.go but not cmd/f1_test.go: changing a file usually changes its tests
+  T56   moved from wave 1 to wave 3: shares internal/b/f2.go with T21, T23
+  T56   lists internal/b/f2.go but not internal/b/f2_test.go: changing a file usually changes its tests
+  T57   moved from wave 16 to wave 22: shares internal/c/ with T119, T71; docs/b/f3.go with T123; internal/c/ with T35; internal/ with T53; internal/c/ with T124; docs/b/f3.go with T121, T45
+  T57   lists docs/b/f3.go but not docs/b/f3_test.go: changing a file usually changes its tests
+  T58   moved from wave 1 to wave 44: shares pkg/ with T9; web/c/f0.go with T122; pkg/ with T111, T113, T76; web/c/f0.go with T11; pkg/ with T63; web/c/f0.go with T12; pkg/ with T6; web/c/f0.go with T4, T24; pkg/ with T8, T82, T15; web/c/f0.go with T47; pkg/ with T29; web/c/f0.go with T146; pkg/ with T30, T75; web/c/f0.go with T44, T10; pkg/ with T80, T69, T37; web/c/f0.go with T36; pkg/ with T26, T61, T19; web/c/f0.go with T46; pkg/ with T50; web/c/f0.go with T119; pkg/ with T85, T123, T97, T38, T35, T164, T131, T18; web/c/f0.go with T165; pkg/ with T129, T93, T148; web/b/f0.go with T137; web/c/f0.go with T66; pkg/ with T77, T101, T42; web/b/f0.go with T170; pkg/ with T183; web/b/f0.go with T160; web/c/f0.go with T120; pkg/ with T177, T87, T191, T51, T112; web/c/f0.go with T110; pkg/ with T147, T188, T176, T62, T108, T169, T27, T195, T173, T175
+  T58   lists web/c/f0.go but not web/c/f0_test.go: changing a file usually changes its tests
+  T58   lists web/b/f0.go but not web/b/f0_test.go: changing a file usually changes its tests
+  T59   moved from wave 19 to wave 22: shares docs/c/ with T164, T121, T45
+  T60   moved from wave 7 to wave 11: shares internal/ with T13; docs/f/ with T15; internal/ with T29, T30
+  T61   moved from wave 10 to wave 14: shares pkg/d/ with T30, T75, T80, T36
+  T62   moved from wave 10 to wave 37: shares internal/ with T30; cmd/d/f2.go with T74; internal/ with T60; pkg/ with T75; internal/ with T10; pkg/ with T80, T69, T37, T36; internal/ with T40; pkg/ with T26, T61; internal/ with T130; pkg/ with T19; internal/ with T104; pkg/ with T50; internal/ with T119; cmd/d/f2.go with T81; pkg/ with T85; internal/ with T71; pkg/ with T123, T97, T38; internal/ with T35; pkg/ with T164; internal/ with T53; pkg/ with T131; internal/ with T124; pkg/ with T18, T129; cmd/d/f2.go with T45; pkg/ with T93; cmd/d/f2.go with T134; internal/ with T57; pkg/ with T148; internal/ with T132, T66; pkg/ with T77, T101; internal/ with T42; pkg/ with T183; internal/ with T92, T115, T103; pkg/ with T120; internal/ with T153; cmd/d/f2.go with T190; internal/ with T127, T177; pkg/ with T87; internal/ with T84, T191, T150, T51; pkg/ with T112, T110; cmd/d/f2.go with T159; internal/ with T157, T166
+  T62   lists cmd/d/f2.go but not cmd/d/f2_test.go: changing a file usually changes its tests
+  T63   moved from wave 1 to wave 4: shares pkg/ with T9; internal/ with T23, T3
+  T64   lists cmd/f1.go but not cmd/f1_test.go: changing a file usually changes its tests
+  T64   large task in the first milestone (M1): the thin slice should be small
+  T65   moved from wave 1 to wave 33: shares internal/ with T21; cmd/f/f0.go with T151; internal/ with T23, T52, T136, T3, T56, T63; cmd/f/f0.go with T89, T6; internal/ with T194, T16, T140; cmd/f/f0.go with T70; internal/ with T13, T31, T86, T95, T29, T39, T146, T30; cmd/f/f0.go with T74; internal/ with T60, T10, T40, T130, T104; cmd/f/f0.go with T46; internal/ with T119; cmd/f/f0.go with T81; internal/ with T71; cmd/f/f0.go with T38; internal/ with T35, T53, T124, T154, T88, T67; cmd/f/f0.go with T45, T134; internal/ with T57, T132, T66, T42, T92, T115, T103, T184, T153; cmd/f/f0.go with T190; internal/ with T127, T177, T84, T191, T150, T51; cmd/f/f0.go with T112
+  T65   lists cmd/f/f0.go but not cmd/f/f0_test.go: changing a file usually changes its tests
+  T66   moved from wave 9 to wave 24: shares pkg/f/ with T29; internal/ with T39; web/ with T98; pkg/f/ with T30; web/ with T74; internal/ with T60; pkg/f/ with T75; web/ with T44, T10; pkg/f/ with T36; internal/ with T40; web/ with T94, T26; pkg/f/ with T61; internal/ with T130; pkg/f/ with T19; internal/ with T104; web/ with T46, T119; pkg/f/ with T85; web/ with T64, T38; internal/ with T53; pkg/f/ with T131, T18, T129, T93, T148
+  T67   moved from wave 1 to wave 20: shares internal/f2.go with T21; internal/ with T23, T52, T136, T3, T56; internal/f2.go with T63, T194; internal/ with T16, T140, T13, T31, T86, T95; internal/f2.go with T29; internal/ with T39, T146; internal/f2.go with T30, T60, T10; internal/ with T40; internal/f2.go with T130; internal/ with T104; internal/f2.go with T119, T71, T35; internal/ with T53, T124, T154
+  T68   moved from wave 2 to wave 14: shares docs/a/ with T2, T3, T11, T6, T17, T13, T31, T39, T32, T75, T69, T7
+  T69   moved from wave 1 to wave 12: shares docs/a/ with T1, T2; pkg/b/ with T111; docs/a/ with T3, T11; pkg/b/ with T63; docs/a/ with T6; pkg/b/ with T4; docs/a/ with T17, T13; pkg/b/ with T8, T15; docs/a/ with T31; pkg/b/ with T29; cmd/f2.go with T20; docs/a/ with T39; pkg/b/ with T30; docs/a/ with T32; cmd/f2.go with T74; docs/a/ with T75
+  T69   lists cmd/f2.go but not cmd/f2_test.go: changing a file usually changes its tests
+  T70   moved from wave 1 to wave 6: shares docs/e/f0.go with T1; cmd/ with T21, T54, T55, T151, T25; docs/e/f0.go with T3; cmd/ with T113, T76; docs/e/f0.go with T11, T6
+  T70   lists docs/e/f0.go but not docs/e/f0_test.go: changing a file usually changes its tests
+  T71   moved from wave 1 to wave 17: shares internal/ with T21, T23, T52, T3, T56; web/d/f0.go with T11; internal/ with T63; web/d/f0.go with T12, T4; internal/ with T16; web/d/f0.go with T5; internal/ with T13, T31, T86; web/d/f0.go with T47; internal/ with T95, T29, T39; web/d/f0.go with T98; internal/ with T30, T60; web/d/f0.go with T44; internal/ with T10; web/d/f0.go with T36; internal/ with T40; web/d/f0.go with T26; internal/ with T130, T104; web/d/f0.go with T46; internal/ with T119
+  T71   lists web/d/f0.go but not web/d/f0_test.go: changing a file usually changes its tests
+  T72   moved from wave 1 to wave 39: shares cmd/ with T21, T54, T55; web/c/ with T122; cmd/ with T151, T25, T113, T76; web/c/ with T11; cmd/ with T89; web/c/ with T12; cmd/ with T6; web/c/ with T4; cmd/ with T70, T5; web/c/ with T24; cmd/ with T135; web/c/ with T47; cmd/ with T20, T39; web/c/ with T146; cmd/ with T74, T75; web/c/ with T44, T10; cmd/ with T69, T37; web/c/ with T36; cmd/ with T7, T130, T48, T99; web/c/ with T46, T119; cmd/ with T81, T64, T143, T38, T53, T121; web/c/ with T165; cmd/ with T45, T134, T172, T137, T116; web/c/ with T66; cmd/ with T77, T90, T92; web/c/ with T120; cmd/ with T190, T163, T84, T138, T179, T112; web/c/ with T110; cmd/ with T159, T157, T176, T62, T109
+  T73   moved from wave 2 to wave 8: shares docs/b/ with T14, T3, T11, T6, T102, T13
+  T74   moved from wave 7 to wave 10: shares cmd/ with T5; web/f2.go with T47; cmd/ with T20, T39
+  T74   lists web/f2.go but not web/f2_test.go: changing a file usually changes its tests
+  T74   lists web/f0.go but not web/f0_test.go: changing a file usually changes its tests
+  T74   large task in the first milestone (M1): the thin slice should be small
+  T75   moved from wave 8 to wave 11: shares pkg/ with T15, T29, T30
+  T75   lists cmd/f0.go but not cmd/f0_test.go: changing a file usually changes its tests
+  T76   moved from wave 1 to wave 3: shares cmd/f0.go with T21; pkg/c/f1.go with T111
+  T76   lists pkg/c/f1.go but not pkg/c/f1_test.go: changing a file usually changes its tests
+  T76   lists cmd/f0.go but not cmd/f0_test.go: changing a file usually changes its tests
+  T77   moved from wave 12 to wave 24: shares pkg/d/ with T80, T36, T61, T19; cmd/e/f3.go with T99; cmd/f3.go with T81; pkg/d/ with T85, T123; cmd/f3.go with T38, T53; pkg/d/ with T18, T129; cmd/f3.go with T45; pkg/d/ with T93; cmd/f3.go with T134; pkg/d/ with T148
+  T77   lists cmd/f3.go but not cmd/f3_test.go: changing a file usually changes its tests
+  T77   lists cmd/e/f3.go but not cmd/e/f3_test.go: changing a file usually changes its tests
+  T78   lists pkg/f0.go but not pkg/f0_test.go: changing a file usually changes its tests
+  T79   moved from wave 3 to wave 6: shares docs/f1.go with T3, T11, T6
+  T79   lists docs/f1.go but not docs/f1_test.go: changing a file usually changes its tests
+  T79   large task in the first milestone (M1): the thin slice should be small
+  T80   lists docs/f2.go but not docs/f2_test.go: changing a file usually changes its tests
+  T80   lists docs/e/f1.go but not docs/e/f1_test.go: changing a file usually changes its tests
+  T81   moved from wave 15 to wave 16: shares cmd/ with T99
+  T82   lists pkg/d/f0.go but not pkg/d/f0_test.go: changing a file usually changes its tests
+  T83   lists docs/f0.go but not docs/f0_test.go: changing a file usually changes its tests
+  T84   moved from wave 7 to wave 29: shares web/a/ with T5; internal/ with T13, T31, T86; web/a/ with T47; internal/ with T95; web/a/ with T29; internal/ with T39, T146, T30; cmd/f0.go with T74; internal/ with T60; cmd/f0.go with T75; web/a/ with T44, T10, T36; cmd/f0.go with T7; internal/ with T40; web/a/ with T94; internal/ with T130, T104; web/a/ with T46, T119; cmd/f0.go with T81; internal/ with T71; web/a/ with T38; internal/ with T35, T53, T124; web/a/ with T165; cmd/f0.go with T45, T134; internal/ with T57; cmd/f0.go with T172; internal/ with T132; web/a/ with T66; internal/ with T42; cmd/f0.go with T90; internal/ with T92; web/a/ with T120; internal/ with T153; cmd/f0.go with T190; internal/ with T127; web/a/ with T177
+  T84   lists cmd/f0.go but not cmd/f0_test.go: changing a file usually changes its tests
+  T85   moved from wave 1 to wave 17: shares docs/e/ with T1; pkg/ with T9, T111; docs/e/ with T3; pkg/ with T113; docs/e/ with T11; pkg/ with T63; docs/e/ with T6; pkg/ with T4; docs/e/ with T13; pkg/ with T8, T82; docs/f/ with T15; pkg/ with T29; docs/f/ with T33; pkg/ with T30; docs/e/ with T32; docs/f/ with T60; pkg/ with T75, T10; docs/e/ with T80; pkg/ with T36; docs/e/ with T7; docs/f/ with T26; pkg/ with T61, T19, T50
+  T87   moved from wave 16 to wave 29: shares pkg/ with T50; docs/ with T81, T85, T123; pkg/ with T97, T38, T35; docs/ with T164; pkg/ with T131; docs/ with T124; pkg/ with T18; docs/ with T121; pkg/ with T129; docs/ with T45; pkg/ with T93; docs/ with T59, T96, T189, T148, T107, T172; pkg/ with T66, T77; docs/ with T155; pkg/ with T101; docs/ with T42, T183; pkg/ with T120; docs/ with T153, T127
+  T88   moved from wave 7 to wave 19: shares docs/b/f1.go with T13; pkg/d/ with T82, T15; internal/b/ with T86; pkg/d/ with T29; internal/b/ with T146; pkg/d/ with T30; docs/b/f1.go with T32; internal/b/ with T60; pkg/d/ with T75; internal/b/ with T10; pkg/d/ with T80, T36; docs/b/f1.go with T7; pkg/d/ with T61; internal/b/ with T130; pkg/d/ with T19; docs/b/f1.go with T126; internal/b/ with T119; pkg/d/ with T85; internal/b/ with T71; pkg/d/ with T123; internal/b/ with T35
+  T88   lists docs/b/f1.go but not docs/b/f1_test.go: changing a file usually changes its tests
+  T89   moved from wave 1 to wave 4: shares cmd/ with T21, T54, T55, T151, T25, T113, T76
+  T90   lists cmd/f3.go but not cmd/f3_test.go: changing a file usually changes its tests
+  T90   lists cmd/f0.go but not cmd/f0_test.go: changing a file usually changes its tests
+  T90   lists cmd/f3.go but not cmd/f3_test.go: changing a file usually changes its tests
+  T91   lists docs/d/f3.go but not docs/d/f3_test.go: changing a file usually changes its tests
+  T92   moved from wave 1 to wave 26: shares cmd/ with T21, T54, T55; internal/d/ with T52; cmd/ with T25, T113, T76; internal/d/ with T63; cmd/ with T6; internal/d/ with T16; cmd/ with T5; internal/d/ with T31; cmd/ with T20, T39; internal/d/ with T30; cmd/ with T74; internal/d/ with T60; cmd/ with T75; internal/d/ with T10; cmd/ with T69, T7, T130, T99, T46; internal/d/ with T119; cmd/ with T81, T64; internal/d/ with T71; cmd/ with T38; internal/d/ with T35; cmd/ with T53, T121, T45, T134, T172, T137; internal/d/ with T66; cmd/ with T77; internal/d/ with T42; cmd/ with T90
+  T93   moved from wave 10 to wave 22: shares pkg/ with T30, T75, T10, T80, T69, T36, T26, T61, T19, T50, T85, T123, T97, T38, T164, T131, T18, T129
+  T94   moved from wave 12 to wave 14: shares web/a/ with T10, T36
+  T95   lists internal/f0.go but not internal/f0_test.go: changing a file usually changes its tests
+  T96   moved from wave 20 to wave 22: shares docs/a/ with T121, T45
+  T97   lists pkg/f2.go but not pkg/f2_test.go: changing a file usually changes its tests
+  T98   lists web/f/f2.go but not web/f/f2_test.go: changing a file usually changes its tests
+  T100  moved from wave 1 to wave 32: shares docs/ with T1, T2, T28, T14, T25, T139, T136, T3, T11, T6, T17, T79, T34, T140, T13, T22, T15, T31, T39, T33, T32, T60, T75, T44, T80, T69, T7, T26, T83, T68, T126, T81, T85, T123, T164, T124, T121, T45, T59, T96, T189, T57, T148, T107, T172, T155, T42, T183, T153, T127, T87, T138, T150, T179
+  T101  moved from wave 23 to wave 24: shares pkg/c/ with T148
+  T101  large task in the first milestone (M1): the thin slice should be small
+  T102  moved from wave 1 to wave 6: shares docs/b/f2.go with T1, T14, T3, T11, T6
+  T102  lists docs/b/f2.go but not docs/b/f2_test.go: changing a file usually changes its tests
+  T103  moved from wave 23 to wave 26: shares internal/f/f2.go with T132, T66, T42
+  T103  lists internal/f/f2.go but not internal/f/f2_test.go: changing a file usually changes its tests
+  T104  large task in the first milestone (M1): the thin slice should be small
+  T105  moved from wave 16 to wave 17: shares web/f3.go with T119
+  T105  lists web/f3.go but not web/f3_test.go: changing a file usually changes its tests
+  T106  moved from wave 3 to wave 33: shares docs/ with T3, T11, T6, T17, T79, T34, T140, T13, T22, T15, T31, T39, T33, T32, T60, T75, T44, T80, T69, T7, T26, T83, T68, T126, T81, T85, T123, T164, T124, T121, T45, T59, T96, T189, T57, T148, T107, T172, T155, T42, T183, T153, T127, T87, T138, T150, T179, T100
+  T107  moved from wave 19 to wave 23: shares docs/c/ with T164, T121, T45, T59
+  T108  moved from wave 32 to wave 38: shares docs/f1.go with T100; pkg/c/ with T112; docs/f1.go with T106, T159, T168, T166, T185
+  T108  lists docs/f1.go but not docs/f1_test.go: changing a file usually changes its tests
+  T109  moved from wave 27 to wave 38: shares docs/a/ with T153; cmd/ with T190; docs/a/ with T127; cmd/ with T163; docs/a/ with T87; cmd/ with T84, T138, T179; docs/a/ with T100; cmd/ with T112; docs/a/ with T106; cmd/ with T110, T159, T157; docs/a/ with T166; cmd/ with T176; docs/a/ with T185; cmd/ with T62
+  T110  moved from wave 1 to wave 33: shares web/ with T1; pkg/ with T9; web/ with T122, T14; pkg/ with T111; web/ with T136, T3; pkg/ with T113, T76; web/ with T198, T11; pkg/ with T63; cmd/a/ with T89; web/ with T12; pkg/ with T6, T4; cmd/a/ with T70; web/ with T5, T24; pkg/ with T8, T82, T15; web/ with T47; pkg/ with T29; cmd/a/ with T39; web/ with T98, T146; pkg/ with T30; cmd/a/ with T74; web/ with T41; pkg/ with T75; web/ with T44; pkg/ with T10, T80, T69, T37, T36; web/ with T94; pkg/ with T26, T61, T19; web/ with T46; pkg/ with T50; web/ with T119; cmd/a/ with T81; pkg/ with T85; web/ with T64, T167, T71, T105; pkg/ with T123, T97, T38, T35; web/ with T49; pkg/ with T164; cmd/a/ with T53; pkg/ with T131, T18; web/ with T165; pkg/ with T129; cmd/a/ with T45; pkg/ with T93; cmd/a/ with T134; pkg/ with T148; cmd/a/ with T137; pkg/ with T66, T77, T101, T42; web/ with T170; pkg/ with T183; cmd/a/ with T92; web/ with T160, T103; pkg/ with T120; cmd/a/ with T190; web/ with T127; pkg/ with T177; web/ with T163; pkg/ with T87; web/ with T84; pkg/ with T191, T51, T112
+  T111  moved from wave 1 to wave 2: shares pkg/ with T9
+  T112  moved from wave 18 to wave 32: shares pkg/ with T123, T97, T38, T35, T164; cmd/ with T53; pkg/ with T131, T18; cmd/ with T121; pkg/ with T129; cmd/ with T45; pkg/ with T93; cmd/ with T134; pkg/ with T148; cmd/ with T172, T137; pkg/ with T66, T77, T101, T42; cmd/ with T90; pkg/ with T183; cmd/ with T92; pkg/ with T120, T177, T87; cmd/ with T138; pkg/ with T191; cmd/ with T179
+  T114  moved from wave 39 to wave 46: shares docs/ with T169, T27; internal/ with T128, T195; docs/ with T145; internal/ with T173; docs/ with T175, T162; internal/ with T144
+  T115  moved from wave 25 to wave 26: shares internal/f3.go with T42
+  T115  lists internal/f3.go but not internal/f3_test.go: changing a file usually changes its tests
+  T117  moved from wave 1 to wave 8: shares cmd/ with T21, T54, T55, T151, T25, T113, T76; cmd/c/ with T89, T6, T70; cmd/ with T5, T135
+  T118  moved from wave 41 to wave 42: shares pkg/f0.go with T195
+  T118  lists pkg/f0.go but not pkg/f0_test.go: changing a file usually changes its tests
+  T119  large task in the first milestone (M1): the thin slice should be small
+  T120  moved from wave 1 to wave 27: shares web/ with T1; pkg/ with T9; web/ with T14; pkg/a/f1.go with T111; web/ with T3; pkg/ with T113, T76; web/ with T11; pkg/a/f1.go with T63; web/ with T12; pkg/ with T6; pkg/a/f1.go with T4; web/ with T5, T24; pkg/ with T8; pkg/a/f1.go with T82, T15; web/ with T47; pkg/a/f1.go with T29; web/ with T98; pkg/a/f1.go with T30; web/ with T74, T41; pkg/a/f1.go with T75; web/ with T44; pkg/ with T10, T80, T69; pkg/a/f1.go with T36; web/ with T94; pkg/ with T26, T61; pkg/a/f1.go with T19; web/ with T46; pkg/a/f1.go with T50; web/ with T119; pkg/a/f1.go with T85; web/ with T64, T167, T71; pkg/ with T123, T97, T38, T35; pkg/a/f1.go with T164; pkg/ with T131; pkg/a/f1.go with T18, T129, T93; web/ with T134; pkg/a/f1.go with T148; pkg/ with T66, T77; pkg/a/f1.go with T42, T183
+  T121  moved from wave 19 to wave 20: shares docs/ with T164
+  T121  lists cmd/c/f2.go but not cmd/c/f2_test.go: changing a file usually changes its tests
+  T121  large task in the first milestone (M1): the thin slice should be small
+  T122  lists web/c/f0.go but not web/c/f0_test.go: changing a file usually changes its tests
+  T122  lists web/f1.go but not web/f1_test.go: changing a file usually changes its tests
+  T123  moved from wave 15 to wave 18: shares pkg/d/f3.go with T19; docs/ with T81; pkg/d/f3.go with T85
+  T123  lists pkg/d/f3.go but not pkg/d/f3_test.go: changing a file usually changes its tests
+  T124  moved from wave 17 to wave 19: shares docs/e/ with T85, T123; internal/c/ with T35
+  T125  moved from wave 18 to wave 19: shares docs/f3.go with T123
+  T125  lists docs/f3.go but not docs/f3_test.go: changing a file usually changes its tests
+  T126  moved from wave 9 to wave 15: shares docs/ with T39, T33, T32, T60, T75, T44, T80, T69, T7, T26, T83, T68
+  T127  moved from wave 16 to wave 28: shares web/e/ with T119; docs/ with T81, T85; web/e/ with T64; internal/c/f0.go with T71; docs/ with T123; internal/c/f0.go with T35; docs/ with T164, T124, T121, T45, T59, T96, T148, T107, T172; web/e/ with T66; docs/ with T155, T42, T183; web/e/ with T120
+  T127  lists internal/c/f0.go but not internal/c/f0_test.go: changing a file usually changes its tests
+  T127  large task in the first milestone (M1): the thin slice should be small
+  T128  moved from wave 19 to wave 41: shares docs/ with T164; internal/f/ with T53; docs/ with T124, T197, T91, T121, T45, T59, T96, T189, T57, T148, T107, T172, T132; internal/f/ with T66; docs/ with T155, T42, T183; internal/f/ with T103; docs/ with T153, T127, T87; internal/f/ with T84; docs/ with T138; internal/f/ with T191; docs/ with T150, T179, T100, T106, T159, T168, T166, T185; internal/f/ with T62; docs/ with T108, T169, T27
+  T129  large task in the first milestone (M1): the thin slice should be small
+  T130  moved from wave 1 to wave 14: shares cmd/f0.go with T21; internal/f0.go with T23; internal/ with T52, T3; internal/f0.go with T63; cmd/f0.go with T6; internal/ with T16, T13, T31, T86, T29, T39; internal/f0.go with T30; cmd/f0.go with T74; internal/f0.go with T60; cmd/f0.go with T75; internal/f0.go with T10; cmd/f0.go with T7; internal/ with T40
+  T130  lists cmd/f0.go but not cmd/f0_test.go: changing a file usually changes its tests
+  T132  moved from wave 15 to wave 23: shares internal/ with T104; docs/b/ with T126; internal/ with T119, T71; docs/b/ with T123; internal/ with T35, T53, T124; docs/b/ with T121, T45, T57
+  T133  moved from wave 18 to wave 19: shares docs/f1.go with T123
+  T133  lists docs/f1.go but not docs/f1_test.go: changing a file usually changes its tests
+  T134  moved from wave 20 to wave 22: shares cmd/ with T121, T45
+  T134  lists web/f2.go but not web/f2_test.go: changing a file usually changes its tests
+  T134  large task in the first milestone (M1): the thin slice should be small
+  T135  lists cmd/e/f3.go but not cmd/e/f3_test.go: changing a file usually changes its tests
+  T136  moved from wave 1 to wave 2: shares docs/e/f3.go with T1; internal/f/f0.go with T21
+  T136  lists docs/e/f3.go but not docs/e/f3_test.go: changing a file usually changes its tests
+  T136  lists web/e/f0.go but not web/e/f0_test.go: changing a file usually changes its tests
+  T136  lists internal/f/f0.go but not internal/f/f0_test.go: changing a file usually changes its tests
+  T137  moved from wave 22 to wave 23: shares cmd/a/ with T134
+  T138  moved from wave 18 to wave 30: shares docs/ with T123; cmd/b/ with T38; docs/ with T164; cmd/b/ with T53; docs/ with T124, T121, T45, T59; cmd/b/ with T134; docs/ with T96, T189, T57, T148, T107, T172, T155, T42, T183; cmd/b/ with T92; docs/ with T153, T127, T87
+  T139  moved from wave 1 to wave 2: shares docs/d/ with T1
+  T140  moved from wave 1 to wave 6: shares docs/f2.go with T1; internal/f0.go with T21, T23; docs/f2.go with T3, T11; internal/f0.go with T63; docs/f2.go with T6
+  T140  lists internal/f0.go but not internal/f0_test.go: changing a file usually changes its tests
+  T140  lists docs/f2.go but not docs/f2_test.go: changing a file usually changes its tests
+  T141  moved from wave 20 to wave 24: shares pkg/f2.go with T18, T129, T93, T148
+  T141  lists pkg/f2.go but not pkg/f2_test.go: changing a file usually changes its tests
+  T142  moved from wave 30 to wave 45: shares docs/a/f0.go with T138; internal/b/f0.go with T191; docs/ with T150, T179; internal/b/f0.go with T51; docs/a/f0.go with T100, T106; internal/b/f0.go with T65; docs/a/f0.go with T159; docs/ with T168, T193; docs/a/f0.go with T166; internal/b/f0.go with T192; docs/a/f0.go with T185; internal/b/f0.go with T62; docs/ with T108; docs/a/f0.go with T109, T169, T27, T128; docs/ with T145, T173; docs/a/f0.go with T175; docs/ with T162
+  T142  lists internal/b/f0.go but not internal/b/f0_test.go: changing a file usually changes its tests
+  T143  moved from wave 13 to wave 17: shares web/a/ with T36, T94; cmd/b/f1.go with T48; web/a/ with T46, T119; cmd/b/f1.go with T81
+  T143  lists cmd/b/f1.go but not cmd/b/f1_test.go: changing a file usually changes its tests
+  T144  lists internal/f0.go but not internal/f0_test.go: changing a file usually changes its tests
+  T144  lists web/f0.go but not web/f0_test.go: changing a file usually changes its tests
+  T145  moved from wave 39 to wave 42: shares docs/f1.go with T169, T27, T128
+  T145  lists web/c/f3.go but not web/c/f3_test.go: changing a file usually changes its tests
+  T145  lists docs/f1.go but not docs/f1_test.go: changing a file usually changes its tests
+  T146  moved from wave 1 to wave 9: shares docs/b/ with T1; internal/b/ with T21; web/c/ with T122; docs/b/ with T14; internal/b/ with T23; docs/b/ with T3; internal/b/ with T56; docs/b/ with T11; internal/b/ with T63; web/c/ with T12; docs/b/ with T6; web/c/ with T4, T24; docs/b/ with T13; internal/b/ with T86; web/c/ with T47
+  T147  moved from wave 1 to wave 34: shares pkg/ with T9, T111, T113, T76, T63, T6, T4, T8, T82, T15, T29, T30, T75, T10, T80, T69, T37, T36, T26, T61, T19, T50, T85, T123, T97, T38, T35, T164, T131, T18, T129, T93, T148, T66, T77, T101, T42, T183, T120, T177, T87, T191, T51, T112, T110
+  T148  moved from wave 14 to wave 23: shares pkg/ with T26; docs/f0.go with T83; pkg/ with T61, T19, T50; web/f/f1.go with T119; pkg/ with T85; docs/f0.go with T123; pkg/ with T97, T38, T164, T131, T18; docs/f0.go with T121; pkg/ with T129, T93
+  T148  lists web/f/f1.go but not web/f/f1_test.go: changing a file usually changes its tests
+  T148  lists docs/f0.go but not docs/f0_test.go: changing a file usually changes its tests
+  T149  moved from wave 1 to wave 31: shares docs/a/ with T1; internal/e/f0.go with T21; docs/a/ with T2, T3, T11; internal/e/f0.go with T63; docs/a/ with T6; internal/e/f0.go with T194; docs/a/ with T17, T13, T31, T39; internal/e/f0.go with T30; docs/a/ with T32; internal/e/f0.go with T60; docs/a/ with T75; internal/e/f0.go with T10; docs/a/ with T69, T7; internal/e/f0.go with T130; docs/a/ with T68, T126; internal/e/f0.go with T119, T71; docs/a/ with T123; internal/e/f0.go with T35; docs/a/ with T197, T121; internal/e/f0.go with T67; docs/a/ with T45, T96; internal/e/f0.go with T57, T132, T66; docs/a/ with T155; internal/e/f0.go with T42; docs/a/ with T183; internal/e/f0.go with T153; docs/a/ with T127, T87; internal/e/f0.go with T84; docs/a/ with T138; internal/e/f0.go with T191
+  T149  lists internal/e/f0.go but not internal/e/f0_test.go: changing a file usually changes its tests
+  T150  moved from wave 24 to wave 31: shares internal/f/ with T66; docs/f3.go with T155, T42, T183, T153, T127, T87, T138
+  T150  lists docs/f3.go but not docs/f3_test.go: changing a file usually changes its tests
+  T152  moved from wave 40 to wave 41: shares cmd/ with T43
+  T153  moved from wave 1 to wave 27: shares docs/ with T1; internal/e/ with T21; docs/ with T2, T28, T14, T25, T139, T3, T11; internal/e/ with T63; docs/ with T6, T17, T79, T34, T13, T22, T15, T31, T39, T33; internal/e/ with T30; docs/ with T32; internal/e/ with T60; docs/ with T75, T44; internal/e/ with T10; docs/ with T80, T69, T7, T26, T83; internal/e/ with T130; docs/ with T68, T126; internal/e/ with T119; docs/ with T81, T85; internal/e/ with T71; docs/ with T123; internal/e/ with T35; docs/ with T164, T124, T121, T45, T59, T96, T148, T107, T172; internal/e/ with T66; docs/ with T155; internal/e/ with T42; docs/ with T183
+  T153  large task in the first milestone (M1): the thin slice should be small
+  T154  moved from wave 8 to wave 19: shares internal/d/ with T31; web/f/ with T47; internal/a/f2.go with T39; web/f/ with T98; internal/a/f2.go with T30, T60; web/f/ with T44; internal/a/f2.go with T10; web/f/ with T36; internal/a/f2.go with T40, T130, T104; web/f/ with T46; internal/a/f2.go with T119, T71, T35
+  T154  lists internal/a/f2.go but not internal/a/f2_test.go: changing a file usually changes its tests
+  T155  moved from wave 15 to wave 24: shares docs/ with T126, T81, T85, T123, T164, T124, T121, T45, T59, T148, T107
+  T156  moved from wave 32 to wave 46: shares pkg/a/ with T112, T110; cmd/a/ with T159; pkg/a/ with T147; cmd/a/ with T157; pkg/a/ with T188; pkg/ with T176, T192; pkg/a/ with T62; pkg/ with T108; cmd/a/ with T109; pkg/ with T181, T169; cmd/a/ with T72; pkg/a/ with T27; cmd/a/ with T43; pkg/a/ with T195; cmd/a/ with T152; pkg/ with T173, T118, T175; pkg/a/ with T58; cmd/a/ with T162; pkg/a/ with T182
+  T157  moved from wave 13 to wave 35: shares cmd/ with T7, T130, T48, T99, T46; internal/f1.go with T119; cmd/ with T81, T64; internal/f1.go with T71; cmd/ with T38; internal/f1.go with T35; cmd/ with T53, T121, T45, T134; internal/f1.go with T57; cmd/ with T172, T137, T116; internal/f1.go with T132, T66; cmd/ with T77; internal/f1.go with T42; cmd/ with T90, T92, T190, T163, T84, T138; internal/f1.go with T191; cmd/ with T179, T112, T110, T159
+  T157  lists internal/f1.go but not internal/f1_test.go: changing a file usually changes its tests
+  T158  moved from wave 24 to wave 31: shares web/ with T66, T170; cmd/d/f1.go with T92; web/ with T160, T103, T184, T120; cmd/d/f1.go with T190; web/ with T127, T177, T163, T84, T191
+  T158  lists cmd/d/f1.go but not cmd/d/f1_test.go: changing a file usually changes its tests
+  T159  moved from wave 31 to wave 34: shares docs/ with T150, T179, T100; cmd/ with T112; docs/ with T106
+  T161  lists cmd/f3.go but not cmd/f3_test.go: changing a file usually changes its tests
+  T162  moved from wave 22 to wave 44: shares docs/c/ with T59; cmd/ with T134; docs/c/ with T107; cmd/ with T172, T137, T116, T77; docs/c/ with T155, T42; cmd/ with T90; docs/c/ with T183; cmd/ with T92; docs/c/ with T153; cmd/ with T190; docs/c/ with T127; cmd/ with T163; docs/c/ with T87; cmd/ with T84, T138, T179; docs/c/ with T100; cmd/ with T112; docs/c/ with T106; cmd/ with T110, T65, T159, T157; docs/c/ with T166; cmd/ with T176; docs/c/ with T185; cmd/ with T62, T109; docs/c/ with T169; cmd/ with T72; docs/c/ with T27; cmd/ with T43; docs/c/ with T128, T173, T175
+  T163  moved from wave 15 to wave 28: shares web/b/f3.go with T46, T119; cmd/f0.go with T81; web/b/f3.go with T167; cmd/f0.go with T38, T53; web/b/f3.go with T165; cmd/f0.go with T45, T134, T172; web/b/f3.go with T137, T66; cmd/f0.go with T90; web/b/f3.go with T170; cmd/f0.go with T92; web/b/f3.go with T160, T120; cmd/f0.go with T190
+  T163  lists web/b/f3.go but not web/b/f3_test.go: changing a file usually changes its tests
+  T163  lists cmd/f0.go but not cmd/f0_test.go: changing a file usually changes its tests
+  T164  moved from wave 17 to wave 19: shares pkg/a/ with T85; docs/c/ with T123
+  T164  lists pkg/f1.go but not pkg/f1_test.go: changing a file usually changes its tests
+  T164  large task in the first milestone (M1): the thin slice should be small
+  T165  moved from wave 1 to wave 20: shares web/ with T1, T122, T14, T136, T3, T198, T11, T12, T4, T5, T24, T47, T29, T98, T146, T74, T41, T44, T10, T36, T94, T26, T46, T119, T64, T167, T71, T38, T131
+  T166  moved from wave 30 to wave 36: shares docs/d/ with T138; internal/f1.go with T191; docs/ with T150, T179; docs/d/ with T100, T106, T159; docs/ with T168
+  T166  lists internal/f1.go but not internal/f1_test.go: changing a file usually changes its tests
+  T167  lists web/b/f3.go but not web/b/f3_test.go: changing a file usually changes its tests
+  T168  moved from wave 30 to wave 35: shares docs/f1.go with T138, T179, T100, T106, T159
+  T168  lists docs/f1.go but not docs/f1_test.go: changing a file usually changes its tests
+  T169  moved from wave 1 to wave 39: shares docs/ with T1, T2, T28, T14; pkg/b/f0.go with T111; docs/ with T25, T139, T136, T3, T11; pkg/b/f0.go with T63; docs/ with T6; pkg/b/f0.go with T4; docs/ with T17, T79, T34, T140, T70, T13; pkg/b/f0.go with T8; docs/ with T22; pkg/b/f0.go with T15; docs/ with T31; pkg/b/f0.go with T29; docs/ with T39, T33, T146, T174; pkg/b/f0.go with T30; docs/ with T32, T60; pkg/b/f0.go with T75; docs/ with T44, T80; pkg/b/f0.go with T69, T36; docs/ with T7, T26, T83, T68, T48; pkg/b/f0.go with T19; docs/ with T126, T81; pkg/b/f0.go with T85; docs/ with T123, T164, T124, T197, T91; pkg/b/f0.go with T18; docs/ with T121; pkg/b/f0.go with T129; docs/ with T45; pkg/b/f0.go with T93; docs/ with T59, T96, T189, T57; pkg/b/f0.go with T148; docs/ with T107, T172, T132, T155; pkg/b/f0.go with T42, T183, T120; docs/ with T153, T127; pkg/b/f0.go with T177, T87; docs/ with T138, T150, T179, T100; pkg/b/f0.go with T112; docs/ with T106, T159, T168, T166, T185, T108
+  T169  lists pkg/b/f0.go but not pkg/b/f0_test.go: changing a file usually changes its tests
+  T170  moved from wave 23 to wave 25: shares web/b/ with T137, T66
+  T171  moved from wave 26 to wave 43: shares cmd/e/ with T92; web/ with T160, T103, T184, T120; cmd/e/ with T190; web/ with T127, T177, T163, T84, T191, T158; cmd/e/ with T112; web/ with T110; cmd/e/ with T159, T157; web/ with T188; cmd/e/ with T176; web/ with T180, T185; cmd/e/ with T109; web/ with T181, T72; cmd/e/ with T43, T152; web/ with T145
+  T172  moved from wave 22 to wave 23: shares cmd/f0.go with T134
+  T172  lists cmd/f0.go but not cmd/f0_test.go: changing a file usually changes its tests
+  T172  lists cmd/f1.go but not cmd/f1_test.go: changing a file usually changes its tests
+  T173  moved from wave 41 to wave 42: shares docs/c/f2.go with T128
+  T173  lists docs/c/f2.go but not docs/c/f2_test.go: changing a file usually changes its tests
+  T174  lists docs/f2.go but not docs/f2_test.go: changing a file usually changes its tests
+  T175  moved from wave 27 to wave 43: shares pkg/c/ with T120; docs/ with T153, T127; pkg/c/ with T177, T87; docs/ with T138, T150, T179, T100; pkg/c/ with T112; docs/ with T106; pkg/c/ with T110; docs/ with T159; pkg/c/ with T147; docs/ with T168; pkg/c/ with T188; docs/ with T166, T185; pkg/c/ with T62, T108; docs/ with T109, T169; pkg/c/ with T27; docs/ with T128, T145, T173
+  T176  moved from wave 24 to wave 36: shares internal/d/ with T66; cmd/ with T77; pkg/b/f0.go with T42; cmd/ with T90; pkg/b/f0.go with T183; internal/d/ with T92; pkg/b/f0.go with T120; cmd/ with T190; pkg/b/f0.go with T177; cmd/ with T163; pkg/b/f0.go with T87; internal/d/ with T84; cmd/ with T138; internal/d/ with T191; cmd/ with T179; pkg/b/f0.go with T112, T110; cmd/ with T159; pkg/b/f0.go with T147; cmd/ with T157
+  T176  lists pkg/b/f0.go but not pkg/b/f0_test.go: changing a file usually changes its tests
+  T177  moved from wave 5 to wave 28: shares web/a/ with T12; pkg/ with T6, T4; web/a/ with T5; internal/a/f3.go with T13; pkg/ with T8, T82, T15; web/a/ with T47; pkg/ with T29; internal/a/f3.go with T39; pkg/ with T30; internal/a/f3.go with T60; pkg/ with T75; web/a/ with T44; pkg/ with T10, T80, T69, T36; internal/a/f3.go with T40; web/a/ with T94; pkg/ with T26, T61; internal/a/f3.go with T130; pkg/ with T19; internal/a/f3.go with T104; web/a/ with T46; pkg/ with T50; web/a/ with T119; pkg/ with T85; internal/a/f3.go with T71; pkg/ with T123, T97, T38, T35, T164, T131, T18, T129, T93; internal/a/f3.go with T57; pkg/ with T148, T66, T77, T101, T42, T183, T120
+  T177  lists internal/a/f3.go but not internal/a/f3_test.go: changing a file usually changes its tests
+  T179  moved from wave 28 to wave 31: shares docs/c/ with T127, T87, T138
+  T179  lists docs/f1.go but not docs/f1_test.go: changing a file usually changes its tests
+  T179  lists cmd/f3.go but not cmd/f3_test.go: changing a file usually changes its tests
+  T181  moved from wave 37 to wave 38: shares pkg/f2.go with T62
+  T181  lists pkg/f2.go but not pkg/f2_test.go: changing a file usually changes its tests
+  T181  lists pkg/f3.go but not pkg/f3_test.go: changing a file usually changes its tests
+  T182  moved from wave 18 to wave 45: shares pkg/ with T123, T97; cmd/ with T38; pkg/ with T35, T164; cmd/ with T53; pkg/ with T131, T88, T18; cmd/ with T121; pkg/ with T129; cmd/ with T45; pkg/ with T93; cmd/ with T134; pkg/ with T148; cmd/ with T172, T137, T116; pkg/ with T66; cmd/ with T77; pkg/ with T101, T42; cmd/ with T90; pkg/ with T183; cmd/ with T92; pkg/ with T120; cmd/ with T190; pkg/ with T177; cmd/ with T163; pkg/ with T87; cmd/ with T84, T138; pkg/ with T191; cmd/ with T179; pkg/ with T51; cmd/ with T112, T110, T159; pkg/ with T147; cmd/ with T157; pkg/ with T188; cmd/ with T176, T62; pkg/ with T108; cmd/ with T109; pkg/ with T169; cmd/ with T72; pkg/ with T27, T195, T173, T175, T58
+  T183  moved from wave 20 to wave 26: shares pkg/ with T18; docs/ with T121; pkg/ with T129; docs/ with T45; pkg/ with T93; docs/ with T59; pkg/ with T148; docs/ with T107, T172; pkg/ with T66, T77; docs/ with T155; pkg/ with T42
+  T184  moved from wave 23 to wave 26: shares web/f/ with T148; internal/f0.go with T132, T66, T42
+  T184  lists internal/f0.go but not internal/f0_test.go: changing a file usually changes its tests
+  T185  lists web/f0.go but not web/f0_test.go: changing a file usually changes its tests
+  T186  moved from wave 1 to wave 2: shares docs/e/f0.go with T1; web/f1.go with T122
+  T186  lists web/f1.go but not web/f1_test.go: changing a file usually changes its tests
+  T186  lists docs/e/f0.go but not docs/e/f0_test.go: changing a file usually changes its tests
+  T187  moved from wave 43 to wave 48: shares docs/f2.go with T175; cmd/ with T162, T182, T161; docs/f2.go with T114; cmd/ with T178
+  T187  lists docs/f2.go but not docs/f2_test.go: changing a file usually changes its tests
+  T188  moved from wave 20 to wave 35: shares pkg/c/ with T18; web/d/ with T165; pkg/c/ with T129, T93, T148; pkg/ with T66, T77; pkg/c/ with T101, T42, T183; web/d/ with T103; pkg/c/ with T120, T177, T87; pkg/ with T191, T51; pkg/c/ with T112, T110, T147
+  T189  moved from wave 21 to wave 22: shares docs/e/ with T45
+  T189  large task in the first milestone (M1): the thin slice should be small
+  T191  moved from wave 1 to wave 30: shares internal/ with T21, T23; pkg/e/ with T111; internal/ with T52, T136, T3; pkg/e/ with T113; internal/ with T56; web/f0.go with T11; internal/ with T63; web/f0.go with T12, T4; internal/ with T16, T140, T13; pkg/e/ with T15; internal/ with T31, T86; web/f0.go with T47; internal/ with T95, T29, T39, T146, T30; web/f0.go with T74; internal/ with T60; pkg/e/ with T75; web/f0.go with T44; internal/ with T10; web/f0.go with T36; internal/ with T40, T130; pkg/e/ with T19; internal/ with T104; web/f0.go with T46; internal/ with T119; pkg/e/ with T85; internal/ with T71, T35, T53, T124; pkg/e/ with T18, T129, T93; internal/ with T57; pkg/e/ with T148; internal/ with T66, T42; pkg/e/ with T183; internal/ with T92; web/f0.go with T120; internal/ with T153, T127, T177; pkg/e/ with T87
+  T191  lists web/f0.go but not web/f0_test.go: changing a file usually changes its tests
+  T192  moved from wave 24 to wave 36: shares internal/b/ with T66; pkg/c/ with T101; internal/b/ with T42; pkg/c/ with T183, T120, T177, T87; internal/b/ with T84, T191, T51; pkg/c/ with T112, T110; internal/b/ with T65; pkg/c/ with T147, T188
+  T193  moved from wave 18 to wave 35: shares docs/c/ with T123, T164, T121, T45, T59, T107, T155, T42, T183, T153, T127, T87, T138, T179, T100, T106, T159
+  T194  moved from wave 1 to wave 5: shares internal/ with T21, T23, T52, T136, T3, T56, T63
+  T195  moved from wave 40 to wave 41: shares pkg/ with T27
+  T196  moved from wave 46 to wave 49: shares web/a/f3.go with T161; internal/d/ with T114, T178; cmd/f/ with T187
+  T196  lists web/a/f3.go but not web/a/f3_test.go: changing a file usually changes its tests
+  T197  moved from wave 18 to wave 19: shares docs/a/ with T123
+  T198  lists web/f1.go but not web/f1_test.go: changing a file usually changes its tests
+  T198  large task in the first milestone (M1): the thin slice should be small
+  T199  moved from wave 11 to wave 14: shares web/f0.go with T44, T10, T36
+  T199  lists web/f0.go but not web/f0_test.go: changing a file usually changes its tests
+  T200  lists web/f/f0.go but not web/f/f0_test.go: changing a file usually changes its tests

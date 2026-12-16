@@ -1,0 +1,117 @@
+{
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_d3a590cad42d",
+  "plan": "Ties",
+  "critical_path": [
+    "R",
+    "E"
+  ],
+  "waves": [
+    [
+      "R",
+      "Q",
+      "S"
+    ],
+    [
+      "E"
+    ]
+  ],
+  "warnings": [],
+  "tasks": [
+    {
+      "id": "Q",
+      "fingerprint": "tk_8245e3b036d0",
+      "title": "t Q",
+      "instructions": "do Q",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "q/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 1,
+      "priority": 3,
+      "on_critical_path": false
+    },
+    {
+      "id": "R",
+      "fingerprint": "tk_20d1980d411e",
+      "title": "t R",
+      "instructions": "do R",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "r/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [
+        "E"
+      ],
+      "leads_to": [
+        "E"
+      ],
+      "wave": 1,
+      "priority": 1,
+      "on_critical_path": true
+    },
+    {
+      "id": "E",
+      "fingerprint": "tk_ef59b7df9fa0",
+      "title": "t E",
+      "instructions": "do E",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "e/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "R"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 2,
+      "priority": 2,
+      "on_critical_path": true
+    },
+    {
+      "id": "S",
+      "fingerprint": "tk_841a67dc3840",
+      "title": "t S",
+      "instructions": "do S",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "s/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 1,
+      "priority": 4,
+      "on_critical_path": false
+    }
+  ]
+}

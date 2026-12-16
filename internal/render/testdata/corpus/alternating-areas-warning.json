@@ -1,0 +1,118 @@
+{
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_e7269067a607",
+  "plan": "Alternating areas",
+  "critical_path": [
+    "A",
+    "C"
+  ],
+  "waves": [
+    [
+      "A",
+      "B",
+      "D"
+    ],
+    [
+      "C"
+    ]
+  ],
+  "warnings": [
+    {
+      "task": "C",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 2: shares x/ with A; y/ with B; x/ with D"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "A",
+      "fingerprint": "tk_47d2e14f97d7",
+      "title": "t A",
+      "instructions": "do A",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "x/a"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 1,
+      "priority": 1,
+      "on_critical_path": true
+    },
+    {
+      "id": "B",
+      "fingerprint": "tk_e63236cf8d6e",
+      "title": "t B",
+      "instructions": "do B",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "y/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 1,
+      "priority": 2,
+      "on_critical_path": false
+    },
+    {
+      "id": "D",
+      "fingerprint": "tk_1720506d48c8",
+      "title": "t D",
+      "instructions": "do D",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "x/b"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 1,
+      "priority": 3,
+      "on_critical_path": false
+    },
+    {
+      "id": "C",
+      "fingerprint": "tk_d4413c76c9e0",
+      "title": "t C",
+      "instructions": "do C",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "x/",
+        "y/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 2,
+      "priority": 4,
+      "on_critical_path": true
+    }
+  ]
+}

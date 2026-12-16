@@ -1,0 +1,11 @@
+{
+  "ok": false,
+  "errors": [
+    {
+      "task": "A",
+      "field": "area",
+      "problem": "bad area path \" /etc\": use a path relative to the repo's root, without a leading /"
+    }
+  ],
+  "warnings": []
+}

@@ -1,0 +1,11 @@
+{
+  "ok": false,
+  "errors": [
+    {
+      "task": "a",
+      "field": "id",
+      "problem": "duplicate id: same as A apart from case"
+    }
+  ],
+  "warnings": []
+}

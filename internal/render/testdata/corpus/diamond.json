@@ -1,0 +1,142 @@
+{
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_be1acd55a7b2",
+  "plan": "Diamond",
+  "critical_path": [
+    "A",
+    "C",
+    "D"
+  ],
+  "waves": [
+    [
+      "A"
+    ],
+    [
+      "C",
+      "B"
+    ],
+    [
+      "D"
+    ]
+  ],
+  "warnings": [
+    {
+      "task": "C",
+      "field": "effort",
+      "problem": "large task in the first milestone (M1): the thin slice should be small"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "A",
+      "fingerprint": "tk_44b77e4c1703",
+      "title": "t A",
+      "instructions": "do A",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "a/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [
+        "B",
+        "C"
+      ],
+      "leads_to": [
+        "B",
+        "C",
+        "D"
+      ],
+      "wave": 1,
+      "priority": 1,
+      "on_critical_path": true
+    },
+    {
+      "id": "B",
+      "fingerprint": "tk_a650841315a2",
+      "title": "t B",
+      "instructions": "do B",
+      "milestone": "M1",
+      "effort": "M",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "b/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "A"
+      ],
+      "blocks": [
+        "D"
+      ],
+      "leads_to": [
+        "D"
+      ],
+      "wave": 2,
+      "priority": 3,
+      "on_critical_path": false
+    },
+    {
+      "id": "C",
+      "fingerprint": "tk_deb85a713634",
+      "title": "t C",
+      "instructions": "do C",
+      "milestone": "M1",
+      "effort": "L",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "c/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "A"
+      ],
+      "blocks": [
+        "D"
+      ],
+      "leads_to": [
+        "D"
+      ],
+      "wave": 2,
+      "priority": 2,
+      "on_critical_path": true
+    },
+    {
+      "id": "D",
+      "fingerprint": "tk_91a80ed90240",
+      "title": "t D",
+      "instructions": "do D",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "d/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [
+        "B",
+        "C"
+      ],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 3,
+      "priority": 4,
+      "on_critical_path": true
+    }
+  ]
+}

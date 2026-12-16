@@ -1,0 +1,11 @@
+{
+  "ok": false,
+  "errors": [
+    {
+      "task": "A",
+      "field": "area",
+      "problem": "needs at least one path the task will change, and no empty ones"
+    }
+  ],
+  "warnings": []
+}

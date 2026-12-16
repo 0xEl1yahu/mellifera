@@ -1,0 +1,18 @@
+One area
+4 tasks in 4 waves. Critical path: A → C → B → D
+Waves show what can run side by side. During the run, each task starts as soon
+as what it needs has passed, so some may start earlier.
+
+WAVE  TASK  TITLE  MILESTONE  EFFORT  INTELLIGENCE  NEEDS
+1     A     t A    M1         S       low           –
+2     C     t C    M1         L       low           A
+3     B     t B    M1         M       low           –
+4     D     t D    M1         S       low           –
+
+Milestones
+  M1  milestone M1
+
+Warnings
+  B  moved from wave 1 to wave 3: shares src/ with A, C
+  C  large task in the first milestone (M1): the thin slice should be small
+  D  moved from wave 1 to wave 4: shares src/ with A, C, B

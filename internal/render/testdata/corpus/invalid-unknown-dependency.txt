@@ -1,0 +1,11 @@
+{
+  "ok": false,
+  "errors": [
+    {
+      "task": "A",
+      "field": "depends_on",
+      "problem": "unknown task Z"
+    }
+  ],
+  "warnings": []
+}

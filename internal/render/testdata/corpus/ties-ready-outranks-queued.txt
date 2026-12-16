@@ -1,0 +1,13 @@
+Ties
+4 tasks in 2 waves. Critical path: R → E
+Waves show what can run side by side. During the run, each task starts as soon
+as what it needs has passed, so some may start earlier.
+
+WAVE  TASK  TITLE  MILESTONE  EFFORT  INTELLIGENCE  NEEDS
+1     R     t R    M1         S       low           –
+1     Q     t Q    M1         S       low           –
+1     S     t S    M1         S       low           –
+2     E     t E    M1         S       low           R
+
+Milestones
+  M1  milestone M1

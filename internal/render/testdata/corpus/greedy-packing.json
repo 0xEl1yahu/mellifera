@@ -1,0 +1,127 @@
+{
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_de109d1fc97c",
+  "plan": "Greedy packing",
+  "critical_path": [
+    "A",
+    "B",
+    "C"
+  ],
+  "waves": [
+    [
+      "A",
+      "D"
+    ],
+    [
+      "B"
+    ],
+    [
+      "C"
+    ]
+  ],
+  "warnings": [
+    {
+      "task": "B",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 2: shares x/ with A"
+    },
+    {
+      "task": "C",
+      "field": "area",
+      "problem": "moved from wave 1 to wave 3: shares z/ with D; y/ with B"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "A",
+      "fingerprint": "tk_68f93d3ff993",
+      "title": "t A",
+      "instructions": "do A",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "x/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 1,
+      "priority": 1,
+      "on_critical_path": true
+    },
+    {
+      "id": "D",
+      "fingerprint": "tk_2dc149f08485",
+      "title": "t D",
+      "instructions": "do D",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "z/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 1,
+      "priority": 2,
+      "on_critical_path": false
+    },
+    {
+      "id": "B",
+      "fingerprint": "tk_af34e6f4c04b",
+      "title": "t B",
+      "instructions": "do B",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "x/",
+        "y/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 2,
+      "priority": 3,
+      "on_critical_path": true
+    },
+    {
+      "id": "C",
+      "fingerprint": "tk_7330ea7de678",
+      "title": "t C",
+      "instructions": "do C",
+      "milestone": "M1",
+      "effort": "S",
+      "intelligence": "low",
+      "creates": [],
+      "area": [
+        "y/",
+        "z/"
+      ],
+      "done_when": [
+        "true"
+      ],
+      "depends_on": [],
+      "blocks": [],
+      "leads_to": [],
+      "wave": 3,
+      "priority": 4,
+      "on_critical_path": true
+    }
+  ]
+}
