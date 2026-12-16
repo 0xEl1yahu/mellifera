@@ -48,6 +48,7 @@ const (
 	ErrorTypeNoAttemptsLeft      ErrorType = "no-attempts-left"
 	ErrorTypePlanChanged         ErrorType = "plan-changed"
 	ErrorTypeAreaInOtherRun      ErrorType = "area-in-other-run"
+	ErrorTypeAreaInUse           ErrorType = "area-in-use"
 	ErrorTypeRunBranchCheckedOut ErrorType = "run-branch-checked-out"
 	// land landed but couldn't clean up (WARN), and a claim forced away (INFO).
 	ErrorTypeCleanupFailed ErrorType = "cleanup-failed"
@@ -75,6 +76,7 @@ var logTypes = map[ErrorType]Severity{
 	ErrorTypeNoAttemptsLeft:      SeverityWarn,
 	ErrorTypePlanChanged:         SeverityWarn,
 	ErrorTypeAreaInOtherRun:      SeverityWarn,
+	ErrorTypeAreaInUse:           SeverityWarn,
 	ErrorTypeRunBranchCheckedOut: SeverityWarn,
 	ErrorTypeCleanupFailed:       SeverityWarn,
 	ErrorTypeCrashed:             SeverityError,

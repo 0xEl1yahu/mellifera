@@ -23,6 +23,9 @@ var (
 	// ErrAreaInOtherRun means another run of the repo has a running task
 	// whose area overlaps this task's. The error is an *AreaInOtherRunError.
 	ErrAreaInOtherRun = errors.New("area is in use by another run")
+	// ErrAreaInUse means a task already running in this run has an area that
+	// overlaps this task's. The error is an *AreaInUseError.
+	ErrAreaInUse = errors.New("area is in use by a running task in this run")
 	// ErrNoCommits means the repo has no commit to branch from.
 	ErrNoCommits = errors.New("repository has no commits")
 )
@@ -77,6 +80,22 @@ func (e *AreaInOtherRunError) Error() string {
 
 func (e *AreaInOtherRunError) Is(target error) bool { return target == ErrAreaInOtherRun }
 
+// AreaInUseError names the running task of this run and the area they share.
+type AreaInUseError struct {
+	Task   string // the task being started
+	Other  string // the running task
+	Shared string // a path of the task's area that overlaps the other's
+}
+
+func (e *AreaInUseError) Error() string {
+	if e.Shared == "" {
+		return fmt.Sprintf("task %q: %q is still running in this run and its area is not recorded, so it may overlap", e.Task, e.Other)
+	}
+	return fmt.Sprintf("task %q: its area overlaps %q, which is still running in this run (%s)", e.Task, e.Other, e.Shared)
+}
+
+func (e *AreaInUseError) Is(target error) bool { return target == ErrAreaInUse }
+
 // hexID encodes a task ID for use in a ref, branch or folder name.
 func hexID(id string) string { return hex.EncodeToString([]byte(id)) }
 
@@ -118,6 +137,7 @@ var refusalTypes = []struct {
 	{ErrNoAttemptsLeft, ErrorTypeNoAttemptsLeft},
 	{ErrPlanChanged, ErrorTypePlanChanged},
 	{ErrAreaInOtherRun, ErrorTypeAreaInOtherRun},
+	{ErrAreaInUse, ErrorTypeAreaInUse},
 }
 
 // logRefusal writes the WARN record for a refusal and returns the refusal.
@@ -220,6 +240,14 @@ func Start(repo, run string, p *graph.Plan, id string, who Who) (worktree string
 		}
 	}
 
+	if err := sameRunHolding(repo, run, p, task); err != nil {
+		var ue *AreaInUseError
+		if errors.As(err, &ue) {
+			return "", refuse(err)
+		}
+		return "", err
+	}
+
 	if err := otherRunHolding(repo, run, task); err != nil {
 		var oe *AreaInOtherRunError
 		if errors.As(err, &oe) {
@@ -289,6 +317,50 @@ func Start(repo, run string, p *graph.Plan, id string, who Who) (worktree string
 		return "", dropClaim(repo, run, id, err)
 	}
 	return worktree, nil
+}
+
+// sameRunHolding returns an *AreaInUseError for the first other task of this
+// run that is still running and whose area overlaps the task's. The area
+// recorded on the claim is compared; a claim with none falls back to the
+// plan's area for that task.
+func sameRunHolding(repo, run string, p *graph.Plan, task *graph.Planned) error {
+	for i := range p.Tasks {
+		other := &p.Tasks[i]
+		if other.ID == task.ID {
+			continue
+		}
+		h, err := History(repo, run, other.ID)
+		if err != nil {
+			return err
+		}
+		if len(h) == 0 || h[len(h)-1].State != StateClaimed {
+			continue
+		}
+		area := splitArea(h[len(h)-1].Area)
+		if len(area) == 0 {
+			area = other.Area
+		}
+		if shared, ok := sharedPath(task.Area, area); ok {
+			return &AreaInUseError{Task: task.ID, Other: other.ID, Shared: shared}
+		}
+	}
+	return nil
+}
+
+// sharedPath finds the first path of a that overlaps one of b, by the same
+// rule as areasOverlap.
+func sharedPath(a, b []string) (string, bool) {
+	for _, p := range a {
+		if graph.InArea(p, b) {
+			return p, true
+		}
+	}
+	for _, p := range b {
+		if graph.InArea(p, a) {
+			return p, true
+		}
+	}
+	return "", false
 }
 
 // otherRunHolding looks at the claims of the repo's other runs (never the
