@@ -4,7 +4,7 @@ compute_test.go and views_test.go), so no behaviour lost its test. The
 corpus goldens already cover whole plans; these are the small cases.
 
 Run from the repo root:
-    python3 -I -B -m unittest discover -s internal/graph/py -p 'test_*.py'
+    python3 -I -B -m unittest discover -s internal/graph/py/tests -t internal/graph/py
 """
 
 import json
