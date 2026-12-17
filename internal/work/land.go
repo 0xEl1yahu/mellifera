@@ -1,6 +1,7 @@
 package work
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"os/exec"
@@ -20,8 +21,8 @@ var (
 	// ErrAlreadyLanded means the task has landed already: another land of
 	// it, perhaps at the same time, got there first.
 	ErrAlreadyLanded = errors.New("task has already landed")
-	// ErrLandRunning means another land of the same task is running now.
-	ErrLandRunning = errors.New("a land of this task is already running")
+	// ErrLandRunning means a landing lock is held or its owner changed.
+	ErrLandRunning = errors.New("landing is already running")
 	// ErrOutsideArea means the task changed files outside its area. The
 	// error is an *OutsideAreaError listing them.
 	ErrOutsideArea = errors.New("changed files outside the task's area")
@@ -138,6 +139,19 @@ func Land(repo, run string, p *graph.Plan, id string, who Who) error {
 		return refuse(&DirtyAreaError{Task: id, Files: files})
 	}
 
+	// Take the run's integration slot before touching the task worktree.
+	// Other tasks can keep working while this merge and its checks run.
+	runLock := runLandingRef(run)
+	token, err := takeLandingRef(repo, runLock, id)
+	if err != nil {
+		return refuse(fmt.Errorf("run %q: %w", run, err))
+	}
+	defer func() {
+		if token != "" {
+			_, _ = Git(repo, "update-ref", "-d", runLock, token)
+		}
+	}()
+
 	wt := claim.Worktree
 	branch := "refs/heads/" + claim.Branch
 	runRef := "refs/heads/mellifera-work/" + run + "/run"
@@ -147,7 +161,7 @@ func Land(repo, run string, p *graph.Plan, id string, who Who) error {
 	// also moves the run's branch in the same transaction.
 	publish := func(record, merge, base string) error {
 		for stuck := 0; ; {
-			txn := "start\nverify " + planRef(run)
+			txn := "start\nverify " + runLock + " " + token + "\nverify " + planRef(run)
 			if approval != "" {
 				txn += " " + approval
 			}
@@ -158,6 +172,12 @@ func Land(repo, run string, p *graph.Plan, id string, who Who) error {
 			_, err := GitWith(repo, nil, txn+"prepare\ncommit\n", "update-ref", "--stdin")
 			if err == nil {
 				return nil
+			}
+
+			if now, rerr := refTip(repo, runLock); rerr != nil {
+				return errors.Join(err, rerr)
+			} else if now != token {
+				return fmt.Errorf("%w: integration for run %q was interrupted", ErrLandRunning, run)
 			}
 			if now, rerr := refTip(repo, cref); rerr != nil {
 				return errors.Join(err, rerr)
@@ -200,7 +220,7 @@ func Land(repo, run string, p *graph.Plan, id string, who Who) error {
 		if err == nil {
 			err = publish(record, "", "")
 		}
-		if errors.Is(err, ErrPlanChanged) {
+		if errors.Is(err, ErrPlanChanged) || errors.Is(err, ErrLandRunning) {
 			return refuse(err)
 		}
 		if err != nil {
@@ -280,7 +300,7 @@ func Land(repo, run string, p *graph.Plan, id string, who Who) error {
 	e := claim
 	e.State = StateLanded
 
-	// 3 to 5, again from 3 whenever another land moved the run's branch.
+	// 3 to 5, again from 3 if another writer moved the run's branch.
 	for {
 		merge, tip, steps, refusal, err := mergeAndCheck(repo, wt+"-land", runRef, branch, task)
 		if rerr := recordSteps(repo, run, id, claim.Attempt, agent, steps); rerr != nil {
@@ -312,6 +332,11 @@ func Land(repo, run string, p *graph.Plan, id string, who Who) error {
 			return refuse(err)
 		}
 		break
+	}
+
+	// The checked merge is published. Cleanup touches only this task.
+	if _, err := Git(repo, "update-ref", "-d", runLock, token); err == nil {
+		token = ""
 	}
 
 	// 6. Remove the worktree and the task's branch. Landed is recorded, so a cleanup problem can't undo it: it is a WARN
@@ -449,17 +474,47 @@ func mergeAndCheck(repo, tmp, runRef, branch string, task *graph.Planned) (merge
 // ErrLandRunning means somebody holds it. unlock removes it.
 func takeLandingLock(repo, run, id string) (unlock func(), err error) {
 	lock := "refs/mellifera-landing/" + run + "/" + hexID(id)
-	empty, err := Git(repo, "mktree") // any object will do: the empty tree
+	token, err := takeLandingRef(repo, lock, id)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := Git(repo, "update-ref", lock, empty, ""); err != nil {
-		if _, rerr := Git(repo, "rev-parse", "--verify", "-q", lock); rerr == nil {
-			return nil, fmt.Errorf("%w: %q", ErrLandRunning, id)
-		}
-		return nil, err
+	return func() { _, _ = Git(repo, "update-ref", "-d", lock, token) }, nil
+}
+
+func runLandingRef(run string) string {
+	return "refs/mellifera-landing/" + run + "/_run"
+}
+
+// The same lock can be removed and acquired again. A unique token lets the
+// old owner verify and release only its own acquisition.
+func newLandingToken(repo, task string) (string, error) {
+	return GitWith(repo, nil, hexID(task)+"\n"+rand.Text(), "hash-object", "-w", "--stdin")
+}
+
+func takeLandingRef(repo, ref, task string) (string, error) {
+	token, err := newLandingToken(repo, task)
+	if err != nil {
+		return "", err
 	}
-	return func() { _, _ = Git(repo, "update-ref", "-d", lock) }, nil
+	for try := 0; ; try++ {
+		_, err := Git(repo, "update-ref", ref, token, "")
+		if err == nil {
+			return token, nil
+		}
+		v, readErr := refTip(repo, ref)
+		if readErr != nil {
+			return "", errors.Join(err, readErr)
+		}
+		if v != "" {
+			return "", fmt.Errorf("%w: %q", ErrLandRunning, task)
+		}
+		// An updating process may hold Git's own ref lock before its
+		// update is visible. Retry briefly as for other ref transactions.
+		if try == 4 {
+			return "", err
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 // agentAttrs are a land record's attributes: its error.type and who landed,
