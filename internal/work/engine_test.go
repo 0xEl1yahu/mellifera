@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -209,8 +208,9 @@ func TestEvaluateMatchesGoldens(t *testing.T) {
 	}
 }
 
-// AnalyzeEvaluate's plan is Analyze's, and its answer is Evaluate's.
-func TestAnalyzeEvaluateMatchesBoth(t *testing.T) {
+// Lean evaluation keeps Analyze's ranking and uses the first failed task in
+// dependency order that reaches a pending task.
+func TestEvaluateRankAndFailureOrder(t *testing.T) {
 	for name, g := range corpusPlans(t) {
 		if len(g.Tasks) > 500 {
 			continue
@@ -220,20 +220,29 @@ func TestAnalyzeEvaluateMatchesBoth(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			wantRanked := make([]string, len(p.Tasks))
+			for _, task := range p.Tasks {
+				wantRanked[task.Priority-1] = task.ID
+			}
 			for i, st := range snapshots(p, int64(len(name)), 2) {
-				wantRun, wantSkip, wantDone, wantAbove, err := Evaluate(p, st)
-				if err != nil {
-					t.Fatal(err)
+				wantAbove := map[string]string{}
+				for _, task := range p.Tasks {
+					if st[task.ID] != graph.StatusFailed {
+						continue
+					}
+					for _, id := range task.LeadsTo {
+						if st[id] == graph.StatusPending && wantAbove[id] == "" {
+							wantAbove[id] = task.ID
+						}
+					}
 				}
-				got, run, skip, done, above, err := AnalyzeEvaluate(g, st)
+				got, err := evaluate(g, st)
 				if err != nil {
 					t.Fatalf("snapshot %d: %v", i, err)
 				}
-				if !reflect.DeepEqual(got, p) {
-					t.Errorf("snapshot %d: plan differs from Analyze's", i)
-				}
-				if !slices.Equal(run, wantRun) || !slices.Equal(skip, wantSkip) || done != wantDone || !maps.Equal(above, wantAbove) {
-					t.Errorf("snapshot %d: %v %v %v %v, want %v %v %v %v", i, run, skip, done, above, wantRun, wantSkip, wantDone, wantAbove)
+				if !slices.Equal(got.Ranked, wantRanked) || !maps.Equal(got.FailedAbove, wantAbove) {
+					t.Errorf("snapshot %d: ranked %v, failed above %v; want %v, %v",
+						i, got.Ranked, got.FailedAbove, wantRanked, wantAbove)
 				}
 			}
 		})
@@ -297,6 +306,9 @@ func TestEngineFailures(t *testing.T) {
 		{name: "missing field", body: edit(`,"on_critical_path":true`, ``), want: ErrEngineProtocol},
 		{name: "unknown id", body: edit(`"order":\["A","B"\]`, `"order":["A","Z"]`), want: ErrEngineProtocol},
 		{name: "duplicated id", body: edit(`"order":\["A","B"\]`, `"order":["A","A"]`), want: ErrEngineProtocol},
+		{name: "missing ranking", evaluate: true, body: edit(`"ranked":\["A","B"\],`, ``), want: ErrEngineProtocol},
+		{name: "incomplete ranking", evaluate: true, body: edit(`"ranked":\["A","B"\]`, `"ranked":["A"]`), want: ErrEngineProtocol},
+		{name: "duplicated ranked id", evaluate: true, body: edit(`"ranked":\["A","B"\]`, `"ranked":["A","A"]`), want: ErrEngineProtocol},
 		{name: "run and skip overlap", evaluate: true, body: edit(`"skip":\[\]`, `"skip":["A"]`), want: ErrEngineProtocol},
 	}
 	g := smallPlan(t)
