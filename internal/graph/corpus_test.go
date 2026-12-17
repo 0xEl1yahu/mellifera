@@ -193,8 +193,8 @@ func TestCorpus(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Load: %v", err)
 			}
-			if _, err := Compute(g); err != nil {
-				t.Fatalf("Compute: %v", err)
+			if _, err := Identify(g); err != nil {
+				t.Fatalf("Identify: %v", err)
 			}
 		})
 	}

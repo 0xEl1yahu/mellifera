@@ -84,16 +84,16 @@ func TestAttemptsAgreeOnUnknownValues(t *testing.T) {
 	if err != nil || st["a"] != graph.StatusFailed {
 		t.Errorf("Statuses: a = %v, %v; want failed", st["a"], err)
 	}
-	_, _, acts, err := NextActions(repo, testRun, p)
+	n, err := NextActions(repo, testRun, p)
 	if err != nil {
 		t.Fatal(err)
 	}
 	do := map[string]Do{}
-	for _, a := range acts {
+	for _, a := range n.Actions {
 		do[a.Task] = a.Do
 	}
 	if do["a"] != DoGiveUp || do["b"] != DoSkip {
-		t.Errorf("actions = %+v, want a give-up and b skip", acts)
+		t.Errorf("actions = %+v, want a give-up and b skip", n.Actions)
 	}
 	l, err := RunLog(repo, testRun, p)
 	if err != nil {

@@ -2,6 +2,7 @@ package work
 
 import (
 	"errors"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -147,6 +148,10 @@ func TestGitUnsafeRepo(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1") // git's own switch for this case
+	// A machine-wide safe.directory (CI runners set one) would trust every
+	// repo and hide the check, so read no global or system config.
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	_, err := Git(repo, "status")
 	if !errors.Is(err, ErrUnsafeRepo) || errors.Is(err, ErrNotRepo) {
 		t.Errorf("err = %v; want ErrUnsafeRepo, not ErrNotRepo", err)

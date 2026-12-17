@@ -58,20 +58,41 @@ func sampleReportLog() *work.Log {
 	}
 }
 
+// skips is what the caller hands the renderer: the tasks that won't run and
+// the failed task above each, from work.Evaluate as the commands get them.
+func skips(t *testing.T, p *graph.Plan, l *work.Log) ([]string, map[string]string) {
+	t.Helper()
+	st := map[string]graph.TaskStatus{}
+	for _, task := range l.Tasks {
+		st[task.Task] = task.Status
+	}
+	_, skip, _, because, err := work.Evaluate(p, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return skip, because
+}
+
 func TestReport(t *testing.T) {
 	input := read(t, "testdata/input.json")
 	tests := []struct {
 		name   string
-		render func(*bytes.Buffer, *work.Log, *graph.Plan) error
+		render func(*bytes.Buffer, *work.Log, *graph.Plan, []string, map[string]string) error
 		golden string
 	}{
-		{"json", func(b *bytes.Buffer, l *work.Log, p *graph.Plan) error { return Report(b, l, p) }, "testdata/report.json"},
-		{"text", func(b *bytes.Buffer, l *work.Log, p *graph.Plan) error { return ReportText(b, l, p) }, "testdata/report.txt"},
+		{"json", func(b *bytes.Buffer, l *work.Log, p *graph.Plan, skip []string, because map[string]string) error {
+			return Report(b, l, p, skip, because)
+		}, "testdata/report.json"},
+		{"text", func(b *bytes.Buffer, l *work.Log, p *graph.Plan, skip []string, because map[string]string) error {
+			return ReportText(b, l, p, skip, because)
+		}, "testdata/report.txt"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var b bytes.Buffer
-			if err := tt.render(&b, sampleReportLog(), plan(t, input)); err != nil {
+			l, p := sampleReportLog(), plan(t, input)
+			skip, because := skips(t, p, l)
+			if err := tt.render(&b, l, p, skip, because); err != nil {
 				t.Fatal(err)
 			}
 			if want := read(t, tt.golden); b.String() != want {
@@ -137,7 +158,9 @@ func TestReportSections(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := buildReport(&work.Log{Run: "r", Tasks: tt.tasks}, plan(t, input))
+			l, p := &work.Log{Run: "r", Tasks: tt.tasks}, plan(t, input)
+			skip, because := skips(t, p, l)
+			r := buildReport(l, p, skip, because)
 			ids := func(n int, id func(int) string) []string {
 				var out []string
 				for i := 0; i < n; i++ {
@@ -167,7 +190,7 @@ func TestReportSections(t *testing.T) {
 func TestReportEmpty(t *testing.T) {
 	p := plan(t, read(t, "testdata/input.json"))
 	var b bytes.Buffer
-	if err := Report(&b, &work.Log{Run: "r"}, p); err != nil {
+	if err := Report(&b, &work.Log{Run: "r"}, p, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{`"built": []`, `"checks_passed": []`, `"failed": []`, `"skipped": []`} {
@@ -179,7 +202,7 @@ func TestReportEmpty(t *testing.T) {
 		t.Errorf("JSON has anomalies though there are none:\n%s", b.String())
 	}
 	b.Reset()
-	if err := ReportText(&b, &work.Log{Run: "r"}, p); err != nil {
+	if err := ReportText(&b, &work.Log{Run: "r"}, p, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Count(b.String(), "none") != 4 {
@@ -199,10 +222,10 @@ func TestReportErrorCut(t *testing.T) {
 			l := sampleReportLog()
 			l.Tasks[1].Attempts[1].Error = longError(tt.lines)
 			var text, js bytes.Buffer
-			if err := ReportText(&text, l, p); err != nil {
+			if err := ReportText(&text, l, p, nil, nil); err != nil {
 				t.Fatal(err)
 			}
-			if err := Report(&js, l, p); err != nil {
+			if err := Report(&js, l, p, nil, nil); err != nil {
 				t.Fatal(err)
 			}
 			out := text.String()
@@ -228,7 +251,7 @@ func TestReportTextKeepsControlCodesOut(t *testing.T) {
 	l.Tasks[1].Attempts[0].Error = "boom\x1b[31m\r\nsecond\tline"
 	l.Tasks[0].Attempts[0].Steps[1].Command = "go\x07 test"
 	var b bytes.Buffer
-	if err := ReportText(&b, l, plan(t, read(t, "testdata/input.json"))); err != nil {
+	if err := ReportText(&b, l, plan(t, read(t, "testdata/input.json")), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, r := range b.String() {

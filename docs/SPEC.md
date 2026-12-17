@@ -217,9 +217,11 @@ so the caller passes the statuses every time.
 A task is runnable when it hasn't started, every task it depends on has
 passed, and its `area` overlaps neither a running task nor a more important
 task already in `run`. Overlap is the same test as for `waves`: one path equal
-to, or a prefix of, the other. A task that isn't runnable and isn't skipped is
-waiting. `done` is `graph.Done`'s rule: nothing running and nothing runnable. It is about what's left to schedule, not whether the work is
-right: Mellifera still never decides that.
+to, or a prefix of, the other. A task downstream of a failed task is skipped
+and never runnable, even if everything it depends on has passed. A task that
+isn't runnable and isn't skipped is waiting. `done` is true when nothing is
+running and nothing is runnable. It is about what's left to schedule, not
+whether the work is right: Mellifera still never decides that.
 
 Exit codes are the same as for `plan`: 0 for valid input, 1 for invalid input
 (with `ok: false` and the errors, as in `plan`). An ID that isn't in the plan,
@@ -710,8 +712,13 @@ Found while slice 7 ran through Mellifera's own worktrees. Both are fixed:
 
 - `cmd/mellifera` is thin: it reads the arguments and input, calls the steps
   below, and writes the output. No logic lives here.
-- `internal/graph` is the core: `Load` parses and validates; `Compute` derives
-  everything in the table above, and the rule for what `next` starts.
+- `internal/graph` is the core: `Load` parses and validates, checks for cycles,
+  and fixes identity; it does the area matching `start` and `land` use. It also
+  holds the embedded Python worker (`py/mellifera_graph.py`), which computes
+  everything in the table above and `next`'s `run`, `skip` and `done`. The
+  binary carries the worker and runs it with `python3` 3.13 or newer (or the
+  interpreter named by `MELLIFERA_GRAPH_PYTHON`). Go no longer has its own
+  scoring. Any engine failure, including a Python that is too old, exits 2.
 - `internal/render` holds the output JSON shapes (for `plan` and `next`) and the
   `--text` table.
 - `internal/work` holds everything that touches the repo: claims, worktrees,

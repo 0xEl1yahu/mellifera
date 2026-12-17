@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -496,5 +499,160 @@ func TestBuildName(t *testing.T) {
 	got := strings.TrimSpace(stdout.String())
 	if !strings.HasPrefix(got, "mellifera "+version+"+") || work.Build != strings.TrimPrefix(got, "mellifera ") {
 		t.Errorf("version = %q, work.Build = %q; want mellifera %s+<commit or unknown>, the same in both", got, work.Build, version)
+	}
+}
+
+// An engine that can't run is exit 2 with one stderr line, never a quiet
+// fall back to scoring in Go. next and report ask the engine too.
+func TestEngineErrorExits2(t *testing.T) {
+	t.Setenv(work.EnginePythonEnv, filepath.Join(t.TempDir(), "no-such-python"))
+	tests := []struct {
+		name  string
+		args  []string
+		stdin string
+	}{
+		{"plan", []string{"plan", "-"}, good},
+		{"plan as text", []string{"plan", "-", "--text"}, good},
+		{"next", []string{"next", "-"}, good},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if code := run(tt.args, strings.NewReader(tt.stdin), &stdout, &stderr); code != 2 {
+				t.Errorf("exit code = %d, want 2", code)
+			}
+			if stdout.Len() != 0 {
+				t.Errorf("stdout = %q, want nothing", stdout.String())
+			}
+			errText := strings.TrimSuffix(stderr.String(), "\n")
+			if strings.Contains(errText, "\n") || !strings.Contains(errText, "no-such-python") ||
+				!strings.Contains(errText, work.ErrEngineMissing.Error()) {
+				t.Errorf("stderr = %q, want one line naming the interpreter and the reason", stderr.String())
+			}
+		})
+	}
+}
+
+// Go's graph scoring is gone: the engine does it. Nothing, tests included,
+// may define or use Compute, Ready, NotRun, Done or FailedAbove from the
+// graph package again. It reads the code, not the comments.
+func TestNoRuntimeGoScoring(t *testing.T) {
+	scoring := map[string]bool{"Compute": true, "Ready": true, "NotRun": true, "Done": true, "FailedAbove": true}
+	graphDir := filepath.Join("..", "..", "internal", "graph")
+	fset := token.NewFileSet()
+	var checked int
+	for _, root := range []string{"..", filepath.Join("..", "..", "internal")} {
+		err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
+				return err
+			}
+			f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+			if err != nil {
+				return err
+			}
+			checked++
+			inGraph := filepath.Dir(path) == graphDir
+			ast.Inspect(f, func(n ast.Node) bool {
+				var name string
+				switch n := n.(type) {
+				case *ast.SelectorExpr: // graph.Compute, from another package
+					if x, ok := n.X.(*ast.Ident); ok && x.Name == "graph" && scoring[n.Sel.Name] {
+						name = "graph." + n.Sel.Name
+					}
+				case *ast.FuncDecl: // defined in package graph
+					if inGraph && n.Recv == nil && scoring[n.Name.Name] {
+						name = "func " + n.Name.Name
+					}
+				case *ast.CallExpr: // called inside package graph
+					if fn, ok := n.Fun.(*ast.Ident); ok && inGraph && scoring[fn.Name] {
+						name = fn.Name + "()"
+					}
+				}
+				if name != "" {
+					t.Errorf("%s uses Go graph scoring: %s", fset.Position(n.Pos()), name)
+				}
+				return true
+			})
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if checked < 50 {
+		t.Errorf("only %d files checked: is the walk looking in the right place?", checked)
+	}
+}
+
+// Every command that needs the graph worker starts one interpreter, no
+// matter how many answers it uses: the budget is one start per command.
+func TestEngineStartsOneInterpreter(t *testing.T) {
+	planFile := newWorkRepo(t)
+	py, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("no python3")
+	}
+	log := filepath.Join(t.TempDir(), "starts")
+	wrapper := filepath.Join(t.TempDir(), "python-counting")
+	script := "#!/bin/sh\necho start >> '" + log + "'\nexec '" + py + "' \"$@\"\n"
+	if err := os.WriteFile(wrapper, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(work.EnginePythonEnv, wrapper)
+	who := []string{"--agent", "a", "--harness", "h"}
+	var worktree string
+	tests := []struct {
+		name string
+		args []string
+		code int
+		pre  func() // runs before the command, uncounted
+	}{
+		{"plan FILE", []string{"plan", planFile}, 0, nil},
+		{"plan FILE --text", []string{"plan", planFile, "--text"}, 0, nil},
+		{"next FILE", []string{"next", planFile}, 0, nil},
+		{"next FILE with statuses", []string{"next", planFile, "--passed", "T1"}, 0, nil},
+		{"next --run", []string{"next", "--run", "r1"}, 0, nil},
+		{"start", append([]string{"start", "--run", "r1", "T1", "--provider", "p", "--model", "m"}, who...), 0, nil},
+		{"next --run with a claim", []string{"next", "--run", "r1"}, 0, nil},
+		{"brief", []string{"brief", "--run", "r1", "T1"}, 0, nil},
+		{"brief --text", []string{"brief", "--run", "r1", "T1", "--text"}, 0, nil},
+		{"log", []string{"log", "--run", "r1"}, 0, nil},
+		{"report", []string{"report", "--run", "r1"}, 0, nil},
+		{"report --text", []string{"report", "--run", "r1", "--text"}, 0, nil},
+		{"land", append([]string{"land", "--run", "r1", "T1"}, who...), 0, func() {
+			if err := os.MkdirAll(filepath.Join(worktree, "src"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(worktree, "src", "hello.txt"), []byte("hi\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"start T2", append([]string{"start", "--run", "r1", "T2", "--provider", "p", "--model", "m"}, who...), 0, nil},
+		{"release", append([]string{"release", "--run", "r1", "T2", "--reason", "released"}, who...), 0, nil},
+		{"approve", []string{"approve", "--run", "r1", "--by", "Eli"}, 0, nil},
+		{"run new", []string{"run", "new", planFile, "--harness", "h", "--provider", "p", "--model", "m"}, 0, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.pre != nil {
+				tt.pre()
+			}
+			os.Remove(log)
+			var stdout, stderr bytes.Buffer
+			if code := run(tt.args, strings.NewReader(""), &stdout, &stderr); code != tt.code {
+				t.Fatalf("exit code = %d, want %d\nstdout: %s\nstderr: %s", code, tt.code, stdout.String(), stderr.String())
+			}
+			if tt.args[0] == "start" && tt.args[3] == "T1" {
+				var out workOut
+				if err := json.Unmarshal(stdout.Bytes(), &out); err != nil {
+					t.Fatal(err)
+				}
+				worktree = out.Worktree
+			}
+			data, _ := os.ReadFile(log)
+			if n := strings.Count(string(data), "start"); n != 1 {
+				t.Errorf("%d interpreter starts, want 1", n)
+			}
+		})
 	}
 }
