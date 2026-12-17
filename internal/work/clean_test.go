@@ -194,6 +194,41 @@ func TestCleanLandingLock(t *testing.T) {
 	}
 }
 
+func TestCleanRunLandingLock(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+	wt, err := Start(repo, testRun, p, "a", who("A"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock := runLandingRef(testRun)
+	if _, err := takeLandingRef(repo, lock, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Git(repo, "worktree", "add", "--detach", wt+"-land", "HEAD"); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := Clean(repo, testRun, false); err != nil {
+		t.Fatal(err)
+	}
+	if !refExists(t, repo, lock) || gone(t, wt+"-land") {
+		t.Fatal("clean removed the run landing lock or its worktree without force")
+	}
+	if _, err := Clean(repo, testRun, true); err != nil {
+		t.Fatal(err)
+	}
+	if refExists(t, repo, lock) || !gone(t, wt+"-land") {
+		t.Fatal("force clean kept the run landing lock or its worktree")
+	}
+	recs := crashedRecords(t, repo, testRun)
+	if len(recs) != 2 || recs[1].SpanID != TaskSpanID("a") ||
+		!strings.Contains(recs[1].Body, lock) || !strings.Contains(recs[1].Body, "A") {
+		t.Fatalf("records = %+v", recs)
+	}
+}
+
 func TestCleanNoClaimWorktree(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)

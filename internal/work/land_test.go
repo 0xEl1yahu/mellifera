@@ -289,43 +289,78 @@ func TestLandPlanChanged(t *testing.T) {
 
 func TestLandRace(t *testing.T) {
 	needGit(t)
-	repo := commitRepo(t)
+	repo, signals := commitRepo(t), t.TempDir()
+	started := filepath.Join(signals, "a")
+	gate := filepath.Join(signals, "go")
+	checkedB := filepath.Join(signals, "b")
 	p := landPlan(t,
-		graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"test -f src/new.txt"}},
-		graph.Task{ID: "b", Area: []string{"lib"}, DoneWhen: []string{"test -f lib/new.txt"}},
+		graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{
+			"test -f src/new.txt && printf a >> " + started + " && while [ ! -f " + gate + " ]; do sleep 0.05; done",
+		}},
+		graph.Task{ID: "b", Area: []string{"lib"}, DoneWhen: []string{
+			"test -f lib/new.txt && printf b >> " + checkedB,
+		}},
 	)
-	for _, id := range []string{"a", "b"} {
-		wt, err := Start(repo, testRun, p, id, who("agent-"+id))
+	for _, task := range []struct{ id, dir string }{{"a", "src"}, {"b", "lib"}} {
+		wt, err := Start(repo, testRun, p, task.id, who("agent-"+task.id))
 		if err != nil {
 			t.Fatal(err)
 		}
-		dir := map[string]string{"a": "src", "b": "lib"}[id]
-		write(t, wt, dir+"/new.txt", id+"\n")
+		write(t, wt, task.dir+"/new.txt", task.id+"\n")
 	}
 
-	var wg sync.WaitGroup
-	errs := make([]error, 2)
-	for i, id := range []string{"a", "b"} {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			errs[i] = Land(repo, testRun, p, id, who("agent-"+id))
-		}()
-	}
-	wg.Wait()
-	for i, err := range errs {
-		if err != nil {
-			t.Fatalf("land %d: %v", i, err)
+	runBefore := revParse(t, repo, testRunRef)
+	bClaim := claimRef(testRun, "b")
+	bBefore := revParse(t, repo, bClaim)
+	bBranch := lastEvent(t, repo, p, "b").Branch
+	bHead := revParse(t, repo, bBranch)
+	done := make(chan error, 1)
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		done <- Land(repo, testRun, p, "a", who("agent-a"))
+	}()
+	t.Cleanup(func() {
+		if err := os.WriteFile(gate, nil, 0o644); err != nil {
+			t.Error(err)
+			return
 		}
+		<-finished
+	})
+	waitForLandingCheck(t, started, done)
+
+	if err := Land(repo, testRun, p, "b", who("agent-b")); !errors.Is(err, ErrLandRunning) {
+		t.Fatalf("contending land = %v, want ErrLandRunning", err)
 	}
-	for _, f := range []string{"src/new.txt", "lib/new.txt"} {
-		if _, err := Git(repo, "cat-file", "-e", testRunRef+":"+f); err != nil {
-			t.Fatalf("run branch is missing %s: %v", f, err)
+	if revParse(t, repo, testRunRef) != runBefore || revParse(t, repo, bClaim) != bBefore || revParse(t, repo, bBranch) != bHead {
+		t.Fatal("contending land changed the run branch, task branch, or claim")
+	}
+	if _, err := os.Stat(checkedB); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("contending check ran: %v", err)
+	}
+
+	if err := os.WriteFile(gate, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if err := Land(repo, testRun, p, "b", who("agent-b")); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, task := range []struct{ id, file, count string }{
+		{"a", "src/new.txt", started}, {"b", "lib/new.txt", checkedB},
+	} {
+		if got, err := Git(repo, "show", testRunRef+":"+task.file); err != nil || got != task.id {
+			t.Fatalf("run branch %s = %q, %v", task.file, got, err)
 		}
-	}
-	for _, id := range []string{"a", "b"} {
-		if e := lastEvent(t, repo, p, id); e.State != StateLanded {
-			t.Fatalf("%s: last event = %+v, want landed", id, e)
+		h, err := History(repo, testRun, task.id)
+		if err != nil || len(h) != 2 || h[0].State != StateClaimed || h[1].State != StateLanded || h[1].Attempt != 1 {
+			t.Fatalf("%s history = %+v, %v; want one successful attempt", task.id, h, err)
+		}
+		if count, err := os.ReadFile(task.count); err != nil || string(count) != task.id {
+			t.Fatalf("check for %s ran %d times, want once: %v", task.id, len(count), err)
 		}
 	}
 }
