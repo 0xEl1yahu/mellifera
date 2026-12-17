@@ -9,9 +9,31 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/0xEl1yahu/mellifera/internal/graph"
 )
+
+func TestStartChecksEarlierSamePlanRecords(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}}, graph.Task{ID: "b", Area: []string{"docs"}})
+	e := claimed("a", "A")
+	e.Area = "src"
+	msg, err := json.Marshal(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := claimRef(testRun, "a")
+	WriteRaw(t, repo, ref,
+		RawCommit{Msg: "{oops", Time: time.Unix(1, 0)},
+		RawCommit{Msg: string(msg), Time: time.Unix(2, 0)})
+	_, err = Start(repo, testRun, p, "b", who("B"))
+	var ue *UnreadableClaimError
+	if !errors.As(err, &ue) || ue.Task != "a" || ue.Index != 1 {
+		t.Fatalf("start b = %v; want a refusal pointing at a's first record", err)
+	}
+}
 
 // startPlan loads and computes a plan from tasks given as id, area and
 // dependencies.

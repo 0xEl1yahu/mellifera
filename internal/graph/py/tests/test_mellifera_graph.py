@@ -27,6 +27,14 @@ RENDERED = os.path.join(ROOT, "internal", "render", "testdata", "corpus")
 NO_GOLDEN = ("chain-1200",)
 
 
+def pairwise_shared_area(mine, theirs):
+    """Reference overlap check using the Go-compatible path predicate."""
+    for m in mine:
+        if not mg.blank(m) and any(not mg.blank(t) and (mg.inside(m, t) or mg.inside(t, m)) for t in theirs):
+            return m
+    return None
+
+
 def read_json(path):
     with open(path, encoding="utf-8") as f:
         return json.load(f)
@@ -134,7 +142,33 @@ class AreaRuleTest(unittest.TestCase):
         ]
         for mine, theirs, want in cases:
             with self.subTest(mine=mine, theirs=theirs):
-                self.assertEqual(mg.shared_area(mine, theirs), want)
+                index = mg.AreaIndex()
+                index.add("task", mg.normal_area(theirs))
+                self.assertEqual(index.blockers(mg.normal_area(mine)), () if want is None else ((want, "task"),))
+
+    def test_area_index_witnesses(self):
+        areas = [
+            ("A", ["src/main", "DOCS/API/", "Docs/API/A"]),
+            ("B", ["pkg/api", "Src/Other/"]),
+            ("C", ["//tmp/"]),
+            ("D", [" ", ""]),
+        ]
+        index = mg.AreaIndex()
+        for task, area in areas:
+            index.add(task, mg.normal_area(area))
+        for mine, want in [
+            (["src/./other/file", "docs/api/a/b", "SRC/"], (("docs/api/a/b", "A"), ("src/./other/file", "B"))),
+            (["pkg/apix"], ()),
+            (["docs/api/a"], (("docs/api/a", "A"),)),
+            (["."], ((".", "A"), (".", "B"), (".", "C"))),
+            (["/"], (("/", "C"),)),
+            ([" "], ()),
+        ]:
+            with self.subTest(mine=mine):
+                self.assertEqual(index.blockers(mg.normal_area(mine)), want)
+                self.assertEqual(index.conflicts(mg.normal_area(mine)), bool(want))
+                self.assertEqual(tuple((path, task) for task, area in areas
+                                       if (path := pairwise_shared_area(mine, area)) is not None), want)
 
 
 class StructureTest(unittest.TestCase):
@@ -255,6 +289,30 @@ class AnalyzeTest(unittest.TestCase):
                 self.assertEqual(got["critical_path"], want_path)
                 self.assertEqual(got["warnings"], want_warnings)
 
+    def test_dependency_free_area_shapes(self):
+        ids = ["T%03d" % i for i in range(128)]
+        for shared in (False, True):
+            with self.subTest(shared=shared):
+                tasks = [
+                    {"id": id_, "depends_on": [], "milestone": "M1", "effort": "S",
+                     "area": ["pkg/shared" if shared else "pkg/" + id_]}
+                    for id_ in ids
+                ]
+                req = small(tasks=tasks)
+                response = run(req)["result"]
+                self.assertEqual(response["waves"], [[id_] for id_ in ids] if shared else [ids])
+                self.assertEqual(response["critical_path"], ids if shared else ids[:1])
+                self.assertEqual(len(response["warnings"]), len(ids) - 1 if shared else 0)
+                got = run(dict(req, operation="evaluate", statuses={}))["result"]
+                self.assertEqual(got["run"], ids[:1] if shared else ids)
+                if shared:
+                    want = "moved from wave 1 to wave %d: shares pkg/shared with %s" % (
+                        len(ids), ", ".join(ids[:-1]))
+                    self.assertEqual(response["warnings"][-1]["problem"], want)
+                    structure = mg.Structure(mg.parse_request(req).tasks)
+                    _, _, _, waited = mg.waves(structure, ids)
+                    self.assertIs(waited[ids[1]][0], waited[ids[-1]][0])
+
 
 class EvaluateTest(unittest.TestCase):
 
@@ -318,11 +376,51 @@ class EvaluateTest(unittest.TestCase):
                 self.assertEqual(got["done"], want_done)
                 self.assertEqual(got["failed_above"], want_above)
 
+    def test_rank_counts_shared_descendants_once(self):
+        def task(id_, deps=()):
+            return {"id": id_, "depends_on": list(deps), "milestone": "M1",
+                    "effort": "S", "area": ["shared/"]}
+
+        # Linear reaches only two tasks. Diamond reaches three distinct ones.
+        # Fork also reaches three and beats Diamond by file order.
+        # Counting End twice would wrongly rank Diamond before Fork.
+        tasks = [
+            task("Linear"), task("L1", ["Linear"]), task("L2", ["L1"]),
+            task("Fork"), task("F1", ["Fork"]), task("F2", ["F1"]), task("F3", ["Fork"]),
+            task("Diamond"), task("Left", ["Diamond"]), task("Right", ["Diamond"]),
+            task("End", ["Left", "Right"]),
+        ]
+        got = run(small(operation="evaluate", tasks=tasks, statuses={}))["result"]
+        self.assertEqual(got["ranked"][:3], ["Fork", "Diamond", "Linear"])
+        self.assertEqual(got["run"], ["Fork"])
+
+    def test_first_failed_ancestor_in_dependency_order(self):
+        def task(id_, deps=()):
+            return {"id": id_, "depends_on": list(deps), "milestone": "M1",
+                    "effort": "S", "area": [id_]}
+
+        tasks = [
+            task("B", ["Z"]), task("Join", ["B", "A"]), task("A"),
+            task("Z"), task("AfterB", ["B"]),
+        ]
+        statuses = {"A": "failed", "Z": "failed", "B": "failed"}
+        got = run(small(operation="evaluate", tasks=tasks, statuses=statuses))["result"]
+        self.assertEqual(got["skip"], ["Join", "AfterB"])
+        self.assertEqual(got["failed_above"], {"Join": "A", "AfterB": "Z"})
+
     def test_evaluate_chain_1200(self):
         plan = read_json(os.path.join(CORPUS, "chain-1200.json"))
-        got = run(request(plan, "evaluate", {plan["tasks"][0]["id"]: "failed"}))["result"]
+        ids = [t["id"] for t in plan["tasks"]]
+        req = request(plan, "evaluate", {ids[0]: "failed"})
+        resp = run(req)
+        got = resp["result"]
+        self.assertEqual(got["ranked"], ids)
         self.assertEqual(got["run"], [])
-        self.assertEqual(len(got["skip"]), 1199)
+        self.assertEqual(got["skip"], ids[1:])
+        self.assertEqual(got["failed_above"], dict.fromkeys(ids[1:], ids[0]))
+        # Each task uses a few short IDs in the response, even when skipped.
+        # An accidental full-plan response would include a quadratic closure.
+        self.assertLess(len(mg.encode_response(resp)), 40 * len(ids))
 
 
 class ErrorTest(unittest.TestCase):
@@ -406,8 +504,7 @@ class ErrorTest(unittest.TestCase):
         resp = run(small(operation="evaluate", statuses={"A": "passed"}))
         self.assertEqual(resp["operation"], "evaluate")
         self.assertEqual(sorted(resp["result"]),
-                         ["critical_path", "done", "failed_above", "order", "run",
-                          "skip", "tasks", "warnings", "waves"])
+                         ["done", "failed_above", "ranked", "run", "skip"])
 
 
 class JSONTest(unittest.TestCase):

@@ -122,6 +122,10 @@ func readRaw(repo, ref string) ([]rawRecord, string, error) {
 	if err != nil || tip == "" {
 		return nil, "", err
 	}
+	return readRawAt(repo, tip)
+}
+
+func readRawAt(repo, tip string) ([]rawRecord, string, error) {
 	typ, err := Git(repo, "cat-file", "-t", tip)
 	if err != nil {
 		return nil, "", err
@@ -129,13 +133,9 @@ func readRaw(repo, ref string) ([]rawRecord, string, error) {
 	if typ != "commit" {
 		return nil, fmt.Sprintf("points to a %s, not a record", typ), nil
 	}
-	list, err := Git(repo, "rev-list", "--reverse", tip)
-	var ge *GitError
-	if errors.As(err, &ge) && !errors.Is(err, ErrNotRepo) {
-		return nil, "its history can't be read", nil
-	}
-	if err != nil {
-		return nil, "", err
+	list, bad, err := recordIDs(repo, tip)
+	if err != nil || bad != "" {
+		return nil, bad, err
 	}
 	// cat-file reads each commit whole, NUL bytes and all.
 	out, err := GitWith(repo, nil, list+"\n", "cat-file", "--batch")
@@ -145,25 +145,124 @@ func readRaw(repo, ref string) ([]rawRecord, string, error) {
 	return parseBatch(out), "", nil
 }
 
+func recordIDs(repo, tip string) (string, string, error) {
+	list, err := Git(repo, "rev-list", "--reverse", tip)
+	var ge *GitError
+	if errors.As(err, &ge) && !errors.Is(err, ErrNotRepo) {
+		return "", "its history can't be read", nil
+	}
+	return list, "", err
+}
+
 // parseBatch reads git cat-file --batch output: per object a line
 // "<id> <type> <size>", then size bytes and a newline. It stops at anything
 // else.
 func parseBatch(out string) []rawRecord {
 	var raws []rawRecord
 	for out != "" {
-		head, rest, ok := strings.Cut(out, "\n")
-		f := strings.Fields(head)
-		if !ok || len(f) != 3 {
+		_, obj, rest, ok := batchObject(out)
+		if !ok {
 			break
 		}
-		n, err := strconv.Atoi(f[2])
-		if err != nil || n < 0 || n > len(rest) {
-			break
-		}
-		raws = append(raws, parseCommit(rest[:n]))
-		out = strings.TrimPrefix(rest[n:], "\n")
+		raws = append(raws, parseCommit(obj))
+		out = rest
 	}
 	return raws
+}
+
+func batchObject(out string) (oid, obj, rest string, ok bool) {
+	head, body, ok := strings.Cut(out, "\n")
+	f := strings.Fields(head)
+	if !ok || len(f) != 3 {
+		return "", "", "", false
+	}
+	n, err := strconv.Atoi(f[2])
+	if err != nil || n < 0 || n > len(body) {
+		return "", "", "", false
+	}
+	return f[0], body[:n], strings.TrimPrefix(body[n:], "\n"), true
+}
+
+type rawChain struct {
+	records []rawRecord
+	bad     string
+	err     error
+}
+
+// readRawChains reads the histories selected by the captured tips. Git
+// walks each history separately for ordering, and reads the resulting commit
+// objects together. If a bulk response is incomplete, use the ordinary
+// reader so a bad object cannot hide healthy records from another chain.
+func readRawChains(repo string, tips []string) map[string]rawChain {
+	fallback := func() map[string]rawChain {
+		chains := make(map[string]rawChain, len(tips))
+		for _, tip := range tips {
+			raws, bad, err := readRawAt(repo, tip)
+			chains[tip] = rawChain{raws, bad, err}
+		}
+		return chains
+	}
+	chains := make(map[string]rawChain, len(tips))
+	if len(tips) == 0 {
+		return chains
+	}
+	out, err := GitWith(repo, nil, strings.Join(tips, "\n")+"\n", "cat-file", "--batch-check=%(objectname) %(objecttype)")
+	if err != nil {
+		return fallback()
+	}
+	lists := make(map[string][]string, len(tips))
+	want := map[string]bool{}
+	var ids []string
+	lines := strings.Split(out, "\n")
+	if len(lines) != len(tips) {
+		return fallback()
+	}
+	for i, tip := range tips {
+		oid, kind, ok := strings.Cut(lines[i], " ")
+		if !ok || oid != tip || kind == "missing" {
+			return fallback()
+		}
+		if kind != "commit" {
+			chains[tip] = rawChain{bad: fmt.Sprintf("points to a %s, not a record", kind)}
+			continue
+		}
+		list, bad, err := recordIDs(repo, tip)
+		if err != nil || bad != "" {
+			chains[tip] = rawChain{bad: bad, err: err}
+			continue
+		}
+		lists[tip] = strings.Split(list, "\n")
+		for _, oid := range lists[tip] {
+			if !want[oid] {
+				want[oid] = true
+				ids = append(ids, oid)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return chains
+	}
+	out, err = GitWith(repo, nil, strings.Join(ids, "\n")+"\n", "cat-file", "--batch")
+	if err != nil {
+		return fallback()
+	}
+	records := make(map[string]rawRecord, len(ids))
+	for _, id := range ids {
+		oid, obj, rest, ok := batchObject(out)
+		if !ok || oid != id {
+			return fallback()
+		}
+		records[oid] = parseCommit(obj)
+		out = rest
+	}
+	for tip, list := range lists {
+		raws := make([]rawRecord, 0, len(list))
+		for _, oid := range list {
+			raws = append(raws, records[oid])
+		}
+		chains[tip] = rawChain{records: raws}
+	}
+	return chains
 }
 
 // parseCommit splits a commit object into its committer date and message,
@@ -280,6 +379,11 @@ var afterReadTask func(task string)
 // error.
 func readTask(repo, task, ref string) (chain, error) {
 	raws, bad, err := readRaw(repo, ref)
+	return taskChain(task, ref, rawChain{raws, bad, err})
+}
+
+func taskChain(task, ref string, raw rawChain) (chain, error) {
+	raws, bad, err := raw.records, raw.bad, raw.err
 	if err != nil {
 		return chain{}, err
 	}
@@ -460,9 +564,9 @@ func Statuses(repo, run string, p *graph.Plan) (map[string]graph.TaskStatus, []C
 	return st, claims, err
 }
 
-// readRun is Statuses, keeping each task's chain too: one read of every
-// task, so all that's worked out from it agrees. Tasks are read one after
-// another, not at one instant: git can't read many refs at once.
+// readRun is Statuses, keeping each task's chain too. One ref listing
+// selects the tip for each chain, so status, claim and action use the
+// same records even if a writer advances a ref during the read.
 func readRun(repo, run string, p *graph.Plan) (map[string]graph.TaskStatus, []ClaimInfo, map[string]chain, error) {
 	repo, err := mainFolder(repo)
 	if err != nil {
@@ -471,11 +575,30 @@ func readRun(repo, run string, p *graph.Plan) (map[string]graph.TaskStatus, []Cl
 	if err := checkRun(run); err != nil {
 		return nil, nil, nil, err
 	}
+	refs, err := listGitRefs(repo, "refs/mellifera/"+run+"/")
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	byRef := make(map[string]string, len(refs))
+	for _, r := range refs {
+		byRef[r.name] = r.oid
+	}
+	seen := map[string]bool{}
+	var tips []string
+	for _, t := range p.Tasks {
+		tip := byRef[claimRef(run, t.ID)]
+		if tip != "" && !seen[tip] {
+			seen[tip] = true
+			tips = append(tips, tip)
+		}
+	}
+	raws := readRawChains(repo, tips)
 	st := map[string]graph.TaskStatus{}
 	var claims []ClaimInfo
 	chains := map[string]chain{}
 	for _, t := range p.Tasks {
-		c, err := readTask(repo, t.ID, claimRef(run, t.ID))
+		ref := claimRef(run, t.ID)
+		c, err := taskChain(t.ID, ref, raws[byRef[ref]])
 		if err != nil {
 			return nil, nil, nil, err
 		}

@@ -227,6 +227,10 @@ func frozenGraph(repo, run string) (*graph.Graph, error) {
 	if head == "" {
 		return nil, fmt.Errorf("%w: %q", ErrNotApproved, run)
 	}
+	return frozenGraphAt(repo, head)
+}
+
+func frozenGraphAt(repo, head string) (*graph.Graph, error) {
 	raw, err := Git(repo, "show", head+":plan.json")
 	if err != nil {
 		return nil, err

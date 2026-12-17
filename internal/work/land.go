@@ -1,6 +1,7 @@
 package work
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"os/exec"
@@ -20,8 +21,8 @@ var (
 	// ErrAlreadyLanded means the task has landed already: another land of
 	// it, perhaps at the same time, got there first.
 	ErrAlreadyLanded = errors.New("task has already landed")
-	// ErrLandRunning means another land of the same task is running now.
-	ErrLandRunning = errors.New("a land of this task is already running")
+	// ErrLandRunning means a landing lock is held or its owner changed.
+	ErrLandRunning = errors.New("landing is already running")
 	// ErrOutsideArea means the task changed files outside its area. The
 	// error is an *OutsideAreaError listing them.
 	ErrOutsideArea = errors.New("changed files outside the task's area")
@@ -44,6 +45,8 @@ var beforeCleanup func(repo, wt string)
 // before the run's branch and the landed record are written. Tests use it to
 // move the claim under a land.
 var beforeLandCommit func()
+
+var errLandBaseMoved = errors.New("run branch moved during land")
 
 // OutsideAreaError lists the changed files outside the task's area.
 type OutsideAreaError struct{ Files []string }
@@ -76,9 +79,9 @@ func (e *CheckFailedError) Is(target error) bool { return target == ErrCheckFail
 // the agent holding its claim (docs/SPEC.md, Commands: land). nil means
 // landed. A task whose fingerprint changed since its claim is refused with
 // ErrPlanChanged.
-// A refusal after step 1 records failed with its result and error type, keeps
-// the worktree and never moves the run's branch. Every refusal before it
-// writes a WARN log record and nothing else.
+// A conflict, outside-area change, or failed check ends the attempt if its
+// approval is current. A plan-changed refusal keeps the claim and worktree
+// and writes a WARN log record.
 func Land(repo, run string, p *graph.Plan, id string, who Who) error {
 	agent := who.Agent
 	if err := checkRun(run); err != nil {
@@ -109,7 +112,7 @@ func Land(repo, run string, p *graph.Plan, id string, who Who) error {
 	}
 	defer unlock()
 
-	h, err := History(repo, run, id)
+	h, claimCommit, err := claimHistory(repo, run, id)
 	if err != nil {
 		return err
 	}
@@ -126,27 +129,105 @@ func Land(repo, run string, p *graph.Plan, id string, who Who) error {
 	if claim.Fingerprint != task.Fingerprint {
 		return refuse(fmt.Errorf("%w: %q was %s, is now %s", ErrPlanChanged, id, claim.Fingerprint, task.Fingerprint))
 	}
+	approval, err := landApproval(repo, run, task, "")
+	if err != nil {
+		return refuse(err)
+	}
 	if files, err := dirtyInArea(repo, task.Area); err != nil {
 		return err
 	} else if len(files) > 0 {
 		return refuse(&DirtyAreaError{Task: id, Files: files})
 	}
 
-	// fail ends the attempt as a failure of the given type, and returns the
-	// refusal.
-	fail := func(typ ErrorType, refusal error) error {
-		e := claim
-		e.State, e.Result, e.ErrorType = StateFailed, ResultFailure, typ
-		e.Reason, e.Error = string(typ), refusal.Error()
-		if err := appendAfter(repo, run, claim, e); err != nil {
-			return errors.Join(refusal, fmt.Errorf("recording the failure: %w", err))
-		}
-		return refusal
+	// Take the run's integration slot before touching the task worktree.
+	// Other tasks can keep working while this merge and its checks run.
+	runLock := runLandingRef(run)
+	token, err := takeLandingRef(repo, runLock, id)
+	if err != nil {
+		return refuse(fmt.Errorf("run %q: %w", run, err))
 	}
+	defer func() {
+		if token != "" {
+			_, _ = Git(repo, "update-ref", "-d", runLock, token)
+		}
+	}()
 
 	wt := claim.Worktree
 	branch := "refs/heads/" + claim.Branch
 	runRef := "refs/heads/mellifera-work/" + run + "/run"
+	cref := claimRef(run, id)
+
+	// Verify the approval and claim for both outcomes. A successful land
+	// also moves the run's branch in the same transaction.
+	publish := func(record, merge, base string) error {
+		for stuck := 0; ; {
+			txn := "start\nverify " + runLock + " " + token + "\nverify " + planRef(run)
+			if approval != "" {
+				txn += " " + approval
+			}
+			txn += "\nupdate " + cref + " " + record + " " + claimCommit + "\n"
+			if merge != "" {
+				txn += "update " + runRef + " " + merge + " " + base + "\n"
+			}
+			_, err := GitWith(repo, nil, txn+"prepare\ncommit\n", "update-ref", "--stdin")
+			if err == nil {
+				return nil
+			}
+
+			if now, rerr := refTip(repo, runLock); rerr != nil {
+				return errors.Join(err, rerr)
+			} else if now != token {
+				return fmt.Errorf("%w: integration for run %q was interrupted", ErrLandRunning, run)
+			}
+			if now, rerr := refTip(repo, cref); rerr != nil {
+				return errors.Join(err, rerr)
+			} else if now != claimCommit {
+				return &movedError{task: id}
+			}
+			next, rerr := landApproval(repo, run, task, approval)
+			if rerr != nil {
+				return rerr
+			}
+			if merge != "" {
+				now, rerr := Git(repo, "rev-parse", "--verify", runRef)
+				if rerr != nil {
+					return errors.Join(err, rerr)
+				}
+				if now != base {
+					approval = next
+					return errLandBaseMoved
+				}
+			}
+			if next != approval {
+				// An unrelated edit keeps this task's checked merge valid.
+				approval, stuck = next, 0
+				continue
+			}
+			// Unmoved, so a lock race or a real failure: give it a few tries.
+			if stuck++; stuck == 5 {
+				return err
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+
+	// A superseded task contract leaves its claim and attempt active.
+	fail := func(typ ErrorType, refusal error) error {
+		e := claim
+		e.State, e.Result, e.ErrorType = StateFailed, ResultFailure, typ
+		e.Reason, e.Error = string(typ), refusal.Error()
+		record, err := writeEvent(repo, e, claimCommit)
+		if err == nil {
+			err = publish(record, "", "")
+		}
+		if errors.Is(err, ErrPlanChanged) || errors.Is(err, ErrLandRunning) {
+			return refuse(err)
+		}
+		if err != nil {
+			return errors.Join(refusal, fmt.Errorf("recording the failure: %w", err))
+		}
+		return refusal
+	}
 
 	// The worktree must still be on the task's branch: otherwise its work
 	// isn't on the branch that gets merged, and removing the worktree would
@@ -216,22 +297,11 @@ func Land(repo, run string, p *graph.Plan, id string, who Who) error {
 		return fail(ErrorTypeOutsideArea, &OutsideAreaError{Files: outside})
 	}
 
-	// The landed record, written in each pass once the merge is known and
-	// moved into place in step 5 together with the run's branch, so neither
-	// moves without the other and it names the merge that landed.
-	cref := claimRef(run, id)
-	claimCommit, last, err := tip(repo, cref)
-	if err != nil {
-		return err
-	}
-	if last == nil || *last != claim {
-		return &movedError{task: id, last: last}
-	}
 	e := claim
 	e.State = StateLanded
 
-	// 3 to 5, again from 3 whenever another land moved the run's branch.
-	for stuck := 0; ; {
+	// 3 to 5, again from 3 if another writer moved the run's branch.
+	for {
 		merge, tip, steps, refusal, err := mergeAndCheck(repo, wt+"-land", runRef, branch, task)
 		if rerr := recordSteps(repo, run, id, claim.Attempt, agent, steps); rerr != nil {
 			return errors.Join(err, rerr)
@@ -253,35 +323,20 @@ func Land(repo, run string, p *graph.Plan, id string, who Who) error {
 		if beforeLandCommit != nil {
 			beforeLandCommit()
 		}
-		// 5. Move the run's branch, only if it's still where step 3 found it,
-		// and record landed, only if the claim is still the one read above:
-		// one transaction, so both move or neither does.
-		txn := "start\n" +
-			"update " + runRef + " " + merge + " " + tip + "\n" +
-			"update " + cref + " " + landed + " " + claimCommit + "\n" +
-			"prepare\ncommit\n"
-		_, err = GitWith(repo, nil, txn, "update-ref", "--stdin")
-		if err == nil {
-			break
-		}
-		if now, rerr := refTip(repo, cref); rerr != nil {
-			return errors.Join(err, rerr)
-		} else if now != claimCommit {
-			return &movedError{task: id}
-		}
-		now, rerr := Git(repo, "rev-parse", "--verify", runRef)
-		if rerr != nil {
-			return errors.Join(err, rerr)
-		}
-		if now != tip {
-			stuck = 0 // another land got in first: merge onto it
+		// 5. Publish the merge only under the approval and claim we checked.
+		err = publish(landed, merge, tip)
+		if errors.Is(err, errLandBaseMoved) {
 			continue
 		}
-		// Unmoved, so a lock race or a real failure: a few tries, then give up.
-		if stuck++; stuck == 5 {
-			return err
+		if err != nil {
+			return refuse(err)
 		}
-		time.Sleep(10 * time.Millisecond)
+		break
+	}
+
+	// The checked merge is published. Cleanup touches only this task.
+	if _, err := Git(repo, "update-ref", "-d", runLock, token); err == nil {
+		token = ""
 	}
 
 	// 6. Remove the worktree and the task's branch. Landed is recorded, so a cleanup problem can't undo it: it is a WARN
@@ -305,6 +360,37 @@ func Land(repo, run string, p *graph.Plan, id string, who Who) error {
 		Attributes: agentAttrs(ErrorTypeCleanupFailed, who),
 		Body:       errors.Join(problems...).Error(),
 	})
+}
+
+// landApproval verifies the current frozen task against the task being
+// landed. It only reloads the plan after an approval change. An initially
+// absent ref is allowed for callers that pass an in-memory plan directly.
+func landApproval(repo, run string, task *graph.Planned, previous string) (string, error) {
+	head, err := refTip(repo, planRef(run))
+	if err != nil || head == previous {
+		return head, err
+	}
+	if head == "" {
+		return "", fmt.Errorf("%w: approval for %q was removed", ErrPlanChanged, task.ID)
+	}
+	g, err := frozenGraphAt(repo, head)
+	if err != nil {
+		return "", err
+	}
+	p, err := graph.Identify(g)
+	if err != nil {
+		return "", err
+	}
+	for _, current := range p.Tasks {
+		if current.ID != task.ID {
+			continue
+		}
+		if current.Fingerprint != task.Fingerprint {
+			return "", fmt.Errorf("%w: %q was %s, is now %s", ErrPlanChanged, task.ID, task.Fingerprint, current.Fingerprint)
+		}
+		return head, nil
+	}
+	return "", fmt.Errorf("%w: %q is absent from the approved plan", ErrPlanChanged, task.ID)
 }
 
 // checkedOutAt returns the folder of the worktree that has ref checked out,
@@ -388,17 +474,47 @@ func mergeAndCheck(repo, tmp, runRef, branch string, task *graph.Planned) (merge
 // ErrLandRunning means somebody holds it. unlock removes it.
 func takeLandingLock(repo, run, id string) (unlock func(), err error) {
 	lock := "refs/mellifera-landing/" + run + "/" + hexID(id)
-	empty, err := Git(repo, "mktree") // any object will do: the empty tree
+	token, err := takeLandingRef(repo, lock, id)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := Git(repo, "update-ref", lock, empty, ""); err != nil {
-		if _, rerr := Git(repo, "rev-parse", "--verify", "-q", lock); rerr == nil {
-			return nil, fmt.Errorf("%w: %q", ErrLandRunning, id)
-		}
-		return nil, err
+	return func() { _, _ = Git(repo, "update-ref", "-d", lock, token) }, nil
+}
+
+func runLandingRef(run string) string {
+	return "refs/mellifera-landing/" + run + "/_run"
+}
+
+// The same lock can be removed and acquired again. A unique token lets the
+// old owner verify and release only its own acquisition.
+func newLandingToken(repo, task string) (string, error) {
+	return GitWith(repo, nil, hexID(task)+"\n"+rand.Text(), "hash-object", "-w", "--stdin")
+}
+
+func takeLandingRef(repo, ref, task string) (string, error) {
+	token, err := newLandingToken(repo, task)
+	if err != nil {
+		return "", err
 	}
-	return func() { _, _ = Git(repo, "update-ref", "-d", lock) }, nil
+	for try := 0; ; try++ {
+		_, err := Git(repo, "update-ref", ref, token, "")
+		if err == nil {
+			return token, nil
+		}
+		v, readErr := refTip(repo, ref)
+		if readErr != nil {
+			return "", errors.Join(err, readErr)
+		}
+		if v != "" {
+			return "", fmt.Errorf("%w: %q", ErrLandRunning, task)
+		}
+		// An updating process may hold Git's own ref lock before its
+		// update is visible. Retry briefly as for other ref transactions.
+		if try == 4 {
+			return "", err
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 // agentAttrs are a land record's attributes: its error.type and who landed,

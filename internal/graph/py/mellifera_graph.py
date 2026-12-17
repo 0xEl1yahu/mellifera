@@ -14,6 +14,8 @@ Request:
 
 Response: {"protocol": 1, "operation": <echo>, "result": {...}}, or
 {"protocol": 1, "operation": <echo>, "error": {"code", "message"}}.
+Analyze returns the full plan. Evaluate returns ranked IDs, run, skip,
+done and failed_above.
 
 Go's internal/graph is the reference: every list order, tie-break and piece
 of text here matches it. Standard library only, no recursion on the plan's
@@ -203,41 +205,25 @@ def inside(a, b):
     return a == b or b == "." or a.startswith(b.removesuffix("/") + "/")
 
 
-def shared_area(mine, theirs):
-    """The first of mine that overlaps one of theirs, or None."""
-    return shared_normal(normal_area(mine), normal_area(theirs))
-
-
 def normal_area(area):
-    """An area made ready for shared_normal, cleaning and lowering each path
-    once: (path, normal, normal as a folder) for each path that isn't blank."""
+    """Original paths and their normalised components, in area order."""
     out = []
     for a in area:
         if not blank(a):
             n = go_lower(go_clean(a))
-            out.append((a, n, n.removesuffix("/") + "/"))
+            # "." covers any path. "/" covers only absolute paths.
+            parts = () if n == "." else tuple(n.removesuffix("/").split("/"))
+            out.append((a, parts))
     return tuple(out)
 
 
-def shared_normal(mine, theirs):
-    """shared_area on two normal_area results."""
-    for m, mn, mf in mine:
-        for _, tn, tf in theirs:
-            # inside(m, t) or inside(t, m)
-            if mn == tn or tn == "." or mn == "." or mn.startswith(tf) or tn.startswith(mf):
-                return m
-    return None
-
-
 class Areas:
-    """Every task's area, normalised once, and shared_area between any two
-    of them, worked out once per pair of distinct areas. Tasks are compared
-    by kind: the number of their area, the same for the same list of paths."""
+    """Normalise each distinct input area once, keyed by its kind number."""
 
     def __init__(self, tasks):
-        kinds = {}       # tuple(area) → its number
-        self.normal = []  # by number: normal_area
-        self.kind = {}   # task ID → the number of its area
+        kinds = {}
+        self.normal = []
+        self.kind = {}
         for t in tasks:
             key = tuple(t.area)
             k = kinds.get(key)
@@ -245,16 +231,65 @@ class Areas:
                 k = kinds[key] = len(self.normal)
                 self.normal.append(normal_area(t.area))
             self.kind[t.id] = k
-        self.memo = {}
 
-    def shared(self, mine, theirs):
-        """shared_area between areas of kinds mine and theirs."""
-        key = (mine, theirs)
-        try:
-            return self.memo[key]
-        except KeyError:
-            out = self.memo[key] = shared_normal(self.normal[mine], self.normal[theirs])
-            return out
+
+class AreaIndex:
+    """Placed tasks indexed by whole path components.
+
+    Each node maps components to children. Its None entry, when present,
+    lists the positions of tasks whose path ends at that node.
+    """
+
+    def __init__(self):
+        self.root = {}
+        self.tasks = []
+
+    def add(self, task, area):
+        position = len(self.tasks)
+        self.tasks.append(task)
+        for _, parts in area:
+            node = self.root
+            for part in parts:
+                node = node.setdefault(part, {})
+            node.setdefault(None, []).append(position)
+
+    def conflicts(self, area):
+        """Whether any path overlaps, without collecting witnesses."""
+        for _, parts in area:
+            node = self.root
+            for part in parts:
+                if None in node:  # an ancestor
+                    return True
+                node = node.get(part)
+                if node is None:
+                    break
+            else:
+                if node:  # a matching path or descendant
+                    return True
+        return False
+
+    def _positions(self, parts):
+        node = self.root
+        for part in parts:
+            yield from node.get(None, ())
+            node = node.get(part)
+            if node is None:
+                return
+        todo = [node]
+        while todo:
+            for part, value in todo.pop().items():
+                if part is None:
+                    yield from value
+                else:
+                    todo.append(value)
+
+    def blockers(self, area):
+        """(original path, task) for each conflict in placement order."""
+        found = {}
+        for path, parts in area:
+            for position in self._positions(parts):
+                found.setdefault(position, path)
+        return tuple((found[i], self.tasks[i]) for i in sorted(found))
 
 
 # ---------------------------------------------------------------------------
@@ -508,7 +543,6 @@ class Structure:
         self.order = order(tasks)                # [id], dependencies first
         self.pos = {id_: i for i, id_ in enumerate(self.order)}  # place in order
         self.blocks = blocks(tasks)              # {id: [id]}, in file order
-        self.leads_to = leads_to(self.order, self.pos, self.blocks)  # in order
         self.areas = Areas(tasks)
 
 
@@ -627,19 +661,19 @@ def chains(s):
     return out
 
 
-def rank(s, milestones, chain):
+def rank(s, milestones, counts):
     """Every task ID, most important first: by milestone (the earliest among
     the task and everything it leads to), then the longest chain, then how
     many tasks it leads to, then file order."""
     index = {m: i for i, m in enumerate(milestones)}
-    own = {t.id: index[t.milestone] for t in s.tasks}
-    milestone = {}
-    for t in s.tasks:
-        m = own[t.id]
-        milestone[t.id] = min(m, min(map(own.__getitem__, s.leads_to[t.id]), default=m))
+    milestone = {t.id: index[t.milestone] for t in s.tasks}
+    for id_ in reversed(s.order):  # each dependant already includes its own descendants
+        for b in s.blocks[id_]:
+            milestone[id_] = min(milestone[id_], milestone[b])
+    chain = chains(s)
     # sorted is stable, so file order breaks the last tie.
     return sorted((t.id for t in s.tasks),
-                  key=lambda id_: (milestone[id_], -chain[id_], -len(s.leads_to[id_])))
+                  key=lambda id_: (milestone[id_], -chain[id_], -counts[id_]))
 
 
 def waves(s, ranked):
@@ -652,11 +686,9 @@ def waves(s, ranked):
     an area with any task already in the wave waits for the next."""
     out = []
     wave = {}
-    waited = {}
+    waited = {}     # task → list of immutable blocker tuples, one per missed wave
     due = {}        # the wave each task was first due in
-    why = {}        # what kept a task out, as parts of "x/ with A, B; y/ with C"
-    last_area = {}  # the last area named in why
-    shared, kind, memo = s.areas.shared, s.areas.kind, s.areas.memo
+    normal, kind = s.areas.normal, s.areas.kind
     rank_of = {id_: i for i, id_ in enumerate(ranked)}
     waiting = {id_: len(s.by_id[id_].depends_on) for id_ in ranked}  # deps not yet in a wave
     left = [id_ for id_ in ranked if not waiting[id_]]  # due and unplaced, most important first
@@ -664,45 +696,23 @@ def waves(s, ranked):
         n = len(out) + 1
         placed = []
         still = []
-        # Tasks of one area kind clash with the same tasks in placed, so
-        # each kind's clashes are worked out once a wave, as placed grows:
-        # kind → [how much of placed is checked, [(area, task)], [task]].
+        index = AreaIndex()
+        # Tasks of the same kind see the same blockers until placed grows.
         clashes = {}
         for id_ in left:
-            if id_ not in due:
-                due[id_] = n
+            due.setdefault(id_, n)
             k = kind[id_]
-            c = clashes.get(k)
-            if c is None:
-                c = clashes[k] = [0, [], []]
-            if c[0] < len(placed):
-                for other in placed[c[0]:]:
-                    area = memo.get((k, kind[other]), memo)  # memo: not worked out yet
-                    if area is memo:
-                        area = shared(k, kind[other])
-                    if area is not None:
-                        c[1].append((area, other))
-                        c[2].append(other)
-                c[0] = len(placed)
-            if not c[1]:
+            version = len(placed)
+            cached = clashes.get(k)
+            if cached is None or cached[0] != version:
+                cached = clashes[k] = (version, index.blockers(normal[k]))
+            blockers = cached[1]
+            if not blockers:
                 wave[id_] = n
                 placed.append(id_)
+                index.add(id_, normal[k])
                 continue
-            parts = why.get(id_)
-            if parts is None:
-                parts = why[id_] = []
-                waited[id_] = []
-            last = last_area.get(id_)
-            for area, other in c[1]:
-                if last is None:
-                    parts += (area, " with ", other)
-                elif area == last:
-                    parts += (", ", other)
-                else:
-                    parts += ("; ", area, " with ", other)
-                last = area
-            last_area[id_] = last
-            waited[id_] += c[2]
+            waited.setdefault(id_, []).append(blockers)
             still.append(id_)
         if not placed:  # can't happen for a valid graph; never loop forever
             raise RuntimeError("no task fits wave %d" % n)
@@ -720,37 +730,52 @@ def waves(s, ranked):
         left = still
     if len(wave) != len(ranked):  # can't happen for a valid graph
         raise RuntimeError("not every task is in a wave")
-    why = {id_: "".join(parts) for id_, parts in why.items()}
-    moved = {id_: "moved from wave %d to wave %d: shares %s" % (due[id_], wave[id_], text)
-             for id_, text in why.items()}
+    moved = {
+        id_: "moved from wave %d to wave %d: shares %s" % (due[id_], wave[id_], wait_reason(blockers))
+        for id_, blockers in waited.items()
+    }
     return out, wave, moved, waited
+
+
+def wait_reason(waves):
+    parts = []
+    last = None
+    for blockers in waves:
+        for area, other in blockers:
+            if last is None:
+                parts += (area, " with ", other)
+            elif area == last:
+                parts += (", ", other)
+            else:
+                parts += ("; ", area, " with ", other)
+            last = area
+    return "".join(parts)
 
 
 def critical_path(s, waves_, waited):
     """The longest chain of effort from its start to its end. A link is a
     dependency, or a wait for a shared area. Ties go to the task first in the
     file."""
-    after = {t.id: [] for t in s.tasks}  # what waited for each task
-    for t in s.tasks:
-        for before in waited.get(t.id, ()):
-            after[before].append(t.id)
-    file = s.file.__getitem__
-    for t in s.tasks:
-        # In file order, each once: file places are unique, so the order of
-        # the dict's keys doesn't matter.
-        after[t.id] = sorted(dict.fromkeys(s.blocks[t.id] + after[t.id]), key=file)
-    # Every link goes to a later wave, so the last wave first works.
-    chain = {}
+    # Every predecessor is in an earlier wave. Send it this task's chain
+    # score as soon as it is known, without building reverse wait lists.
+    best = {}
+    start = (0,)
     for w in reversed(waves_):
         for id_ in w:
-            longest = max(map(chain.__getitem__, after[id_]), default=0)
-            chain[id_] = WEIGHT[s.by_id[id_].effort] + longest
+            score = (WEIGHT[s.by_id[id_].effort] + best.get(id_, (0,))[0], -s.file[id_], id_)
+            start = max(start, score)
+            for before in s.by_id[id_].depends_on:
+                if score > best.get(before, (0,)):
+                    best[before] = score
+            for blockers in waited.get(id_, ()):
+                for _, before in blockers:
+                    if score > best.get(before, (0,)):
+                        best[before] = score
     out = []
-    nxt = [t.id for t in s.tasks]
-    while nxt:
-        longest = max(nxt, key=chain.__getitem__)  # the first of the longest
-        out.append(longest)
-        nxt = after[longest]
+    while start[0]:
+        id_ = start[2]
+        out.append(id_)
+        start = best.get(id_, (0,))
     return out
 
 
@@ -787,19 +812,20 @@ def warnings(s, milestones, moved):
 # ---------------------------------------------------------------------------
 # Operations.
 
-def analyze(req, want_ranked=False):
+def analyze(req):
     s = Structure(req.tasks)
-    ranked = rank(s, req.milestones, chains(s))
+    downstream = leads_to(s.order, s.pos, s.blocks)
+    ranked = rank(s, req.milestones, {id_: len(ids) for id_, ids in downstream.items()})
     priority = {id_: i + 1 for i, id_ in enumerate(ranked)}
     waves_, wave, moved, waited = waves(s, ranked)
     path = critical_path(s, waves_, waited)
     on_path = set(path)
-    result = {
+    return {
         "order": s.order,
         "tasks": [{
             "id": id_,
             "blocks": s.blocks[id_],
-            "leads_to": s.leads_to[id_],
+            "leads_to": downstream[id_],
             "priority": priority[id_],
             "wave": wave[id_],
             "on_critical_path": id_ in on_path,
@@ -808,36 +834,47 @@ def analyze(req, want_ranked=False):
         "critical_path": path,
         "warnings": warnings(s, req.milestones, moved),
     }
-    if want_ranked:
-        return result, s, ranked
-    return result
 
 
 # ---------------------------------------------------------------------------
 # A run: what to start, what to skip, whether it is done. Go's Ready, NotRun,
 # Done and FailedAbove.
 
-def skipped(s, statuses):
-    """The tasks downstream of a failed one, in order (Go's downstreamOfFailed
-    and NotRun, before the pending test): an ID, or anything on the way to
-    it, has failed."""
-    failed_above = set()  # failed, or downstream of a failure
-    out = []
-    for id_ in s.order:  # dependencies are seen first
-        blocked = any(d in failed_above for d in s.by_id[id_].depends_on)
-        if blocked:
-            out.append(id_)
-        if blocked or statuses.get(id_) == "failed":
-            failed_above.add(id_)
-    return out
+def downstream_counts(s):
+    """Count unique descendants using one bit per position in the order."""
+    descendants = {}
+    counts = {}
+    for id_ in reversed(s.order):
+        bits = 0
+        for b in s.blocks[id_]:
+            bits |= (1 << s.pos[b]) | descendants[b]
+        descendants[id_] = bits
+        counts[id_] = bits.bit_count()
+    return counts
+
+
+def failed_ancestors(s, statuses):
+    """For each task, its first reachable failure in order, including itself."""
+    failed = {}
+    for id_ in s.order:  # each dependency has already traced its ancestors
+        first = min((failed[d] for d in s.by_id[id_].depends_on if d in failed),
+                    key=s.pos.__getitem__, default=None)
+        if first is not None:
+            failed[id_] = first
+        elif statuses.get(id_) == "failed":
+            failed[id_] = id_
+    return failed
 
 
 def ready(s, ranked, statuses, downstream):
     """The pending tasks whose dependencies have all passed, most important
     first (Go's Ready). A downstream task is never listed: skip wins over run.
     A task is left out if its area overlaps a running task or one listed."""
-    shared, kind = s.areas.shared, s.areas.kind
-    busy = [kind[id_] for id_ in s.order if statuses.get(id_) == "running"]
+    normal, kind = s.areas.normal, s.areas.kind
+    busy = AreaIndex()
+    for id_ in s.order:
+        if statuses.get(id_) == "running":
+            busy.add(id_, normal[kind[id_]])
     out = []
     for id_ in ranked:
         t = s.by_id[id_]
@@ -845,34 +882,24 @@ def ready(s, ranked, statuses, downstream):
             continue
         if any(statuses.get(d) != "passed" for d in t.depends_on):
             continue
-        if any(shared(kind[id_], b) is not None for b in busy):
+        area = normal[kind[id_]]
+        if busy.conflicts(area):
             continue
         out.append(id_)
-        busy.append(kind[id_])
+        busy.add(id_, area)
     return out
 
 
 def evaluate(req):
-    result, s, ranked = analyze(req, want_ranked=True)
+    s = Structure(req.tasks)
+    ranked = rank(s, req.milestones, downstream_counts(s))
     statuses = req.statuses
-    skip_all = skipped(s, statuses)
-    downstream = set(skip_all)
-    run_ = ready(s, ranked, statuses, downstream)
-    skip = [id_ for id_ in skip_all if id_ not in statuses]  # pending ones only
-    # For each skipped task, the first failed task in order it is downstream
-    # of: the failed tasks in order, each claiming what it leads to.
-    pending = set(skip)
-    above = {}
-    for f in s.order:
-        if statuses.get(f) == "failed":
-            for id_ in s.leads_to[f]:
-                if id_ in pending and id_ not in above:
-                    above[id_] = f
-    failed_above = {id_: above[id_] for id_ in skip if id_ in above}
+    failed = failed_ancestors(s, statuses)
+    run_ = ready(s, ranked, statuses, failed)
+    skip = [id_ for id_ in s.order if id_ in failed and id_ not in statuses]
     running = any(v == "running" for v in statuses.values())
-    result.update({"run": run_, "skip": skip, "done": not running and not run_,
-                   "failed_above": failed_above})
-    return result
+    return {"ranked": ranked, "run": run_, "skip": skip, "done": not running and not run_,
+            "failed_above": {id_: failed[id_] for id_ in skip}}
 
 
 def handle(raw):
