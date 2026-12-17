@@ -78,7 +78,7 @@ func ReadDraft(repo, run string) ([]byte, error) {
 }
 
 // Approve freezes the run's draft as a new version of its plan, approved by
-// approver. The draft must pass graph.Load and graph.Compute, or nothing is
+// approver. The draft must pass graph.Load and Analyze, or nothing is
 // frozen. A draft identical to the latest version adds nothing: added is
 // false and v is that latest version.
 func Approve(repo, run, approver string) (v PlanVersion, added bool, err error) {

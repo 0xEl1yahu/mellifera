@@ -2,7 +2,7 @@
 scoring before it was deleted, are the reference.
 
 Run from the repo root:
-    python3 -I -B -m unittest discover -s internal/graph/py -p 'test_*.py'
+    python3 -I -B -m unittest discover -s internal/graph/py/tests -t internal/graph/py
 """
 
 import json
@@ -15,8 +15,9 @@ import unittest
 import mellifera_graph as mg
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
-WORKER = os.path.join(HERE, "mellifera_graph.py")
+PY = os.path.dirname(HERE)  # internal/graph/py, where the worker lives
+ROOT = os.path.normpath(os.path.join(PY, "..", "..", ".."))
+WORKER = os.path.join(PY, "mellifera_graph.py")
 AREA_RULE = os.path.join(ROOT, "internal", "graph", "testdata", "arearule.json")
 CORPUS = os.path.join(ROOT, "internal", "graph", "testdata", "corpus")
 RENDERED = os.path.join(ROOT, "internal", "render", "testdata", "corpus")
