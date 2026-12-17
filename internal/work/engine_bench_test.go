@@ -43,3 +43,26 @@ func BenchmarkAnalyze(b *testing.B) {
 		})
 	}
 }
+
+// BenchmarkAnalyzeAreaShapes isolates area contention from dependencies.
+func BenchmarkAnalyzeAreaShapes(b *testing.B) {
+	const n = 1000
+	for _, shape := range []string{"disjoint", "shared"} {
+		g := benchPlan(n)
+		for i := range g.Tasks {
+			t := &g.Tasks[i]
+			t.DependsOn = nil
+			t.Area = []string{"pkg/shared"}
+			if shape == "disjoint" {
+				t.Area = []string{"pkg/" + t.ID}
+			}
+		}
+		b.Run(shape, func(b *testing.B) {
+			for b.Loop() {
+				if _, err := Analyze(g); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}

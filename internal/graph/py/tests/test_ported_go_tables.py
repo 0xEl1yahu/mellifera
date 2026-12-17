@@ -13,6 +13,8 @@ import unittest
 
 import mellifera_graph as mg
 
+from .test_mellifera_graph import pairwise_shared_area
+
 
 def run(req):
     return mg.handle(json.dumps(req, ensure_ascii=False).encode("utf-8"))
@@ -235,7 +237,7 @@ class TestComputeAlways(unittest.TestCase):
                 placed += len(wave)
                 for i, a in enumerate(wave):
                     for b in wave[i + 1:]:
-                        self.assertIsNone(mg.shared_area(area[a], area[b]),
+                        self.assertIsNone(pairwise_shared_area(area[a], area[b]),
                                           "%s\n%s and %s share an area and a wave" % (text, a, b))
             self.assertEqual(placed, n, text)
             self.assertEqual(len(by_id), n, text)
