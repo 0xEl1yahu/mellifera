@@ -189,7 +189,6 @@ func Start(repo, run string, p *graph.Plan, id string, who Who) (worktree string
 	if err := noteBuild(repo, run, p.ID); err != nil {
 		return "", err
 	}
-	refuse := func(err error) error { return logRefusal(repo, run, id, who.Agent, who.Harness, err) }
 	var task *graph.Planned
 	for i := range p.Tasks {
 		if p.Tasks[i].ID == id {
@@ -208,115 +207,145 @@ func Start(repo, run string, p *graph.Plan, id string, who Who) (worktree string
 		return "", err
 	}
 
-	// The holder starting again gets its worktree back, before any other
-	// check: those were passed when it claimed.
-	h, err := History(repo, run, id)
+	e, parent, commit, err := reserveStart(repo, run, p, task, who)
 	if err != nil {
-		return "", err
+		return "", logRefusal(repo, run, id, who.Agent, who.Harness, err)
 	}
-	if n := len(h); n > 0 && h[n-1].Agent == who.Agent && h[n-1].State == StateClaimed {
-		return h[n-1].Worktree, nil
+	if commit == "" {
+		return e.Worktree, nil
 	}
-
-	// After an attempt ended (failed or released), any session may start
-	// the next one, unless both are used up.
-	var prev *Event
-	attempt := 1
-	if n := len(h); n > 0 && (h[n-1].State == StateFailed || h[n-1].State == StateReleased) {
-		used := usedAttempts(h)
-		if used >= maxAttempts {
-			return "", refuse(fmt.Errorf("%w: %q has used %d of %d", ErrNoAttemptsLeft, id, used, maxAttempts))
-		}
-		prev, attempt = &h[n-1], used+1
-	}
-
-	for _, dep := range task.DependsOn {
-		h, err := History(repo, run, dep)
-		if err != nil {
-			return "", err
-		}
-		if len(h) == 0 || h[len(h)-1].State != StateLanded {
-			return "", refuse(&NotReadyError{Task: id, Dependency: dep})
-		}
-	}
-
-	if err := sameRunHolding(repo, run, p, task); err != nil {
-		var ue *AreaInUseError
-		if errors.As(err, &ue) {
-			return "", refuse(err)
-		}
-		return "", err
-	}
-
-	if err := otherRunHolding(repo, run, task); err != nil {
-		var oe *AreaInOtherRunError
-		if errors.As(err, &oe) {
-			return "", refuse(err)
-		}
-		return "", err
-	}
-
-	if files, err := dirtyInArea(repo, task.Area); err != nil {
-		return "", err
-	} else if len(files) > 0 {
-		return "", refuse(&DirtyAreaError{Task: id, Files: files})
-	}
-
-	// Worktrees live in .mellifera/ at the repo's root: inside .git, many
-	// test tools skip them, so checks there would find nothing to run.
-	// Each claim after the first gets a fresh worktree and branch, numbered
-	// by claim, since an attempt that wasn't used up is claimed again under
-	// the same number. The old branch keeps the earlier claim's work.
-	key := hexID(id)
-	if prev != nil {
-		key = fmt.Sprintf("%s-%d", key, claims(h)+1)
-	}
-	worktree = filepath.Join(repo, worktreeDir, run, key)
 	runRef := "refs/heads/mellifera-work/" + run + "/run"
-	branch := "mellifera-work/" + run + "/" + key
-
-	e := Event{
-		Task: id, Fingerprint: task.Fingerprint, Agent: who.Agent,
-		Harness: who.Harness, Worker: who.Worker, Provider: who.Provider, Model: who.Model,
-		Worktree: worktree, Branch: branch, Attempt: attempt, State: StateClaimed,
-		Area: strings.Join(task.Area, "\n"),
-	}
-	if prev == nil {
-		err = Claim(repo, run, e)
-	} else {
-		e.PreviousBranch = prev.Branch
-		err = Reclaim(repo, run, *prev, e)
-	}
-	if errors.Is(err, ErrAlreadyHeld) {
-		// Another start by this agent got in first and is making the
-		// worktree: its claim isn't ours to undo, and the path is the same.
-		return worktree, nil
-	}
-	if err != nil {
-		return "", refuse(err) // a *ClaimedError is a refusal; other errors pass through
-	}
 
 	// Create the run branch from HEAD only if it's missing. If another start
 	// made it first, update-ref fails and that branch is the one we use.
 	if _, err := Git(repo, "update-ref", runRef, head, ""); err != nil {
 		if _, verr := Git(repo, "rev-parse", "--verify", "-q", runRef); verr != nil {
-			return "", dropClaim(repo, run, id, err)
+			return "", dropClaim(repo, run, id, commit, parent, err)
 		}
 	}
 
 	if err := ignoreWorktrees(repo); err != nil {
-		return "", dropClaim(repo, run, id, err)
+		return "", dropClaim(repo, run, id, commit, parent, err)
 	}
 
-	_, hadBranch := Git(repo, "rev-parse", "--verify", "-q", "refs/heads/"+branch)
-	if _, err := Git(repo, "worktree", "add", "-b", branch, worktree, runRef); err != nil {
+	_, hadBranch := Git(repo, "rev-parse", "--verify", "-q", "refs/heads/"+e.Branch)
+	if _, err := Git(repo, "worktree", "add", "-b", e.Branch, e.Worktree, runRef); err != nil {
 		if hadBranch != nil {
 			// Git may have made the branch before failing.
-			_, _ = Git(repo, "branch", "-D", branch)
+			_, _ = Git(repo, "branch", "-D", e.Branch)
 		}
-		return "", dropClaim(repo, run, id, err)
+		return "", dropClaim(repo, run, id, commit, parent, err)
 	}
-	return worktree, nil
+	return e.Worktree, nil
+}
+
+// beforeStartClaim lets tests pause a start after it checks the claims and
+// before it publishes its own.
+var beforeStartClaim func(Event)
+
+// reserveStart retries the checks if another start moved the admission ref or
+// Git could not acquire the ref locks. A successful nonempty commit owns only
+// its task's claim. Worktree setup happens after the transaction has ended.
+func reserveStart(repo, run string, p *graph.Plan, task *graph.Planned, who Who) (Event, string, string, error) {
+	ref := claimRef(run, task.ID)
+	var revision string
+	for try := 0; ; try++ {
+		admission, err := readStartAdmission(repo)
+		if err != nil {
+			return Event{}, "", "", err
+		}
+		e, parent, err := nextStartEvent(repo, run, p, task, who)
+		if errors.Is(err, ErrAlreadyHeld) {
+			return e, "", "", nil
+		}
+		if err != nil {
+			return Event{}, "", "", err
+		}
+		commit, err := writeEvent(repo, e, parent)
+		if err != nil {
+			return Event{}, "", "", err
+		}
+		if revision == "" {
+			revision, err = writeAdmissionRevision(repo, ref)
+			if err != nil {
+				return Event{}, "", "", err
+			}
+		}
+		if beforeStartClaim != nil {
+			beforeStartClaim(e)
+		}
+		err = admission.publish(repo, revision, ref, commit, parent)
+		if err == nil {
+			return e, parent, commit, nil
+		}
+		// Bound retries under sustained contention so a caller can retry
+		// the operation without waiting forever for a quiet snapshot.
+		if !errors.Is(err, errAdmissionMoved) || try == 15 {
+			return Event{}, "", "", err
+		}
+	}
+}
+
+func nextStartEvent(repo, run string, p *graph.Plan, task *graph.Planned, who Who) (Event, string, error) {
+	h, parent, err := claimHistory(repo, run, task.ID)
+	if err != nil {
+		return Event{}, "", err
+	}
+	var last Event
+	if len(h) != 0 {
+		last = h[len(h)-1]
+	}
+	// A holder gets the same worktree before checking readiness or area again.
+	if last.Agent == who.Agent && last.State == StateClaimed {
+		return last, "", ErrAlreadyHeld
+	}
+
+	attempt := 1
+	retrying := last.State == StateFailed || last.State == StateReleased
+	if retrying {
+		used := usedAttempts(h)
+		if used >= maxAttempts {
+			return Event{}, "", fmt.Errorf("%w: %q has used %d of %d", ErrNoAttemptsLeft, task.ID, used, maxAttempts)
+		}
+		attempt = used + 1
+	}
+
+	for _, dep := range task.DependsOn {
+		h, err := History(repo, run, dep)
+		if err != nil {
+			return Event{}, "", err
+		}
+		if len(h) == 0 || h[len(h)-1].State != StateLanded {
+			return Event{}, "", &NotReadyError{Task: task.ID, Dependency: dep}
+		}
+	}
+	if err := sameRunHolding(repo, run, p, task); err != nil {
+		return Event{}, "", err
+	}
+	if err := outsidePlanHolding(repo, run, p, task); err != nil {
+		return Event{}, "", err
+	}
+	if files, err := dirtyInArea(repo, task.Area); err != nil {
+		return Event{}, "", err
+	} else if len(files) != 0 {
+		return Event{}, "", &DirtyAreaError{Task: task.ID, Files: files}
+	}
+	if len(h) != 0 && !retrying {
+		return Event{}, "", &ClaimedError{Task: task.ID, Agent: last.Agent, State: last.State}
+	}
+
+	// Each claim after the first gets a new worktree and branch, even when
+	// the previous claim ended without using up the attempt.
+	key := hexID(task.ID)
+	if retrying {
+		key = fmt.Sprintf("%s-%d", key, claims(h)+1)
+	}
+	return Event{
+		Task: task.ID, Fingerprint: task.Fingerprint, Agent: who.Agent,
+		Harness: who.Harness, Worker: who.Worker, Provider: who.Provider, Model: who.Model,
+		Worktree: filepath.Join(repo, worktreeDir, run, key), Branch: "mellifera-work/" + run + "/" + key,
+		Attempt: attempt, State: StateClaimed, PreviousBranch: last.Branch, Area: strings.Join(task.Area, "\n"),
+	}, parent, nil
 }
 
 // sameRunHolding returns an *AreaInUseError for the first other task of this
@@ -347,8 +376,7 @@ func sameRunHolding(repo, run string, p *graph.Plan, task *graph.Planned) error 
 	return nil
 }
 
-// sharedPath finds the first path of a that overlaps one of b, by the same
-// rule as areasOverlap.
+// sharedPath finds the first path of a or b that overlaps the other area.
 func sharedPath(a, b []string) (string, bool) {
 	for _, p := range a {
 		if graph.InArea(p, b) {
@@ -363,24 +391,26 @@ func sharedPath(a, b []string) (string, bool) {
 	return "", false
 }
 
-// otherRunHolding looks at the claims of the repo's other runs (never the
-// run log) and returns an *AreaInOtherRunError for the first one that is
-// still running and whose recorded area overlaps the task's. A claim with no
-// area recorded can't be compared, so it is skipped.
-func otherRunHolding(repo, run string, task *graph.Planned) error {
+// outsidePlanHolding compares claims outside the current plan. An approval can
+// remove a task from the plan without ending its existing claim.
+func outsidePlanHolding(repo, run string, p *graph.Plan, task *graph.Planned) error {
 	out, err := Git(repo, "for-each-ref", "--format=%(refname)", "refs/mellifera/")
 	if err != nil {
 		return err
 	}
+	known := make(map[string]bool, len(p.Tasks))
+	for _, planned := range p.Tasks {
+		known[claimRef(run, planned.ID)] = true
+	}
 	for _, ref := range strings.Split(out, "\n") {
-		parts := strings.Split(strings.TrimPrefix(ref, "refs/mellifera/"), "/")
-		if ref == "" || len(parts) != 2 || parts[0] == run || parts[1] == "_log" {
+		otherRun, name, ok := strings.Cut(strings.TrimPrefix(ref, "refs/mellifera/"), "/")
+		if !ok || strings.Contains(name, "/") || name == "_log" || name == "_plan" || known[ref] {
 			continue
 		}
 		_, last, err := tip(repo, ref)
 		var ue *UnreadableClaimError
-		if errors.As(err, &ue) { // can't be compared, so it blocks, saying how to end it
-			return &AreaInOtherRunError{Task: task.ID, Run: parts[0], Other: ue.Task, Unreadable: true}
+		if errors.As(err, &ue) && otherRun != run {
+			return &AreaInOtherRunError{Task: task.ID, Run: otherRun, Other: ue.Task, Unreadable: true}
 		}
 		if err != nil {
 			return err
@@ -388,12 +418,15 @@ func otherRunHolding(repo, run string, task *graph.Planned) error {
 		if last == nil || last.State != StateClaimed {
 			continue
 		}
-		// A claim from before claims recorded their area can't be ruled
-		// out, so it blocks too.
-		if last.Area != "" && !areasOverlap(task.Area, splitArea(last.Area)) {
+		area := splitArea(last.Area)
+		shared, overlaps := sharedPath(task.Area, area)
+		if len(area) != 0 && !overlaps {
 			continue
 		}
-		return &AreaInOtherRunError{Task: task.ID, Run: parts[0], Other: last.Task, Area: splitArea(last.Area)}
+		if otherRun == run {
+			return &AreaInUseError{Task: task.ID, Other: last.Task, Shared: shared}
+		}
+		return &AreaInOtherRunError{Task: task.ID, Run: otherRun, Other: last.Task, Area: area}
 	}
 	return nil
 }
@@ -404,22 +437,6 @@ func splitArea(s string) []string {
 		return nil
 	}
 	return strings.Split(s, "\n")
-}
-
-// areasOverlap reports whether a path of one area is inside a path of the
-// other, either way round (graph's folder rule).
-func areasOverlap(a, b []string) bool {
-	for _, p := range a {
-		if graph.InArea(p, b) {
-			return true
-		}
-	}
-	for _, p := range b {
-		if graph.InArea(p, a) {
-			return true
-		}
-	}
-	return false
 }
 
 // claims counts the claimed events in a task's history.
@@ -433,21 +450,15 @@ func claims(h []Event) int {
 	return n
 }
 
-// dropClaim undoes the claimed event a failed start just added: it moves the
-// claim back to the event before it, or deletes a claim that had none. It
-// returns cause (joined with the cleanup's own error, if that failed too).
-func dropClaim(repo, run, task string, cause error) error {
+// dropClaim undoes only the claim published by this start. If the task was
+// released or reclaimed during worktree setup, Git leaves its newer ref alone.
+func dropClaim(repo, run, task, commit, parent string, cause error) error {
 	ref := claimRef(run, task)
-	commit, _, err := tip(repo, ref)
-	if err == nil && commit != "" {
-		var parent string
-		if parent, err = Git(repo, "log", "-1", "--format=%P", commit); err == nil {
-			if parent != "" {
-				_, err = Git(repo, "update-ref", ref, parent, commit)
-			} else {
-				_, err = Git(repo, "update-ref", "-d", ref, commit)
-			}
-		}
+	var err error
+	if parent != "" {
+		_, err = Git(repo, "update-ref", ref, parent, commit)
+	} else {
+		_, err = Git(repo, "update-ref", "-d", ref, commit)
 	}
 	if err != nil {
 		return errors.Join(cause, fmt.Errorf("removing the claim: %w", err))

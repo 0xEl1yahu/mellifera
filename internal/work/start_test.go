@@ -515,68 +515,166 @@ func TestStartChecksWho(t *testing.T) {
 	}
 }
 
-// overlapStartRun starts task id by agent in the test run, for the overlap tests.
-func overlapStartRun(t *testing.T, repo string, p *graph.Plan, id, agent string) error {
-	t.Helper()
-	_, err := Start(repo, testRun, p, id, who(agent))
-	return err
-}
-
-// A start is refused while another task of the same run is running with an
-// overlapping area; the holder starting again still gets its worktree back.
-func TestStartRefusesOverlapInSameRun(t *testing.T) {
+// Suspend y after the initial area check, start x, then let y publish from
+// its stale snapshot. A real overlap must be refused in either run, and
+// unrelated or ended work must still allow the start.
+func TestStartAreaAdmission(t *testing.T) {
 	needGit(t)
 	tests := []struct {
-		name    string
-		first   []string
-		second  []string
-		end     State // how the first attempt ended ("" = still running)
-		refused bool
-		shared  string
+		name     string
+		first    string
+		second   string
+		otherRun bool
+		retry    bool
+		finish   bool
+		removed  bool
+		want     error
 	}{
-		{name: "sub folder of a running area", first: []string{"internal/api"}, second: []string{"internal/api/v2"}, refused: true, shared: "internal/api/v2"},
-		{name: "parent folder of a running area", first: []string{"internal/api/v2"}, second: []string{"internal/api"}, refused: true, shared: "internal/api/v2"},
-		{name: "same prefix, different folder", first: []string{"internal/api"}, second: []string{"internal/apix"}},
-		{name: "running task was released", first: []string{"internal/api"}, second: []string{"internal/api"}, end: StateReleased},
+		{name: "same run child", first: "internal/api", second: "internal/api/v2", want: ErrAreaInUse},
+		{name: "same run parent", first: "internal/api/v2", second: "internal/api", want: ErrAreaInUse},
+		{name: "different runs", first: "internal/api", second: "internal/api/v2", otherRun: true, want: ErrAreaInOtherRun},
+		{name: "overlapping retry", first: "internal/api", second: "internal/api/v2", otherRun: true, retry: true, want: ErrAreaInOtherRun},
+		{name: "disjoint retry", first: "internal/api", second: "internal/apix", retry: true},
+		{name: "removed by approval", first: "internal/api", second: "internal/api/v2", removed: true, want: ErrAreaInUse},
+		{name: "same prefix, different folder", first: "internal/api", second: "internal/apix"},
+		{name: "intervening release", first: "internal/api", second: "internal/api", finish: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := commitRepo(t)
-			p := startPlan(t, graph.Task{ID: "x", Area: tt.first}, graph.Task{ID: "y", Area: tt.second})
-			if err := overlapStartRun(t, repo, p, "x", "A"); err != nil {
-				t.Fatal(err)
+			x, y := graph.Task{ID: "x", Area: []string{tt.first}}, graph.Task{ID: "y", Area: []string{tt.second}}
+			p := startPlan(t, x, y)
+			xPlan, yPlan := p, p
+			xRun := testRun
+			if tt.otherRun {
+				xRun = "older"
+				xPlan = startPlan(t, x)
 			}
-			if tt.end != "" {
-				if err := Record(repo, testRun, "A", Event{Task: "x", State: tt.end}); err != nil {
+			if tt.otherRun || tt.removed {
+				yPlan = startPlan(t, y)
+			}
+			if tt.retry {
+				if _, err := Start(repo, testRun, yPlan, "y", who("B")); err != nil {
+					t.Fatal(err)
+				}
+				if err := Record(repo, testRun, "B", Event{Task: "y", Attempt: 1, State: StateReleased}); err != nil {
 					t.Fatal(err)
 				}
 			}
-			err := overlapStartRun(t, repo, p, "y", "B")
-			if !tt.refused {
+
+			ready, resume := make(chan struct{}), make(chan struct{})
+			var once sync.Once
+			beforeStartClaim = func(e Event) {
+				if e.Task == "y" {
+					once.Do(func() {
+						close(ready)
+						<-resume
+					})
+				}
+			}
+			defer func() { beforeStartClaim = nil }()
+			done := make(chan error, 1)
+			go func() {
+				_, err := Start(repo, testRun, yPlan, "y", who("B"))
+				done <- err
+			}()
+			select {
+			case <-ready:
+			case err := <-done:
+				t.Fatalf("start y stopped before publishing its claim: %v", err)
+			}
+			xPath, xErr := Start(repo, xRun, xPlan, "x", who("A"))
+			var finishErr error
+			if xErr == nil && tt.finish {
+				finishErr = Record(repo, xRun, "A", Event{Task: "x", State: StateReleased})
+			}
+			close(resume)
+			err := <-done
+			if xErr != nil || finishErr != nil {
+				t.Fatalf("start x: %v; finish x: %v", xErr, finishErr)
+			}
+			if tt.want == nil {
 				if err != nil {
-					t.Fatalf("err = %v, want a start", err)
+					t.Fatalf("start y: %v", err)
+				}
+				h, err := History(repo, testRun, "y")
+				wantLen := 1
+				if tt.retry {
+					wantLen = 3
+				}
+				if err != nil || len(h) != wantLen || h[len(h)-1].State != StateClaimed {
+					t.Fatalf("history y = %+v, %v; want %d events ending in a claim", h, err, wantLen)
 				}
 				return
 			}
-			var ue *AreaInUseError
-			if !errors.Is(err, ErrAreaInUse) || !errors.As(err, &ue) || ue.Other != "x" || ue.Shared != tt.shared {
-				t.Fatalf("err = %#v, want area-in-use naming x and %q", err, tt.shared)
+			if !errors.Is(err, tt.want) {
+				t.Fatalf("start y = %v, want %v", err, tt.want)
 			}
-			recs, rerr := logEvents(repo, testRun)
-			if rerr != nil {
-				t.Fatal(rerr)
+			var same *AreaInUseError
+			var other *AreaInOtherRunError
+			if tt.otherRun {
+				if !errors.As(err, &other) || other.Run != xRun || other.Other != "x" {
+					t.Fatalf("start y = %v, want an overlap naming x in %q", err, xRun)
+				}
+			} else if !errors.As(err, &same) || same.Other != "x" || same.Shared != "internal/api/v2" {
+				t.Fatalf("start y = %v, want an overlap naming x and internal/api/v2", err)
 			}
-			if len(recs) != 1 || recs[0].SeverityText != "WARN" ||
-				recs[0].Attributes["error.type"] != string(ErrorTypeAreaInUse) {
-				t.Fatalf("log = %+v, want one WARN area-in-use record", recs)
+			h, err := History(repo, testRun, "y")
+			if err != nil || (!tt.retry && len(h) != 0) || (tt.retry && (len(h) != 2 || h[1].State != StateReleased)) {
+				t.Fatalf("refused start changed y's history: %+v, %v", h, err)
 			}
-			if claimExists(t, repo, p, "y") {
-				t.Fatal("a refused start left a claim")
+			recs, err := logEvents(repo, testRun)
+			wantType := ErrorTypeAreaInUse
+			if tt.otherRun {
+				wantType = ErrorTypeAreaInOtherRun
 			}
-			// The holder starting its own task again still gets its worktree.
-			if err := overlapStartRun(t, repo, p, "x", "A"); err != nil {
-				t.Errorf("holder restarting x = %v, want its worktree back", err)
+			if err != nil || len(recs) != 1 || recs[0].SeverityText != "WARN" ||
+				recs[0].Attributes["error.type"] != string(wantType) {
+				t.Fatalf("log = %+v, %v; want one WARN %s", recs, err, wantType)
+			}
+			again, err := Start(repo, xRun, xPlan, "x", who("A"))
+			if err != nil || again != xPath {
+				t.Errorf("holder restarting x = %q, %v; want %q", again, err, xPath)
 			}
 		})
 	}
+
+	t.Run("partially visible ref transaction", func(t *testing.T) {
+		repo := commitRepo(t)
+		firstRef := claimRef(testRun, "x")
+		revision, err := writeAdmissionRevision(repo, firstRef)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Publish only x's admission revision, as a reader could see it
+		// during a transaction. The next writer samples x's missing ref.
+		if _, err := Git(repo, "update-ref", startAdmissionRef, revision); err != nil {
+			t.Fatal(err)
+		}
+		admission, err := readStartAdmission(repo)
+		if err != nil || admission.claim != firstRef || admission.tip != "" {
+			t.Fatalf("admission = %+v, %v; want x's absent claim", admission, err)
+		}
+		if err := Claim(repo, testRun, claimed("x", "A")); err != nil {
+			t.Fatal(err)
+		}
+		secondRef := claimRef(testRun, "y")
+		next, err := writeAdmissionRevision(repo, secondRef)
+		if err != nil {
+			t.Fatal(err)
+		}
+		commit, err := writeEvent(repo, claimed("y", "B"), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := admission.publish(repo, next, secondRef, commit, ""); !errors.Is(err, errAdmissionMoved) {
+			t.Fatalf("publish = %v, want a stale admission", err)
+		}
+		if current, err := refTip(repo, startAdmissionRef); err != nil || current != revision {
+			t.Fatalf("admission ref = %q, %v; want %q", current, err, revision)
+		}
+		if current, err := refTip(repo, secondRef); err != nil || current != "" {
+			t.Fatalf("ref for refused y = %q, %v; want no ref", current, err)
+		}
+	})
 }

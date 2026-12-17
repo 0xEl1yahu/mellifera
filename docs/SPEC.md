@@ -283,6 +283,14 @@ From slice 7, FILE is dropped from these: the run's approved plan is the plan
   everything in it, so the main folder stays clean and nothing is written
   outside the repo. (Not inside `.git`: many test tools skip that folder.)
   The same agent starting the same task again gets the same worktree back.
+  The per-task claim ref prevents two agents claiming the same task. A
+  repository-wide admission ref makes the overlap test safe for different
+  tasks and runs: each start reads it before checking areas and advances
+  it in the same Git transaction that publishes its claim. If another
+  start advances it first, the later writer checks the claims again.
+  The transaction also verifies the previous admission's claim ref as
+  read, because a reader can see only part of a Git ref transaction.
+  Worktree setup and task execution happen outside this transaction.
 - **`land`**, by the agent holding the claim only, one land of a task at a
   time (a second is refused while one runs, and told once it has landed):
   1. commits anything uncommitted in the worktree;
