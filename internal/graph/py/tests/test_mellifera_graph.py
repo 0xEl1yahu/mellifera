@@ -27,6 +27,14 @@ RENDERED = os.path.join(ROOT, "internal", "render", "testdata", "corpus")
 NO_GOLDEN = ("chain-1200",)
 
 
+def pairwise_shared_area(mine, theirs):
+    """Reference overlap check using the Go-compatible path predicate."""
+    for m in mine:
+        if not mg.blank(m) and any(not mg.blank(t) and (mg.inside(m, t) or mg.inside(t, m)) for t in theirs):
+            return m
+    return None
+
+
 def read_json(path):
     with open(path, encoding="utf-8") as f:
         return json.load(f)
@@ -134,7 +142,33 @@ class AreaRuleTest(unittest.TestCase):
         ]
         for mine, theirs, want in cases:
             with self.subTest(mine=mine, theirs=theirs):
-                self.assertEqual(mg.shared_area(mine, theirs), want)
+                index = mg.AreaIndex()
+                index.add("task", mg.normal_area(theirs))
+                self.assertEqual(index.blockers(mg.normal_area(mine)), () if want is None else ((want, "task"),))
+
+    def test_area_index_witnesses(self):
+        areas = [
+            ("A", ["src/main", "DOCS/API/", "Docs/API/A"]),
+            ("B", ["pkg/api", "Src/Other/"]),
+            ("C", ["//tmp/"]),
+            ("D", [" ", ""]),
+        ]
+        index = mg.AreaIndex()
+        for task, area in areas:
+            index.add(task, mg.normal_area(area))
+        for mine, want in [
+            (["src/./other/file", "docs/api/a/b", "SRC/"], (("docs/api/a/b", "A"), ("src/./other/file", "B"))),
+            (["pkg/apix"], ()),
+            (["docs/api/a"], (("docs/api/a", "A"),)),
+            (["."], ((".", "A"), (".", "B"), (".", "C"))),
+            (["/"], (("/", "C"),)),
+            ([" "], ()),
+        ]:
+            with self.subTest(mine=mine):
+                self.assertEqual(index.blockers(mg.normal_area(mine)), want)
+                self.assertEqual(index.conflicts(mg.normal_area(mine)), bool(want))
+                self.assertEqual(tuple((path, task) for task, area in areas
+                                       if (path := pairwise_shared_area(mine, area)) is not None), want)
 
 
 class StructureTest(unittest.TestCase):
@@ -254,6 +288,30 @@ class AnalyzeTest(unittest.TestCase):
                 self.assertEqual(got["waves"], want_waves)
                 self.assertEqual(got["critical_path"], want_path)
                 self.assertEqual(got["warnings"], want_warnings)
+
+    def test_dependency_free_area_shapes(self):
+        ids = ["T%03d" % i for i in range(128)]
+        for shared in (False, True):
+            with self.subTest(shared=shared):
+                tasks = [
+                    {"id": id_, "depends_on": [], "milestone": "M1", "effort": "S",
+                     "area": ["pkg/shared" if shared else "pkg/" + id_]}
+                    for id_ in ids
+                ]
+                req = small(tasks=tasks)
+                response = run(req)["result"]
+                self.assertEqual(response["waves"], [[id_] for id_ in ids] if shared else [ids])
+                self.assertEqual(response["critical_path"], ids if shared else ids[:1])
+                self.assertEqual(len(response["warnings"]), len(ids) - 1 if shared else 0)
+                got = run(dict(req, operation="evaluate", statuses={}))["result"]
+                self.assertEqual(got["run"], ids[:1] if shared else ids)
+                if shared:
+                    want = "moved from wave 1 to wave %d: shares pkg/shared with %s" % (
+                        len(ids), ", ".join(ids[:-1]))
+                    self.assertEqual(response["warnings"][-1]["problem"], want)
+                    structure = mg.Structure(mg.parse_request(req).tasks)
+                    _, _, _, waited = mg.waves(structure, ids)
+                    self.assertIs(waited[ids[1]][0], waited[ids[-1]][0])
 
 
 class EvaluateTest(unittest.TestCase):
