@@ -1,6 +1,7 @@
 package work
 
 import (
+	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -114,6 +115,93 @@ func refSafe(run string) bool {
 // since task IDs may hold characters git refuses in a ref name.
 func claimRef(run, task string) string {
 	return "refs/mellifera/" + run + "/" + hex.EncodeToString([]byte(task))
+}
+
+// startAdmissionRef is shared by all runs because their areas can overlap.
+// Its blob names the previous admission's claim ref and has a unique nonce.
+const startAdmissionRef = "refs/mellifera-admission"
+
+var errAdmissionMoved = errors.New("start admission changed")
+
+type startAdmission struct {
+	revision string
+	claim    string
+	tip      string
+}
+
+func readStartAdmission(repo string) (startAdmission, error) {
+	revision, err := refTip(repo, startAdmissionRef)
+	if err != nil || revision == "" {
+		return startAdmission{}, err
+	}
+	body, err := Git(repo, "cat-file", "blob", revision)
+	if err != nil {
+		return startAdmission{}, err
+	}
+	ref, _, ok := strings.Cut(body, "\n")
+	path, hasPrefix := strings.CutPrefix(ref, "refs/mellifera/")
+	run, task, hasTask := strings.Cut(path, "/")
+	_, hexErr := hex.DecodeString(task)
+	if !ok || !hasPrefix || !hasTask || !refSafe(run) || task == "" || hexErr != nil {
+		return startAdmission{}, fmt.Errorf("%w: invalid start admission revision %s", ErrBadEvent, revision)
+	}
+	tip, err := refTip(repo, ref)
+	return startAdmission{revision: revision, claim: ref, tip: tip}, err
+}
+
+func writeAdmissionRevision(repo, ref string) (string, error) {
+	return GitWith(repo, nil, ref+"\n"+rand.Text(), "hash-object", "-w", "--stdin")
+}
+
+func (a startAdmission) publish(repo, revision, ref, commit, parent string) error {
+	change := func(ref, next, prev string) string {
+		if prev == "" {
+			return "create " + ref + " " + next + "\n"
+		}
+		return "update " + ref + " " + next + " " + prev + "\n"
+	}
+	input := "start\n" + change(ref, commit, parent) + change(startAdmissionRef, revision, a.revision)
+	if a.claim == ref {
+		a.claim = "" // the update already checks this ref
+	}
+	if a.claim != "" {
+		// Readers can see part of a Git ref transaction. Verify the claim
+		// named by the last admission as well, in case we observed its
+		// admission ref before its claim ref became visible.
+		input += strings.TrimSpace("verify "+a.claim+" "+a.tip) + "\n"
+	}
+	input += "prepare\ncommit\n"
+	for try := 0; ; try++ {
+		_, err := GitWith(repo, nil, input, "update-ref", "--stdin")
+		if err == nil {
+			return nil
+		}
+		var gitErr *GitError
+		if !errors.As(err, &gitErr) || errors.Is(err, ErrNotRepo) || errors.Is(err, ErrUnsafeRepo) {
+			return err
+		}
+		// A changed ref requires rechecking areas. If all refs are still
+		// where we read them, this may just be a lock another writer holds
+		// before publishing. Retry the transaction briefly in that case.
+		for _, check := range []struct{ ref, tip string }{
+			{startAdmissionRef, a.revision}, {ref, parent}, {a.claim, a.tip},
+		} {
+			if check.ref == "" {
+				continue
+			}
+			tip, readErr := refTip(repo, check.ref)
+			if readErr != nil {
+				return errors.Join(err, readErr)
+			}
+			if tip != check.tip {
+				return errors.Join(errAdmissionMoved, err)
+			}
+		}
+		if try == 4 {
+			return err
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 // Claim creates the task's claim in the run with e as its first event. Git creates the
@@ -261,16 +349,23 @@ func appendAfter(repo, run string, prev, e Event) error {
 // History returns the task's events, oldest first. A task with no claim has
 // no history.
 func History(repo, run, task string) ([]Event, error) {
+	events, _, err := claimHistory(repo, run, task)
+	return events, err
+}
+
+// claimHistory also returns the exact tip the events were read from, so a
+// writer can check that the history it used is still current.
+func claimHistory(repo, run, task string) ([]Event, string, error) {
 	if err := checkRun(run); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	head, _, err := tip(repo, claimRef(run, task))
 	if err != nil || head == "" {
-		return nil, err
+		return nil, "", err
 	}
 	out, err := Git(repo, "log", "-z", "--reverse", "--format=%B", head)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	var events []Event
 	for _, msg := range strings.Split(out, "\x00") {
@@ -279,11 +374,11 @@ func History(repo, run, task string) ([]Event, error) {
 		}
 		var e Event
 		if err := json.Unmarshal([]byte(msg), &e); err != nil {
-			return nil, unreadableClaim(claimRef(run, task), len(events)+1, err)
+			return nil, "", unreadableClaim(claimRef(run, task), len(events)+1, err)
 		}
 		events = append(events, e)
 	}
-	return events, nil
+	return events, head, nil
 }
 
 // tip returns the commit the ref points to and its event, or "" and nil when
