@@ -377,7 +377,10 @@ func next(file string, st map[string]graph.TaskStatus, runName string, stdin io.
 			return exitUsage, err
 		}
 		if g, err = graph.Load(bytes.NewReader(raw)); err == nil {
-			_, run, skip, done, _, err = work.AnalyzeEvaluate(g, st)
+			var p *graph.Plan
+			if p, err = graph.Identify(g); err == nil {
+				run, skip, done, _, err = work.Evaluate(p, st)
+			}
 		}
 		if problems := graph.Problems(err); len(problems) > 0 {
 			if err = render.Problems(stdout, problems); err != nil {
@@ -649,7 +652,7 @@ func workCommand(cmd string, a cmdArgs, stdin io.Reader, stdout io.Writer) (int,
 				for _, t := range l.Tasks {
 					st[t.Task] = t.Status
 				}
-				if p, _, skip, _, because, err = work.AnalyzeEvaluate(p.Graph, st); err != nil {
+				if _, skip, _, because, err = work.Evaluate(p, st); err != nil {
 					return exitUsage, err
 				}
 			}

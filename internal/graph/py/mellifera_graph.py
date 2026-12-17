@@ -14,6 +14,8 @@ Request:
 
 Response: {"protocol": 1, "operation": <echo>, "result": {...}}, or
 {"protocol": 1, "operation": <echo>, "error": {"code", "message"}}.
+Analyze returns the full plan. Evaluate returns ranked IDs, run, skip,
+done and failed_above.
 
 Go's internal/graph is the reference: every list order, tie-break and piece
 of text here matches it. Standard library only, no recursion on the plan's
@@ -508,7 +510,6 @@ class Structure:
         self.order = order(tasks)                # [id], dependencies first
         self.pos = {id_: i for i, id_ in enumerate(self.order)}  # place in order
         self.blocks = blocks(tasks)              # {id: [id]}, in file order
-        self.leads_to = leads_to(self.order, self.pos, self.blocks)  # in order
         self.areas = Areas(tasks)
 
 
@@ -627,19 +628,19 @@ def chains(s):
     return out
 
 
-def rank(s, milestones, chain):
+def rank(s, milestones, counts):
     """Every task ID, most important first: by milestone (the earliest among
     the task and everything it leads to), then the longest chain, then how
     many tasks it leads to, then file order."""
     index = {m: i for i, m in enumerate(milestones)}
-    own = {t.id: index[t.milestone] for t in s.tasks}
-    milestone = {}
-    for t in s.tasks:
-        m = own[t.id]
-        milestone[t.id] = min(m, min(map(own.__getitem__, s.leads_to[t.id]), default=m))
+    milestone = {t.id: index[t.milestone] for t in s.tasks}
+    for id_ in reversed(s.order):  # each dependant already includes its own descendants
+        for b in s.blocks[id_]:
+            milestone[id_] = min(milestone[id_], milestone[b])
+    chain = chains(s)
     # sorted is stable, so file order breaks the last tie.
     return sorted((t.id for t in s.tasks),
-                  key=lambda id_: (milestone[id_], -chain[id_], -len(s.leads_to[id_])))
+                  key=lambda id_: (milestone[id_], -chain[id_], -counts[id_]))
 
 
 def waves(s, ranked):
@@ -787,19 +788,20 @@ def warnings(s, milestones, moved):
 # ---------------------------------------------------------------------------
 # Operations.
 
-def analyze(req, want_ranked=False):
+def analyze(req):
     s = Structure(req.tasks)
-    ranked = rank(s, req.milestones, chains(s))
+    downstream = leads_to(s.order, s.pos, s.blocks)
+    ranked = rank(s, req.milestones, {id_: len(ids) for id_, ids in downstream.items()})
     priority = {id_: i + 1 for i, id_ in enumerate(ranked)}
     waves_, wave, moved, waited = waves(s, ranked)
     path = critical_path(s, waves_, waited)
     on_path = set(path)
-    result = {
+    return {
         "order": s.order,
         "tasks": [{
             "id": id_,
             "blocks": s.blocks[id_],
-            "leads_to": s.leads_to[id_],
+            "leads_to": downstream[id_],
             "priority": priority[id_],
             "wave": wave[id_],
             "on_critical_path": id_ in on_path,
@@ -808,28 +810,36 @@ def analyze(req, want_ranked=False):
         "critical_path": path,
         "warnings": warnings(s, req.milestones, moved),
     }
-    if want_ranked:
-        return result, s, ranked
-    return result
 
 
 # ---------------------------------------------------------------------------
 # A run: what to start, what to skip, whether it is done. Go's Ready, NotRun,
 # Done and FailedAbove.
 
-def skipped(s, statuses):
-    """The tasks downstream of a failed one, in order (Go's downstreamOfFailed
-    and NotRun, before the pending test): an ID, or anything on the way to
-    it, has failed."""
-    failed_above = set()  # failed, or downstream of a failure
-    out = []
-    for id_ in s.order:  # dependencies are seen first
-        blocked = any(d in failed_above for d in s.by_id[id_].depends_on)
-        if blocked:
-            out.append(id_)
-        if blocked or statuses.get(id_) == "failed":
-            failed_above.add(id_)
-    return out
+def downstream_counts(s):
+    """Count unique descendants using one bit per position in the order."""
+    descendants = {}
+    counts = {}
+    for id_ in reversed(s.order):
+        bits = 0
+        for b in s.blocks[id_]:
+            bits |= (1 << s.pos[b]) | descendants[b]
+        descendants[id_] = bits
+        counts[id_] = bits.bit_count()
+    return counts
+
+
+def failed_ancestors(s, statuses):
+    """For each task, its first reachable failure in order, including itself."""
+    failed = {}
+    for id_ in s.order:  # each dependency has already traced its ancestors
+        first = min((failed[d] for d in s.by_id[id_].depends_on if d in failed),
+                    key=s.pos.__getitem__, default=None)
+        if first is not None:
+            failed[id_] = first
+        elif statuses.get(id_) == "failed":
+            failed[id_] = id_
+    return failed
 
 
 def ready(s, ranked, statuses, downstream):
@@ -853,26 +863,15 @@ def ready(s, ranked, statuses, downstream):
 
 
 def evaluate(req):
-    result, s, ranked = analyze(req, want_ranked=True)
+    s = Structure(req.tasks)
+    ranked = rank(s, req.milestones, downstream_counts(s))
     statuses = req.statuses
-    skip_all = skipped(s, statuses)
-    downstream = set(skip_all)
-    run_ = ready(s, ranked, statuses, downstream)
-    skip = [id_ for id_ in skip_all if id_ not in statuses]  # pending ones only
-    # For each skipped task, the first failed task in order it is downstream
-    # of: the failed tasks in order, each claiming what it leads to.
-    pending = set(skip)
-    above = {}
-    for f in s.order:
-        if statuses.get(f) == "failed":
-            for id_ in s.leads_to[f]:
-                if id_ in pending and id_ not in above:
-                    above[id_] = f
-    failed_above = {id_: above[id_] for id_ in skip if id_ in above}
+    failed = failed_ancestors(s, statuses)
+    run_ = ready(s, ranked, statuses, failed)
+    skip = [id_ for id_ in s.order if id_ in failed and id_ not in statuses]
     running = any(v == "running" for v in statuses.values())
-    result.update({"run": run_, "skip": skip, "done": not running and not run_,
-                   "failed_above": failed_above})
-    return result
+    return {"ranked": ranked, "run": run_, "skip": skip, "done": not running and not run_,
+            "failed_above": {id_: failed[id_] for id_ in skip}}
 
 
 def handle(raw):

@@ -2,7 +2,6 @@ package work
 
 import (
 	"fmt"
-	"slices"
 
 	"github.com/0xEl1yahu/mellifera/internal/graph"
 )
@@ -29,10 +28,8 @@ type Action struct {
 	Commands []string
 }
 
-// Next is where a run stands: the plan, worked out by the graph worker, and
-// what to start, skip and do.
+// Next is where a run stands and what to start, skip and do.
 type Next struct {
-	Plan        *graph.Plan
 	Statuses    map[string]graph.TaskStatus
 	Claims      []ClaimInfo
 	Actions     []Action
@@ -45,41 +42,43 @@ type Next struct {
 // following docs/SPEC.md's actions table: the first row that fits a task
 // decides. Tasks that need nothing (landed, or waiting) are left out; the
 // rest are listed by priority. It reads the statuses and claims too, all
-// from one read of each task's records (see readRun), so they agree. p
-// needs only graph.Identify's fields: the plan it hands back is the worker's,
-// from the one call this makes. Only git itself failing is an error.
+// from one read of each task's records (see readRun), so they agree.
+// The graph worker supplies the ranking and scheduling decisions in one call.
 func NextActions(repo, run string, p *graph.Plan) (*Next, error) {
 	st, claims, chains, err := readRun(repo, run, p)
 	if err != nil {
 		return nil, err
 	}
-	planned, ready, skip, done, above, err := AnalyzeEvaluate(p.Graph, st)
+	result, err := evaluate(p.Graph, st)
 	if err != nil {
 		return nil, err
 	}
 
-	tasks := slices.Clone(planned.Tasks)
-	for i := range tasks { // the caller's fingerprints are the ones the claims are held to
-		for _, t := range p.Tasks {
-			if t.ID == tasks[i].ID {
-				tasks[i].Fingerprint = t.Fingerprint
-			}
-		}
+	tasks := make(map[string]graph.Planned, len(p.Tasks))
+	for _, t := range p.Tasks {
+		tasks[t.ID] = t
 	}
-	slices.SortFunc(tasks, func(a, b graph.Planned) int { return a.Priority - b.Priority })
+	ready := make(map[string]bool, len(result.Run))
+	for _, id := range result.Run {
+		ready[id] = true
+	}
+	skip := make(map[string]bool, len(result.Skip))
+	for _, id := range result.Skip {
+		skip[id] = true
+	}
 	var out []Action
-	for _, t := range tasks {
-		if a, ok := action(run, t, chains[t.ID].status, st, ready, skip, above); ok {
+	for _, id := range result.Ranked {
+		if a, ok := action(run, tasks[id], chains[id].status, st, ready, skip, result.FailedAbove); ok {
 			out = append(out, a)
 		}
 	}
-	return &Next{Plan: planned, Statuses: st, Claims: claims, Actions: out,
-		Run: ready, Skip: skip, Done: done, FailedAbove: above}, nil
+	return &Next{Statuses: st, Claims: claims, Actions: out,
+		Run: orNil(result.Run), Skip: orNil(result.Skip), Done: result.Done, FailedAbove: result.FailedAbove}, nil
 }
 
 // action is the first row of the table that fits task t, with history h.
 // ok is false when the task needs nothing.
-func action(run string, t graph.Planned, h []Event, st map[string]graph.TaskStatus, ready, skip []string, above map[string]string) (Action, bool) {
+func action(run string, t graph.Planned, h []Event, st map[string]graph.TaskStatus, ready, skip map[string]bool, above map[string]string) (Action, bool) {
 	id := t.ID
 	cmd := func(verb, rest string) string { return fmt.Sprintf("mellifera %s %s --run %s%s", verb, id, run, rest) }
 	start := []string{cmd("start", ""), cmd("brief", "")}
@@ -90,14 +89,13 @@ func action(run string, t graph.Planned, h []Event, st map[string]graph.TaskStat
 	}
 	typ := lastType(last)
 	tries := fmt.Sprintf("attempt %d of %d", last.Attempt, maxAttempts)
-	runnable := slices.Contains(ready, id)
 
 	switch {
 	case st[id] == graph.StatusPassed:
 		return a, false
 	case st[id] == graph.StatusFailed:
 		a.Do, a.Why = DoGiveUp, fmt.Sprintf("%s, %s, no attempts left", typ, tries)
-	case slices.Contains(skip, id):
+	case skip[id]:
 		a.Do, a.Why = DoSkip, "not started, downstream of failed task "+above[id]
 	case last.State == StateClaimed && last.Fingerprint != t.Fingerprint:
 		a.Do, a.Why = DoStart, fmt.Sprintf("claimed, %s, %s", ErrorTypePlanChanged, tries)
@@ -109,7 +107,7 @@ func action(run string, t graph.Planned, h []Event, st map[string]graph.TaskStat
 		a.Do = DoWidenArea
 		a.Why = fmt.Sprintf("%s, %s: edit the draft to widen %s's area, then approve with Eli's yes", typ, tries, id)
 		a.Commands = append([]string{fmt.Sprintf("mellifera approve --run %s --by NAME", run)}, start...)
-	case !runnable:
+	case !ready[id]:
 		return a, false // waiting on a dependency or a running task's area
 	case len(h) == 0:
 		a.Do, a.Why, a.Commands = DoStart, "not started", start

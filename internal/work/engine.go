@@ -112,7 +112,7 @@ type analyzeResult struct {
 }
 
 type evaluateResult struct {
-	analyzeResult
+	Ranked      []string          `json:"ranked"`
 	Run         []string          `json:"run"`
 	Skip        []string          `json:"skip"`
 	Done        bool              `json:"done"`
@@ -121,7 +121,7 @@ type evaluateResult struct {
 
 var (
 	analyzeKeys  = []string{"order", "tasks", "waves", "critical_path", "warnings"}
-	evaluateKeys = append(slices.Clone(analyzeKeys), "run", "skip", "done", "failed_above")
+	evaluateKeys = []string{"ranked", "run", "skip", "done", "failed_above"}
 	taskKeys     = []string{"id", "blocks", "leads_to", "priority", "wave", "on_critical_path"}
 	warningKeys  = []string{"task", "field", "problem"}
 )
@@ -180,21 +180,6 @@ func Evaluate(p *graph.Plan, st map[string]graph.TaskStatus) (run, skip []string
 	return orNil(res.Run), orNil(res.Skip), res.Done, res.FailedAbove, nil
 }
 
-// AnalyzeEvaluate is Analyze and Evaluate in one worker call: g's plan, and
-// where a run of it stands. The evaluate answer carries every analyze field,
-// so a command that needs both starts one interpreter.
-func AnalyzeEvaluate(g *graph.Graph, st map[string]graph.TaskStatus) (p *graph.Plan, run, skip []string, done bool, failedAbove map[string]string, err error) {
-	if p, err = graph.Identify(g); err != nil {
-		return nil, nil, nil, false, nil, err
-	}
-	res, err := evaluate(g, st)
-	if err != nil {
-		return nil, nil, nil, false, nil, err
-	}
-	res.analyzeResult.fill(p)
-	return p, orNil(res.Run), orNil(res.Skip), res.Done, res.FailedAbove, nil
-}
-
 // evaluate asks the worker where a run of g stands and holds the answer to
 // g, as check does for analyze.
 func evaluate(g *graph.Graph, st map[string]graph.TaskStatus) (*evaluateResult, error) {
@@ -216,23 +201,27 @@ func evaluate(g *graph.Graph, st map[string]graph.TaskStatus) (*evaluateResult, 
 	if err := call(request(g, "evaluate", statuses), &res, evaluateKeys); err != nil {
 		return nil, err
 	}
-	if err := res.check(g); err != nil {
+	known := ids(g)
+	if err := covers("ranked", res.Ranked, known); err != nil {
 		return nil, err
 	}
-	known := ids(g)
 	if err := members("run", res.Run, known); err != nil {
 		return nil, err
 	}
 	if err := members("skip", res.Skip, known); err != nil {
 		return nil, err
 	}
+	skipped := make(map[string]bool, len(res.Skip))
+	for _, id := range res.Skip {
+		skipped[id] = true
+	}
 	for _, id := range res.Run {
-		if slices.Contains(res.Skip, id) {
+		if skipped[id] {
 			return nil, engineErr(ErrEngineProtocol, "", "%s is in both run and skip", id)
 		}
 	}
 	for id, f := range res.FailedAbove {
-		if !slices.Contains(res.Skip, id) || !known[f] {
+		if !skipped[id] || !known[f] {
 			return nil, engineErr(ErrEngineProtocol, "", "failed_above: %s: %s", id, f)
 		}
 	}
@@ -319,6 +308,9 @@ func strict(raw []byte, v any, keys []string) error {
 	}
 	if err := hasKeys("result", fields, keys); err != nil {
 		return err
+	}
+	if _, hasTasks := fields["tasks"]; !hasTasks {
+		return nil
 	}
 	var lists struct{ Tasks, Warnings []map[string]json.RawMessage }
 	if err := json.Unmarshal(raw, &lists); err != nil {
