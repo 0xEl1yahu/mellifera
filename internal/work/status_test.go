@@ -1,7 +1,11 @@
 package work
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -9,6 +13,100 @@ import (
 
 	"github.com/0xEl1yahu/mellifera/internal/graph"
 )
+
+func TestClaimReadsBatch(t *testing.T) {
+	needGit(t)
+	for _, tc := range []struct {
+		name string
+		read func(string, *graph.Plan) error
+	}{
+		{"status", func(repo string, p *graph.Plan) error {
+			_, _, err := Statuses(repo, testRun, p)
+			return err
+		}},
+		{"start", func(repo string, p *graph.Plan) error {
+			_, err := Start(repo, testRun, p, p.Tasks[0].ID, who("A"))
+			return err
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			countRefs := func(size int) int {
+				t.Helper()
+				repo := commitRepo(t)
+				p := &graph.Plan{Tasks: make([]graph.Planned, size)}
+				for i := range p.Tasks {
+					p.Tasks[i].ID = fmt.Sprintf("T%d", i)
+					p.Tasks[i].Area = []string{fmt.Sprintf("src%d", i)}
+				}
+				trace := filepath.Join(t.TempDir(), "git.jsonl")
+				t.Setenv("GIT_TRACE2_EVENT", trace)
+				if err := tc.read(repo, p); err != nil {
+					t.Fatal(err)
+				}
+				raw, err := os.ReadFile(trace)
+				if err != nil {
+					t.Fatal(err)
+				}
+				count := 0
+				for line := range strings.SplitSeq(strings.TrimSpace(string(raw)), "\n") {
+					var e struct {
+						Event string
+						Argv  []string
+					}
+					if err := json.Unmarshal([]byte(line), &e); err != nil {
+						t.Fatal(err)
+					}
+					if e.Event == "start" {
+						for _, arg := range e.Argv {
+							if arg == "for-each-ref" {
+								count++
+							}
+						}
+					}
+				}
+				return count
+			}
+			small, large := countRefs(5), countRefs(500)
+			if small == 0 || large != small {
+				t.Fatalf("ref subprocesses grew with untouched plan size: 5 tasks = %d, 500 tasks = %d", small, large)
+			}
+		})
+	}
+}
+
+func TestReadRunMixedClaimRefs(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	tasks := []string{"absent", "z", "broken", "a", "blob", "ended"}
+	var p graph.Plan
+	for _, id := range tasks {
+		p.Tasks = append(p.Tasks, graph.Planned{Task: graph.Task{ID: id}})
+	}
+	for _, id := range []string{"z", "a", "ended"} {
+		if err := Claim(repo, testRun, claimed(id, "A")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := Record(repo, testRun, "A", Event{Task: "ended", State: StateLanded}); err != nil {
+		t.Fatal(err)
+	}
+	WriteRaw(t, repo, claimRef(testRun, "broken"), RawCommit{Msg: "{oops", Time: time.Unix(1, 0)})
+	PointRef(t, repo, claimRef(testRun, "blob"), "not a commit")
+	st, claims, chains, err := readRun(repo, testRun, &p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]graph.TaskStatus{"z": graph.StatusRunning, "a": graph.StatusRunning, "ended": graph.StatusPassed}
+	if !reflect.DeepEqual(st, want) || len(claims) != 2 || claims[0].Task != "z" || claims[1].Task != "a" {
+		t.Fatalf("status = %v, claims = %+v; want %v, claims z then a", st, claims, want)
+	}
+	for _, id := range tasks {
+		one, err := readTask(repo, id, claimRef(testRun, id))
+		if err != nil || !reflect.DeepEqual(chains[id], one) {
+			t.Errorf("batched %s = %+v; one at a time = %+v, %v", id, chains[id], one, err)
+		}
+	}
+}
 
 func TestStatuses(t *testing.T) {
 	needGit(t)

@@ -359,13 +359,23 @@ func claimHistory(repo, run, task string) ([]Event, string, error) {
 	if err := checkRun(run); err != nil {
 		return nil, "", err
 	}
-	head, _, err := tip(repo, claimRef(run, task))
+	ref := claimRef(run, task)
+	head, _, err := tip(repo, ref)
 	if err != nil || head == "" {
 		return nil, "", err
 	}
-	out, err := Git(repo, "log", "-z", "--reverse", "--format=%B", head)
+	events, err := claimEventsAt(repo, ref, head)
 	if err != nil {
 		return nil, "", err
+	}
+	return events, head, nil
+}
+
+// claimEventsAt checks every event from a tip already read successfully.
+func claimEventsAt(repo, ref, head string) ([]Event, error) {
+	out, err := Git(repo, "log", "-z", "--reverse", "--format=%B", head)
+	if err != nil {
+		return nil, err
 	}
 	var events []Event
 	for _, msg := range strings.Split(out, "\x00") {
@@ -374,11 +384,11 @@ func claimHistory(repo, run, task string) ([]Event, string, error) {
 		}
 		var e Event
 		if err := json.Unmarshal([]byte(msg), &e); err != nil {
-			return nil, "", unreadableClaim(claimRef(run, task), len(events)+1, err)
+			return nil, unreadableClaim(ref, len(events)+1, err)
 		}
 		events = append(events, e)
 	}
-	return events, head, nil
+	return events, nil
 }
 
 // tip returns the commit the ref points to and its event, or "" and nil when
@@ -392,17 +402,69 @@ func tip(repo, ref string) (string, *Event, error) {
 	if commit == "" {
 		return "", nil, nil
 	}
-	msg, err := Git(repo, "log", "-1", "--format=%B", commit)
+	e, err := claimTipAt(repo, ref, commit)
 	if err != nil {
 		return "", nil, err
 	}
+	return commit, e, nil
+}
+
+func claimTipAt(repo, ref, oid string) (*Event, error) {
+	msg, err := Git(repo, "log", "-1", "--format=%B", oid)
+	if err != nil {
+		return nil, err
+	}
 	var e Event
 	if err := json.Unmarshal([]byte(strings.TrimSpace(msg)), &e); err != nil {
-		n, cerr := Git(repo, "rev-list", "--count", commit)
+		n, cerr := Git(repo, "rev-list", "--count", oid)
 		index, _ := strconv.Atoi(n)
-		return "", nil, errors.Join(unreadableClaim(ref, index, err), cerr)
+		return nil, errors.Join(unreadableClaim(ref, index, err), cerr)
 	}
-	return commit, &e, nil
+	return &e, nil
+}
+
+type batchedClaimTip struct {
+	event      Event
+	hasParents bool
+}
+
+// batchClaimTips reads only the requested tips, even if the corresponding
+// chains are long. An unreadable batch falls back to individual reads in
+// admission order. Malformed claim messages do the same for their own tip
+// so claimTipAt can report the right record number and ref.
+func batchClaimTips(repo string, refs []gitRef) map[string]batchedClaimTip {
+	if len(refs) == 0 {
+		return nil
+	}
+	wanted := make(map[string]bool, len(refs))
+	ids := make([]string, 0, len(refs))
+	for _, ref := range refs {
+		if !wanted[ref.oid] {
+			wanted[ref.oid] = true
+			ids = append(ids, ref.oid)
+		}
+	}
+	out, err := GitWith(repo, nil, strings.Join(ids, "\n")+"\n", "log", "--no-walk=unsorted", "--stdin", "-z", "--format=%H%x00%P%x00%B")
+	if err != nil {
+		return nil
+	}
+	fields := strings.Split(out, "\x00")
+	if len(fields) != 3*len(ids)+1 || fields[len(fields)-1] != "" {
+		return nil
+	}
+	tips := make(map[string]batchedClaimTip, len(ids))
+	for i := range ids {
+		oid, parents, msg := fields[3*i], fields[3*i+1], fields[3*i+2]
+		if !wanted[oid] {
+			return nil
+		}
+		delete(wanted, oid)
+		var e Event
+		if json.Unmarshal([]byte(strings.TrimSpace(msg)), &e) == nil {
+			tips[oid] = batchedClaimTip{event: e, hasParents: parents != ""}
+		}
+	}
+	return tips
 }
 
 // writeEvent stores e as a commit on the empty tree, with parent as its

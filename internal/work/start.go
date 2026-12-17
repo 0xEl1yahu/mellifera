@@ -319,10 +319,7 @@ func nextStartEvent(repo, run string, p *graph.Plan, task *graph.Planned, who Wh
 			return Event{}, "", &NotReadyError{Task: task.ID, Dependency: dep}
 		}
 	}
-	if err := sameRunHolding(repo, run, p, task); err != nil {
-		return Event{}, "", err
-	}
-	if err := outsidePlanHolding(repo, run, p, task); err != nil {
+	if err := overlapHolding(repo, run, p, task); err != nil {
 		return Event{}, "", err
 	}
 	if files, err := dirtyInArea(repo, task.Area); err != nil {
@@ -348,34 +345,6 @@ func nextStartEvent(repo, run string, p *graph.Plan, task *graph.Planned, who Wh
 	}, parent, nil
 }
 
-// sameRunHolding returns an *AreaInUseError for the first other task of this
-// run that is still running and whose area overlaps the task's. The area
-// recorded on the claim is compared; a claim with none falls back to the
-// plan's area for that task.
-func sameRunHolding(repo, run string, p *graph.Plan, task *graph.Planned) error {
-	for i := range p.Tasks {
-		other := &p.Tasks[i]
-		if other.ID == task.ID {
-			continue
-		}
-		h, err := History(repo, run, other.ID)
-		if err != nil {
-			return err
-		}
-		if len(h) == 0 || h[len(h)-1].State != StateClaimed {
-			continue
-		}
-		area := splitArea(h[len(h)-1].Area)
-		if len(area) == 0 {
-			area = other.Area
-		}
-		if shared, ok := sharedPath(task.Area, area); ok {
-			return &AreaInUseError{Task: task.ID, Other: other.ID, Shared: shared}
-		}
-	}
-	return nil
-}
-
 // sharedPath finds the first path of a or b that overlaps the other area.
 func sharedPath(a, b []string) (string, bool) {
 	for _, p := range a {
@@ -391,23 +360,48 @@ func sharedPath(a, b []string) (string, bool) {
 	return "", false
 }
 
-// outsidePlanHolding compares claims outside the current plan. An approval can
-// remove a task from the plan without ending its existing claim.
-func outsidePlanHolding(repo, run string, p *graph.Plan, task *graph.Planned) error {
-	out, err := Git(repo, "for-each-ref", "--format=%(refname)", "refs/mellifera/")
+// overlapHolding checks this plan in task order, then the remaining claims
+// in ref order. An approval can remove a task from the plan without ending
+// its existing claim. The caller has already read the admission revision.
+func overlapHolding(repo, run string, p *graph.Plan, task *graph.Planned) error {
+	const prefix = "refs/mellifera/"
+	refs, err := listGitRefs(repo, prefix)
 	if err != nil {
 		return err
 	}
-	known := make(map[string]bool, len(p.Tasks))
-	for _, planned := range p.Tasks {
-		known[claimRef(run, planned.ID)] = true
+	oids := make(map[string]string, len(refs))
+	for _, ref := range refs {
+		oids[ref.name] = ref.oid
 	}
-	for _, ref := range strings.Split(out, "\n") {
-		otherRun, name, ok := strings.Cut(strings.TrimPrefix(ref, "refs/mellifera/"), "/")
-		if !ok || strings.Contains(name, "/") || name == "_log" || name == "_plan" || known[ref] {
+	known := make(map[string]*graph.Planned, len(p.Tasks))
+	var checks []gitRef
+	for i := range p.Tasks {
+		other := &p.Tasks[i]
+		ref := claimRef(run, other.ID)
+		known[ref] = other
+		if oid := oids[ref]; oid != "" && other.ID != task.ID {
+			checks = append(checks, gitRef{name: ref, oid: oid})
+		}
+	}
+	for _, ref := range refs {
+		_, name, ok := strings.Cut(strings.TrimPrefix(ref.name, prefix), "/")
+		if !ok || strings.Contains(name, "/") || name == "_log" || name == "_plan" || known[ref.name] != nil {
 			continue
 		}
-		_, last, err := tip(repo, ref)
+		checks = append(checks, ref)
+	}
+	tips := batchClaimTips(repo, checks)
+	for _, ref := range checks {
+		otherRun, _, _ := strings.Cut(strings.TrimPrefix(ref.name, prefix), "/")
+		planned := known[ref.name]
+		batched, ok := tips[ref.oid]
+		var last *Event
+		var err error
+		if ok {
+			last = &batched.event
+		} else {
+			last, err = claimTipAt(repo, ref.name, ref.oid)
+		}
 		var ue *UnreadableClaimError
 		if errors.As(err, &ue) && otherRun != run {
 			return &AreaInOtherRunError{Task: task.ID, Run: otherRun, Other: ue.Task, Unreadable: true}
@@ -415,10 +409,30 @@ func outsidePlanHolding(repo, run string, p *graph.Plan, task *graph.Planned) er
 		if err != nil {
 			return err
 		}
+		if planned != nil && (!ok || batched.hasParents) {
+			// The same-plan path has always checked the whole chain.
+			history, err := claimEventsAt(repo, ref.name, ref.oid)
+			if err != nil {
+				return err
+			}
+			if len(history) == 0 {
+				continue
+			}
+			last = &history[len(history)-1]
+		}
 		if last == nil || last.State != StateClaimed {
 			continue
 		}
 		area := splitArea(last.Area)
+		if planned != nil {
+			if len(area) == 0 {
+				area = planned.Area
+			}
+			if shared, overlaps := sharedPath(task.Area, area); overlaps {
+				return &AreaInUseError{Task: task.ID, Other: planned.ID, Shared: shared}
+			}
+			continue
+		}
 		shared, overlaps := sharedPath(task.Area, area)
 		if len(area) != 0 && !overlaps {
 			continue
