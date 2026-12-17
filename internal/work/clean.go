@@ -71,7 +71,21 @@ func Clean(repo, run string, force bool) (*Cleaned, error) {
 	}
 
 	held := map[string]bool{} // tasks whose landing lock is still there
+	runLock := runLandingRef(run)
+	var owner, recovery string
 	for _, lock := range locks {
+		if lock == runLock {
+			owner, recovery, err = c.recoverRunLanding(lock, held)
+			if err != nil {
+				return nil, err
+			}
+			break
+		}
+	}
+	for _, lock := range locks {
+		if lock == runLock {
+			continue
+		}
 		if c.lock(lock) {
 			held[lock[strings.LastIndex(lock, "/")+1:]] = true
 		}
@@ -81,6 +95,14 @@ func Clean(repo, run string, force bool) (*Cleaned, error) {
 	}
 	for _, b := range branches {
 		c.branch(b)
+	}
+	if recovery != "" {
+		if _, err := Git(repo, "update-ref", "-d", runLock, recovery); err != nil {
+			c.errs = append(c.errs, fmt.Errorf("removing %s: %w", runLock, err))
+		} else {
+			c.removed(runLock, "run landing lock left by a crashed land")
+			c.crashed(owner, fmt.Sprintf("run landing lock %s left behind", runLock))
+		}
 	}
 	return c.out, errors.Join(c.errs...)
 }
@@ -177,16 +199,51 @@ func (c *cleaner) kept(path, why string)    { c.out.Kept = append(c.out.Kept, It
 
 // crashed records what a crash left behind, and whose it was.
 func (c *cleaner) crashed(task, found string) {
-	body := fmt.Sprintf("%s; %s", found, whose(c.history(task)))
+	span, body := TraceID(c.run), found
+	if task != "" {
+		span, body = TaskSpanID(task), fmt.Sprintf("%s; %s", found, whose(c.history(task)))
+	}
 	err := AppendLog(c.repo, c.run, LogRecord{
 		SeverityNumber: SeverityError, SeverityText: "ERROR",
-		TraceID: TraceID(c.run), SpanID: TaskSpanID(task),
+		TraceID: TraceID(c.run), SpanID: span,
 		Attributes: map[string]string{"error.type": string(ErrorTypeCrashed)},
 		Body:       body,
 	})
 	if err != nil {
 		c.errs = append(c.errs, fmt.Errorf("recording the crash: %w", err))
 	}
+}
+
+// recoverRunLanding fences an interrupted land while force cleans its
+// leftovers. The replacement keeps other lands out until cleanup finishes.
+func (c *cleaner) recoverRunLanding(ref string, held map[string]bool) (owner, recovery string, err error) {
+	token, err := refTip(c.repo, ref)
+	if err != nil || token == "" {
+		return "", "", err
+	}
+	if body, err := Git(c.repo, "cat-file", "blob", token); err == nil {
+		key, _, _ := strings.Cut(body, "\n")
+		if task, decodeErr := hex.DecodeString(key); decodeErr == nil {
+			owner = string(task)
+		}
+	}
+	if !c.force {
+		c.kept(ref, "a land in this run may be running; use force")
+		if owner == "" {
+			held["_run"] = true
+		} else {
+			held[hexID(owner)] = true
+		}
+		return owner, "", nil
+	}
+	recovery, err = newLandingToken(c.repo, owner)
+	if err != nil {
+		return "", "", err
+	}
+	if _, err := Git(c.repo, "update-ref", ref, recovery, token); err != nil {
+		return "", "", fmt.Errorf("taking over %s for cleanup: %w", ref, err)
+	}
+	return owner, recovery, nil
 }
 
 // lock removes a landing lock with force; it reports whether it's still there.
@@ -238,7 +295,7 @@ func (c *cleaner) worktree(path string, held map[string]bool) {
 	}
 	switch {
 	case isLand:
-		if held[hexID(task)] {
+		if held["_run"] || held[hexID(task)] {
 			c.kept(path, "a land of "+task+" may be running; use force")
 			return
 		}

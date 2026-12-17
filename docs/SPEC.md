@@ -292,7 +292,13 @@ From slice 7, FILE is dropped from these: the run's approved plan is the plan
   read, because a reader can see only part of a Git ref transaction.
   Worktree setup and task execution happen outside this transaction.
 - **`land`**, by the agent holding the claim only, one land of a task at a
-  time (a second is refused while one runs, and told once it has landed):
+  time (a second is refused while one runs, and told once it has landed).
+  A separate Git ref named `refs/mellifera-landing/<run>/_run` gives one land
+  at a time the run's integration slot. A competing land returns
+  `land-running` before staging any files and can be tried again without
+  using the attempt. This avoids checking several merges of the same tip
+  when only one could publish. Task work and landings in other runs can
+  still proceed in parallel. The holder:
   1. commits anything uncommitted in the worktree;
   2. refuses if any changed file is outside the task's `area`
      (`outside area`);
@@ -303,15 +309,20 @@ From slice 7, FILE is dropped from these: the run's approved plan is the plan
   5. moves the run's branch to the merge, only if it hasn't moved since step 3
      (if it has, starts again from step 3), and records `landed`, only if the
      claim hasn't changed since it was read and the approval still matches the
-     checked task. One git transaction verifies the approval and moves both
-     the branch and the claim. A new approval of an unchanged task keeps its
-     checked merge if the run branch is still current;
+     checked task. One Git transaction verifies the slot owner's token and
+     the approval and moves both the branch and the claim. A new approval
+     of an unchanged task keeps its checked merge if the run branch is
+     still current;
   6. removes the worktree and the task's branch.
   A refusal records `failed` with its reason and error, leaves the run's branch
   untouched, and keeps the worktree for inspection. If a new approval changed
   the task, `land` refuses with `plan-changed` and keeps the claim and its
-  attempt, even if a check for the old task failed. The branch only moves in
-  step 5, so an interrupted `land` changes nothing.
+  attempt, even if a check for the old task failed. An interruption before
+  step 5 leaves the run branch and claim state as they were. Once
+  the interrupted process has stopped, `clean --force` can recover its locks
+  and leftover worktrees. The run lock has no expiry. Forced recovery
+  replaces its owner token during cleanup, so a stale land cannot publish or
+  release a successor's lock.
 - **`release`** gives a claim up, by its holder, or by anyone with `--force`;
   the record says who forced it. It holds the same landing lock as `land`, so
   it is refused (`land-running`) while the task is landing. `agent failed` uses up the attempt.

@@ -263,3 +263,74 @@ func waitForLandingCheck(t *testing.T, count string, done <-chan error) {
 		}
 	}
 }
+
+func TestLandRetriesMovedRun(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	count := filepath.Join(t.TempDir(), "count")
+	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"},
+		DoneWhen: []string{"test -f src/new.txt && printf x >> " + count}})
+	wt, err := Start(repo, testRun, p, "a", who("A"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, wt, "src/new.txt", "new\n")
+	base := revParse(t, repo, testRunRef)
+	tree := revParse(t, repo, base+"^{tree}")
+	external, err := GitWith(repo, identity, "external move\n", "commit-tree", tree, "-p", base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	beforeLandCommit = func() {
+		beforeLandCommit = nil
+		if _, err := Git(repo, "update-ref", testRunRef, external, base); err != nil {
+			t.Fatal(err)
+		}
+	}
+	defer func() { beforeLandCommit = nil }()
+	if err := Land(repo, testRun, p, "a", who("A")); err != nil {
+		t.Fatal(err)
+	}
+	if got := revParse(t, repo, testRunRef+"^1"); got != external {
+		t.Fatalf("first parent = %s, want external move %s", got, external)
+	}
+	if data, err := os.ReadFile(count); err != nil || string(data) != "xx" {
+		t.Fatalf("check ran %d times, want initial check and retry: %v", len(data), err)
+	}
+}
+
+func TestLandRejectsReplacedRunLock(t *testing.T) {
+	needGit(t)
+	repo := commitRepo(t)
+	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+	wt, err := Start(repo, testRun, p, "a", who("A"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, wt, "src/new.txt", "new\n")
+	base := revParse(t, repo, testRunRef)
+	claim := revParse(t, repo, claimRef(testRun, "a"))
+	lock := runLandingRef(testRun)
+	var next string
+	beforeLandCommit = func() {
+		token := revParse(t, repo, lock)
+		if _, err := Git(repo, "update-ref", "-d", lock, token); err != nil {
+			t.Fatal(err)
+		}
+		var err error
+		next, err = takeLandingRef(repo, lock, "b")
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	defer func() { beforeLandCommit = nil }()
+	if err := Land(repo, testRun, p, "a", who("A")); !errors.Is(err, ErrLandRunning) {
+		t.Fatalf("stale land = %v, want ErrLandRunning", err)
+	}
+	if revParse(t, repo, testRunRef) != base || revParse(t, repo, claimRef(testRun, "a")) != claim {
+		t.Fatal("stale land changed the run branch or claim")
+	}
+	if got := revParse(t, repo, lock); got != next {
+		t.Fatalf("run landing lock = %s, want successor token %s", got, next)
+	}
+}
