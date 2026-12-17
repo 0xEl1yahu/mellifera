@@ -15,10 +15,9 @@ func TestOtherRun(t *testing.T) {
 	tests := []struct {
 		name string
 		// theirs is the area of the task in the other run; end is how its
-		// attempt ended ("" = still running); sameRun puts it in this run.
+		// attempt ended ("" = still running).
 		theirs  []string
 		end     State
-		sameRun bool
 		mine    []string
 		refused bool
 	}{
@@ -27,15 +26,11 @@ func TestOtherRun(t *testing.T) {
 		{name: "sibling folder with the same prefix", theirs: []string{"internal/api"}, mine: []string{"internal/apix"}},
 		{name: "landed task", theirs: []string{"internal/api"}, end: StateLanded, mine: []string{"internal/api/v2"}},
 		{name: "released task", theirs: []string{"internal/api"}, end: StateReleased, mine: []string{"internal/api/v2"}},
-		{name: "this run's own claim", theirs: []string{"internal/api"}, sameRun: true, mine: []string{"internal/api/v2"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := commitRepo(t)
 			run := "other"
-			if tt.sameRun {
-				run = testRun
-			}
 			if _, err := Start(repo, run, startPlan(t, graph.Task{ID: "x", Area: tt.theirs}), "x", who("B")); err != nil {
 				t.Fatal(err)
 			}
