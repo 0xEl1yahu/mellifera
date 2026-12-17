@@ -126,8 +126,9 @@ var (
 	warningKeys  = []string{"task", "field", "problem"}
 )
 
-// Analyze computes g's plan with the graph worker. The plan is the one
-// graph.Compute gives.
+// Analyze computes g's plan with the graph worker: graph.Identify's identity
+// plus every derived field (order, blocks, leads_to, priority, waves, the
+// critical path and warnings).
 func Analyze(g *graph.Graph) (*graph.Plan, error) {
 	p, err := graph.Identify(g)
 	if err != nil {
@@ -169,9 +170,8 @@ func (res *analyzeResult) fill(p *graph.Plan) {
 }
 
 // Evaluate works out, with the graph worker, where a run of p stands: the
-// tasks to start (graph.Ready), the ones to skip (graph.NotRun), whether
-// it's done (graph.Done), and for each skipped task the failed one above it
-// (graph.FailedAbove). Statuses of IDs not in p are ignored.
+// tasks to start, the ones to skip, whether it's done, and for each skipped
+// task the failed one above it. Statuses of IDs not in p are ignored.
 func Evaluate(p *graph.Plan, st map[string]graph.TaskStatus) (run, skip []string, done bool, failedAbove map[string]string, err error) {
 	res, err := evaluate(p.Graph, st)
 	if err != nil {
