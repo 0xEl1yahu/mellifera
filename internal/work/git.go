@@ -41,6 +41,32 @@ func Git(dir string, args ...string) (string, error) {
 	return GitWith(dir, nil, "", args...)
 }
 
+type gitRef struct {
+	name string
+	oid  string
+}
+
+// listGitRefs captures names and tips in ref order, without looking up each
+// ref or opening its object separately.
+func listGitRefs(repo, prefix string) ([]gitRef, error) {
+	out, err := Git(repo, "for-each-ref", "--format=%(refname)%09%(objectname)", prefix)
+	if err != nil {
+		return nil, err
+	}
+	var refs []gitRef
+	for line := range strings.SplitSeq(out, "\n") {
+		if line == "" {
+			continue
+		}
+		name, oid, ok := strings.Cut(line, "\t")
+		if !ok || name == "" || oid == "" {
+			return nil, fmt.Errorf("invalid ref entry %q", line)
+		}
+		refs = append(refs, gitRef{name: name, oid: oid})
+	}
+	return refs, nil
+}
+
 // GitWith is Git with extra environment ("KEY=value", added to the current
 // environment) and text fed to git's stdin.
 func GitWith(dir string, env []string, stdin string, args ...string) (string, error) {
