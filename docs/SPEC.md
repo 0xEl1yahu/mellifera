@@ -302,11 +302,15 @@ From slice 7, FILE is dropped from these: the run's approved plan is the plan
      that exits with anything but 0 (`check failed`);
   5. moves the run's branch to the merge, only if it hasn't moved since step 3
      (if it has, starts again from step 3), and records `landed`, only if the
-     claim hasn't changed since it was read: one git transaction, so the
-     branch never moves without the record, nor the record without the branch;
+     claim hasn't changed since it was read and the approval still matches the
+     checked task. One git transaction verifies the approval and moves both
+     the branch and the claim. A new approval of an unchanged task keeps its
+     checked merge if the run branch is still current;
   6. removes the worktree and the task's branch.
   A refusal records `failed` with its reason and error, leaves the run's branch
-  untouched, and keeps the worktree for inspection. The branch only moves in
+  untouched, and keeps the worktree for inspection. If a new approval changed
+  the task, `land` refuses with `plan-changed` and keeps the claim and its
+  attempt, even if a check for the old task failed. The branch only moves in
   step 5, so an interrupted `land` changes nothing.
 - **`release`** gives a claim up, by its holder, or by anyone with `--force`;
   the record says who forced it. It holds the same landing lock as `land`, so

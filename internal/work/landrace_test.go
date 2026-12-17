@@ -1,9 +1,12 @@
 package work
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -109,5 +112,154 @@ func TestLandMovesBranchOnlyWithRecord(t *testing.T) {
 	}
 	if e := lastEvent(t, repo, p, "a"); e.State != StateReleased {
 		t.Errorf("claim ends %s, want the release that got in first", e.State)
+	}
+}
+
+// TestLandApproval uses real approvals and holds the shell check at a file
+// gate, so the approval moves after the check starts and before it returns.
+func TestLandApproval(t *testing.T) {
+	needGit(t)
+	for _, tc := range []struct {
+		name, phase string
+		fails       bool
+		unrelated   bool
+	}{
+		{name: "changed before land", phase: "before"},
+		{name: "changed during passing check", phase: "check"},
+		{name: "changed during failing check", phase: "check", fails: true},
+		{name: "changed just before publish", phase: "publish"},
+		{name: "unrelated approval keeps checked merge", phase: "check", unrelated: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo, signals := commitRepo(t), t.TempDir()
+			count := filepath.Join(signals, "count")
+			gate := filepath.Join(signals, "go")
+			quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
+			check := "printf x >> " + quote(count)
+			if tc.phase == "check" {
+				check += "; while [ ! -f " + quote(gate) + " ]; do sleep 0.05; done"
+			}
+			if tc.fails {
+				check += "; exit 1"
+			}
+			p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{check}},
+				graph.Task{ID: "b", Area: []string{"docs"}})
+			approve := func(g *graph.Graph, want int) {
+				t.Helper()
+				raw, err := json.Marshal(g)
+				if err != nil {
+					t.Fatal(err)
+				}
+				v, added, err := approveRaw(repo, testRun, raw, "Eli")
+				if err != nil || !added || v.Version != want {
+					t.Fatalf("approval = %+v, added %v, %v; want new version %d", v, added, err, want)
+				}
+			}
+			approve(p.Graph, 1)
+			wt, err := Start(repo, testRun, p, "a", who("A"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			write(t, wt, "src/new.txt", "new\n")
+			before := revParse(t, repo, testRunRef)
+			claim := revParse(t, repo, claimRef(testRun, "a"))
+			edited := *p.Graph
+			edited.Tasks = slices.Clone(p.Graph.Tasks)
+			if tc.unrelated {
+				edited.Tasks[1].Instructions = "An unrelated edit"
+			} else {
+				edited.Tasks[0].DoneWhen = []string{"true"}
+			}
+			land := func() error { return Land(repo, testRun, p, "a", who("A")) }
+			switch tc.phase {
+			case "before":
+				approve(&edited, 2)
+				err = land()
+			case "publish":
+				beforeLandCommit = func() { approve(&edited, 2) }
+				defer func() { beforeLandCommit = nil }()
+				err = land()
+			case "check":
+				done := make(chan error, 1)
+				finished := make(chan struct{})
+				go func() {
+					defer close(finished)
+					done <- land()
+				}()
+				t.Cleanup(func() {
+					if err := os.WriteFile(gate, nil, 0o644); err != nil {
+						t.Error(err)
+						return
+					}
+					<-finished
+				})
+				waitForLandingCheck(t, count, done)
+				approve(&edited, 2)
+				if err := os.WriteFile(gate, nil, 0o644); err != nil {
+					t.Fatal(err)
+				}
+				err = <-done
+			}
+
+			if tc.unrelated {
+				if err != nil {
+					t.Fatalf("land = %v, want success", err)
+				}
+				if got, err := Git(repo, "show", testRunRef+":src/new.txt"); err != nil || got != "new" {
+					t.Errorf("run branch file = %q, %v", got, err)
+				}
+				if got := lastEvent(t, repo, p, "a").State; got != StateLanded {
+					t.Errorf("claim state = %s, want landed", got)
+				}
+				if got, err := os.ReadFile(count); err != nil || string(got) != "x" {
+					t.Errorf("check ran %d times, want once: %v", len(got), err)
+				}
+				return
+			}
+
+			if !errors.Is(err, ErrPlanChanged) {
+				t.Errorf("land = %v, want ErrPlanChanged", err)
+			}
+			if got := revParse(t, repo, testRunRef); got != before {
+				t.Error("stale merge moved the run branch")
+			}
+			if got := revParse(t, repo, claimRef(testRun, "a")); got != claim {
+				t.Error("stale outcome changed the claim")
+			}
+			if _, err := os.Stat(wt); err != nil {
+				t.Errorf("worktree was not kept: %v", err)
+			}
+			records, err := logEvents(repo, testRun)
+			if err != nil || !slices.ContainsFunc(records, func(r TimedRecord) bool {
+				return r.SeverityNumber == SeverityWarn && r.Attributes["error.type"] == string(ErrorTypePlanChanged)
+			}) {
+				t.Errorf("missing plan-changed refusal in log: %+v, %v", records, err)
+			}
+			if tc.phase == "before" {
+				if _, err := os.Stat(count); !errors.Is(err, os.ErrNotExist) {
+					t.Errorf("stale check ran after the new approval: %v", err)
+				}
+			}
+		})
+	}
+}
+
+func waitForLandingCheck(t *testing.T, count string, done <-chan error) {
+	t.Helper()
+	timeout := time.NewTimer(10 * time.Second)
+	defer timeout.Stop()
+	tick := time.NewTicker(25 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case err := <-done:
+			t.Fatalf("land finished before its check gate: %v", err)
+		case <-timeout.C:
+			t.Fatal("landing check did not reach its gate")
+		case <-tick.C:
+			if _, err := os.Stat(count); err == nil {
+				return
+			}
+		}
 	}
 }
