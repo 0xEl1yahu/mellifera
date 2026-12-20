@@ -151,9 +151,11 @@ func TestStatuses(t *testing.T) {
 		{
 			name: "failed with attempts left",
 			steps: func(t *testing.T, repo string, p *graph.Plan) {
-				if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
+				wt, err := Start(repo, testRun, p, "a", who("A"))
+				if err != nil {
 					t.Fatal(err)
 				}
+				write(t, wt, "src/other.txt", "not it\n")
 				failLand(t, repo, p, "A")
 			},
 			want: graph.StatusPending,
@@ -162,9 +164,11 @@ func TestStatuses(t *testing.T) {
 			name: "failed twice",
 			steps: func(t *testing.T, repo string, p *graph.Plan) {
 				for _, a := range []string{"A", "B"} {
-					if _, err := Start(repo, testRun, p, "a", who(a)); err != nil {
+					wt, err := Start(repo, testRun, p, "a", who(a))
+					if err != nil {
 						t.Fatal(err)
 					}
+					write(t, wt, "src/other.txt", "not it\n")
 					failLand(t, repo, p, a)
 				}
 			},
@@ -260,6 +264,7 @@ func TestRunLog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	write(t, wt1b, "src/other.txt", "not it\n")
 	if err := Land(repo, testRun, p, "a", who("A")); !errors.Is(err, ErrCheckFailed) {
 		t.Fatalf("land: err = %v, want ErrCheckFailed", err)
 	}

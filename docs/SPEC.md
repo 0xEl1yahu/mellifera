@@ -299,7 +299,11 @@ From slice 7, FILE is dropped from these: the run's approved plan is the plan
   using the attempt. This avoids checking several merges of the same tip
   when only one could publish. Task work and landings in other runs can
   still proceed in parallel. The holder:
-  1. commits anything uncommitted in the worktree;
+  1. commits anything uncommitted in the worktree, and refuses
+     (`nothing-to-land`) if the task's branch then has no commit the run's
+     branch lacks: the checks would only test the run's branch. Like
+     `wrong-branch`, this records nothing, so the claim and its attempt stay
+     open for the work to be added;
   2. refuses if any changed file is outside the task's `area`
      (`outside area`);
   3. merges the task into a temporary copy of the run's branch, refusing on a
@@ -440,7 +444,7 @@ OpenTelemetry's severity numbers:
 
 | Severity | When | `error.type` |
 |---|---|---|
-| WARN (13) | A command refused, and nothing changed | `claimed`, `not-holder`, `not-ready`, `dirty-area`, `wrong-branch`, `land-running`, `already-landed`, `no-attempts-left`, `plan-changed`, `area-in-other-run`, `area-in-use`, `run-branch-checked-out` |
+| WARN (13) | A command refused, and nothing changed | `claimed`, `not-holder`, `not-ready`, `dirty-area`, `wrong-branch`, `nothing-to-land`, `land-running`, `already-landed`, `no-attempts-left`, `plan-changed`, `area-in-other-run`, `area-in-use`, `run-branch-checked-out` |
 | WARN (13) | `land` succeeded but couldn't clean up after itself | `cleanup-failed` |
 | ERROR (17) | `clean` found what a crash left behind (a landing lock, a worktree with no claim) | `crashed` |
 | INFO (9) | A claim forced away from its holder with `--force` | `forced` |

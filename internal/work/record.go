@@ -43,6 +43,7 @@ const (
 	ErrorTypeNotReady            ErrorType = "not-ready"
 	ErrorTypeDirtyArea           ErrorType = "dirty-area"
 	ErrorTypeWrongBranch         ErrorType = "wrong-branch"
+	ErrorTypeNothingToLand       ErrorType = "nothing-to-land"
 	ErrorTypeLandRunning         ErrorType = "land-running"
 	ErrorTypeAlreadyLanded       ErrorType = "already-landed"
 	ErrorTypeNoAttemptsLeft      ErrorType = "no-attempts-left"
@@ -71,6 +72,7 @@ var logTypes = map[ErrorType]Severity{
 	ErrorTypeNotReady:            SeverityWarn,
 	ErrorTypeDirtyArea:           SeverityWarn,
 	ErrorTypeWrongBranch:         SeverityWarn,
+	ErrorTypeNothingToLand:       SeverityWarn,
 	ErrorTypeLandRunning:         SeverityWarn,
 	ErrorTypeAlreadyLanded:       SeverityWarn,
 	ErrorTypeNoAttemptsLeft:      SeverityWarn,
