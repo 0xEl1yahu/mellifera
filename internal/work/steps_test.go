@@ -57,9 +57,11 @@ func TestLandRecordsFailedStep(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"true", "exit 4"}})
-	if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
+	wt, err := Start(repo, testRun, p, "a", who("A"))
+	if err != nil {
 		t.Fatal(err)
 	}
+	write(t, wt, "src/new.txt", "new\n")
 	if err := Land(repo, testRun, p, "a", who("A")); err == nil {
 		t.Fatal("land passed a failing check")
 	}

@@ -496,9 +496,11 @@ func TestLandBySessionNotWorker(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := startPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
-	if _, err := Start(repo, testRun, p, "a", Who{Agent: "s1", Harness: "h", Worker: "w1", Provider: "p", Model: "m"}); err != nil {
+	wt, err := Start(repo, testRun, p, "a", Who{Agent: "s1", Harness: "h", Worker: "w1", Provider: "p", Model: "m"})
+	if err != nil {
 		t.Fatal(err)
 	}
+	write(t, wt, "src/new.txt", "new\n")
 	if err := Land(repo, testRun, p, "a", who("s2")); !errors.Is(err, ErrNotHolder) {
 		t.Fatalf("other session: err = %v, want ErrNotHolder", err)
 	}

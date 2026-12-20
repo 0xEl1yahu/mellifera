@@ -36,8 +36,9 @@ type cleaner struct {
 
 // Clean removes what the run's finished and crashed work left behind
 // (docs/SPEC.md, Commands: clean): the worktrees and branches of landed and
-// released tasks, leftover "-land" worktrees and landing locks. Work that
-// isn't over (claimed, or failed) is kept unless force. A landing lock can't
+// released tasks, the worktrees (not branches) of tasks with no attempts
+// left, leftover "-land" worktrees and landing locks. Other work that isn't
+// over (claimed, or failed with an attempt left) is kept unless force. A landing lock can't
 // be told from a land still running, so locks, and the "-land" worktree of a
 // task with a lock, go only with force. Each crash leftover removed is
 // recorded as an ERROR crashed log record naming whose it was. Only the
@@ -194,6 +195,13 @@ func over(h []Event) (State, bool) {
 	return "", false
 }
 
+// givenUp reports whether the task's last attempt failed and it has none
+// left. Its worktrees can go; its branches keep the work for inspection.
+func givenUp(h []Event) bool {
+	n := len(h)
+	return n > 0 && h[n-1].State == StateFailed && usedAttempts(h) >= maxAttempts
+}
+
 func (c *cleaner) removed(path, why string) { c.out.Removed = append(c.out.Removed, Item{path, why}) }
 func (c *cleaner) kept(path, why string)    { c.out.Kept = append(c.out.Kept, Item{path, why}) }
 
@@ -311,6 +319,8 @@ func (c *cleaner) worktree(path string, held map[string]bool) {
 	default:
 		if state, done := over(h); done {
 			remove("task " + string(state))
+		} else if givenUp(h) {
+			remove("no attempts left; its branch keeps the work")
 		} else if c.force {
 			remove("forced; " + whose(h))
 		} else {

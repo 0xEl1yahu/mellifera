@@ -406,6 +406,60 @@ func TestLandWrongBranch(t *testing.T) {
 	}
 }
 
+// A worktree with no work in it, such as a retry whose earlier work never
+// reached it, is refused without running the checks or using the attempt.
+func TestLandNothingToLand(t *testing.T) {
+	tests := []struct {
+		name  string
+		retry bool // the claim is a second attempt, after agent-failed
+	}{
+		{name: "first attempt"},
+		{name: "retry", retry: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			needGit(t)
+			repo := commitRepo(t)
+			// A check that passes on the run branch: had land run it, the
+			// empty attempt would have landed.
+			p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}})
+			wt, err := Start(repo, testRun, p, "a", who("A"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tt.retry {
+				if err := Release(repo, testRun, p, "a", who("A"), ErrorTypeAgentFailed, "gave up", false); err != nil {
+					t.Fatal(err)
+				}
+				if wt, err = Start(repo, testRun, p, "a", who("A")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			claim := lastEvent(t, repo, p, "a")
+			before := revParse(t, repo, testRunRef)
+
+			if err := Land(repo, testRun, p, "a", who("A")); !errors.Is(err, ErrNothingToLand) {
+				t.Fatalf("err = %v, want ErrNothingToLand", err)
+			}
+			if got := revParse(t, repo, testRunRef); got != before {
+				t.Fatal("the run branch moved")
+			}
+			if got := lastEvent(t, repo, p, "a"); got.State != StateClaimed || got.Attempt != claim.Attempt {
+				t.Fatalf("last event = %+v, want still claimed as attempt %d", got, claim.Attempt)
+			}
+
+			// The same claim lands once there is work.
+			write(t, wt, "src/new.txt", "new\n")
+			if err := Land(repo, testRun, p, "a", who("A")); err != nil {
+				t.Fatalf("land with work: %v", err)
+			}
+			if got := lastEvent(t, repo, p, "a"); got.State != StateLanded || got.Attempt != claim.Attempt {
+				t.Fatalf("last event = %+v, want landed as attempt %d", got, claim.Attempt)
+			}
+		})
+	}
+}
+
 // Agents usually run mellifera from inside their worktree. That must work
 // the same as running it from the main folder.
 func TestFromInsideAWorktree(t *testing.T) {
@@ -531,10 +585,12 @@ func TestLandAfterPlanEdit(t *testing.T) {
 	repo := commitRepo(t)
 	tasks := []graph.Task{{ID: "a", Area: []string{"src"}}, {ID: "b", Area: []string{"docs"}}}
 	p := landPlan(t, tasks...)
-	for _, id := range []string{"a", "b"} {
-		if _, err := Start(repo, testRun, p, id, who("A")); err != nil {
-			t.Fatalf("start %s: %v", id, err)
+	for _, task := range tasks {
+		wt, err := Start(repo, testRun, p, task.ID, who("A"))
+		if err != nil {
+			t.Fatalf("start %s: %v", task.ID, err)
 		}
+		write(t, wt, task.Area[0]+"/new.txt", "new\n")
 	}
 
 	// Edit b's instructions: a new plan, with a new plan_id.

@@ -127,7 +127,8 @@ func TestRunLoop(t *testing.T) {
 		t.Fatalf("brief: exit %d %+v %s", code, b, stderr)
 	}
 
-	// Nothing done yet: the check fails, and next says to retry.
+	// Not the file the check wants: the check fails, and next says to retry.
+	addWork(t, started.Worktree)
 	if code, out, _ := runWork(t, "land", "T1"); code != 3 || out.Errors[0].Field != "done_when" {
 		t.Fatalf("first land: exit %d %+v", code, out)
 	}
@@ -200,9 +201,11 @@ func TestFrozenPlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := []string{"--run", "r1", "--agent", "a", "--harness", "h"}
-	if code, _, stderr := runWork(t, append([]string{"start", "T1"}, id...)...); code != 0 {
+	code, started, stderr := runWork(t, append([]string{"start", "T1"}, id...)...)
+	if code != 0 {
 		t.Fatalf("start with the plan file gone: exit %d %s", code, stderr)
 	}
+	addWork(t, started.Worktree)
 
 	// The draft now says T1 needs nothing to pass.
 	edited := strings.Replace(workPlan, `"done_when":["test -f src/hello.txt"]`, `"done_when":["true"]`, 1)
@@ -220,9 +223,11 @@ func TestFrozenPlan(t *testing.T) {
 	if code, _, stderr := runRaw("approve", "--run", "r1", "--by", "Eli"); code != 0 {
 		t.Fatalf("approve: exit %d %s", code, stderr)
 	}
-	if code, out, stderr := runWork(t, append([]string{"start", "T1"}, id...)...); code != 0 {
-		t.Fatalf("retry: exit %d %+v %s", code, out, stderr)
+	code, retry, stderr := runWork(t, append([]string{"start", "T1"}, id...)...)
+	if code != 0 {
+		t.Fatalf("retry: exit %d %+v %s", code, retry, stderr)
 	}
+	addWork(t, retry.Worktree)
 	if code, out, stderr := runWork(t, append([]string{"land", "T1"}, id...)...); code != 0 {
 		t.Fatalf("land under the new version: exit %d %+v %s", code, out, stderr)
 	}
