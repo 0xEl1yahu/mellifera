@@ -87,7 +87,7 @@ as JSON in a temporary file outside the repo:
 | `area` | every path it will touch |
 | `done_when` | commands that prove it worked |
 
-Four things make a plan good. `mellifera` can't check them:
+Five things make a plan good. `mellifera` can't check them:
 
 - **Small tasks.** One task is one clear result. Split an `L` if you can,
   above all in the first milestone.
@@ -101,6 +101,11 @@ Four things make a plan good. `mellifera` can't check them:
 - **A `done_when` that really proves it.** It must fail if the work wasn't
   done. Watch for commands that pass when no test ran. If it needs a new test,
   say so in `instructions`.
+- **A `done_when` that sets itself up.** `land` runs it in a fresh checkout
+  of the merge, with none of the gitignored files: no `node_modules`,
+  `.venv` or build output. Install what it needs in the command itself, as
+  in `npm --prefix web ci && npm --prefix web test`.
+  A missing tool fails the check and costs an attempt, just like a failing test.
 
 Two tasks that can run side by side in the same Go package must not both add
 test helpers with the same name: `land` catches it only on the merged result,
