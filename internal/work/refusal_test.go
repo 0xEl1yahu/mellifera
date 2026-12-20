@@ -153,6 +153,15 @@ func TestRefusalsRecorded(t *testing.T) {
 			act: func(repo string, p *graph.Plan) error { return Land(repo, testRun, p, "a", who("B")) },
 		},
 		{
+			name: "nothing to land", plan: task(), want: ErrNothingToLand, typ: ErrorTypeNothingToLand, agent: "A",
+			setup: func(t *testing.T, repo string, p *graph.Plan) {
+				if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
+					t.Fatal(err)
+				}
+			},
+			act: func(repo string, p *graph.Plan) error { return Land(repo, testRun, p, "a", who("A")) },
+		},
+		{
 			name: "land running", plan: task(), want: ErrLandRunning, typ: ErrorTypeLandRunning, agent: "B",
 			setup: func(t *testing.T, repo string, p *graph.Plan) {
 				started(t, repo, p)

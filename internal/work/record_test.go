@@ -70,7 +70,7 @@ func TestErrorTypesClosed(t *testing.T) {
 		"check-failed", "conflict", "outside-area",
 		"agent-failed", "out-of-credits", "crashed",
 		"blocked-by", "released",
-		"claimed", "not-holder", "not-ready", "dirty-area", "wrong-branch",
+		"claimed", "not-holder", "not-ready", "dirty-area", "wrong-branch", "nothing-to-land",
 		"land-running", "already-landed", "no-attempts-left", "plan-changed",
 		"area-in-other-run", "area-in-use", "run-branch-checked-out",
 		"cleanup-failed", "forced",
