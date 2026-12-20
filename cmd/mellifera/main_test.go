@@ -267,6 +267,18 @@ type workOut struct {
 	} `json:"errors"`
 }
 
+// addWork writes a file no check looks for into a task's worktree, so land
+// has work to merge (it refuses a task with none).
+func addWork(t *testing.T, worktree string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(worktree, "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(worktree, "src", "other.txt"), []byte("not it\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func runWork(t *testing.T, args ...string) (int, workOut, string) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
@@ -337,12 +349,14 @@ func TestStartAndLand(t *testing.T) {
 
 func TestLandCheckFails(t *testing.T) {
 	newWorkRepo(t)
-	if code, _, stderr := runWork(t, "start", "--run", "r1", "T1", "--agent", "a", "--harness", "h"); code != 0 {
+	code, started, stderr := runWork(t, "start", "--run", "r1", "T1", "--agent", "a", "--harness", "h")
+	if code != 0 {
 		t.Fatalf("start: code %d, %s", code, stderr)
 	}
+	addWork(t, started.Worktree)
 	code, out, _ := runWork(t, "land", "--run", "r1", "T1", "--agent", "a", "--harness", "h")
 	if code != 3 || len(out.Errors) != 1 || out.Errors[0].Field != "done_when" {
-		t.Errorf("land with nothing done: code %d, %+v", code, out)
+		t.Errorf("land with the wrong work: code %d, %+v", code, out)
 	}
 	// The failure is recorded: the claim is over until it's released.
 	code, out, _ = runWork(t, "land", "--run", "r1", "T1", "--agent", "a", "--harness", "h")

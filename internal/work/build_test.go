@@ -35,9 +35,11 @@ func TestBuildRecordedOncePerBuild(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)
 	p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}}, graph.Task{ID: "b", Area: []string{"docs"}})
-	if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
+	wt, err := Start(repo, testRun, p, "a", who("A"))
+	if err != nil {
 		t.Fatal(err)
 	}
+	write(t, wt, "src/new.txt", "new\n")
 	if _, err := Start(repo, testRun, p, "b", who("B")); err != nil {
 		t.Fatal(err)
 	}

@@ -18,6 +18,9 @@ var (
 	// ErrWrongBranch means the task's worktree isn't on the task's branch,
 	// so landing would merge nothing and lose the work.
 	ErrWrongBranch = errors.New("worktree isn't on the task's branch")
+	// ErrNothingToLand means the task's branch has no work the run's branch
+	// doesn't have, so its checks would only test the run's branch.
+	ErrNothingToLand = errors.New("nothing to land")
 	// ErrAlreadyLanded means the task has landed already: another land of
 	// it, perhaps at the same time, got there first.
 	ErrAlreadyLanded = errors.New("task has already landed")
@@ -275,6 +278,17 @@ func Land(repo, run string, p *graph.Plan, id string, who Who) error {
 		if _, err := GitWith(wt, identity, "", "commit", "-q", "-m", msg); err != nil {
 			return err
 		}
+	}
+
+	// The branch must hold work the run's branch doesn't: otherwise the
+	// merge is empty and the checks would only test the run's branch. Nothing
+	// is recorded, so the attempt stays open for the work to be added.
+	ahead, err := Git(repo, "rev-list", "--count", runRef+".."+branch)
+	if err != nil {
+		return err
+	}
+	if ahead == "0" {
+		return refuse(fmt.Errorf("%w: %q has no commits that %s doesn't have", ErrNothingToLand, id, runRef))
 	}
 
 	// 2. Every changed file must be inside the area. --no-renames lists both

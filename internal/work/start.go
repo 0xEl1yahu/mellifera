@@ -132,6 +132,7 @@ var refusalTypes = []struct {
 	{ErrNotReady, ErrorTypeNotReady},
 	{ErrDirtyArea, ErrorTypeDirtyArea},
 	{ErrWrongBranch, ErrorTypeWrongBranch},
+	{ErrNothingToLand, ErrorTypeNothingToLand},
 	{ErrLandRunning, ErrorTypeLandRunning},
 	{ErrAlreadyLanded, ErrorTypeAlreadyLanded},
 	{ErrNoAttemptsLeft, ErrorTypeNoAttemptsLeft},
