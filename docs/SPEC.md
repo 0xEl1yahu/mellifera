@@ -299,7 +299,11 @@ From slice 7, FILE is dropped from these: the run's approved plan is the plan
   using the attempt. This avoids checking several merges of the same tip
   when only one could publish. Task work and landings in other runs can
   still proceed in parallel. The holder:
-  1. commits anything uncommitted in the worktree;
+  1. commits anything uncommitted in the worktree, and refuses
+     (`nothing-to-land`) if the task's branch then has no commit the run's
+     branch lacks: the checks would only test the run's branch. Like
+     `wrong-branch`, this records nothing, so the claim and its attempt stay
+     open for the work to be added;
   2. refuses if any changed file is outside the task's `area`
      (`outside area`);
   3. merges the task into a temporary copy of the run's branch, refusing on a
@@ -328,8 +332,9 @@ From slice 7, FILE is dropped from these: the run's approved plan is the plan
   it is refused (`land-running`) while the task is landing. `agent failed` uses up the attempt.
   `out of credits` and `blocked by` don't: the task can be claimed again as the
   same attempt.
-- **`clean`** removes the worktrees of landed and released tasks. It keeps one
-  with unlanded work unless given `--force`.
+- **`clean`** removes the worktrees of landed and released tasks, and of
+  tasks with no attempts left, whose branches it keeps for inspection. It
+  keeps other unlanded work unless given `--force`.
 - **`next`** reads the claims: a landed task counts as passed, a claimed one as
   running, and a task that has used both attempts as failed. The `--passed`,
   `--running` and `--failed` flags stay, for harnesses that don't use
@@ -439,7 +444,7 @@ OpenTelemetry's severity numbers:
 
 | Severity | When | `error.type` |
 |---|---|---|
-| WARN (13) | A command refused, and nothing changed | `claimed`, `not-holder`, `not-ready`, `dirty-area`, `wrong-branch`, `land-running`, `already-landed`, `no-attempts-left`, `plan-changed`, `area-in-other-run`, `area-in-use`, `run-branch-checked-out` |
+| WARN (13) | A command refused, and nothing changed | `claimed`, `not-holder`, `not-ready`, `dirty-area`, `wrong-branch`, `nothing-to-land`, `land-running`, `already-landed`, `no-attempts-left`, `plan-changed`, `area-in-other-run`, `area-in-use`, `run-branch-checked-out` |
 | WARN (13) | `land` succeeded but couldn't clean up after itself | `cleanup-failed` |
 | ERROR (17) | `clean` found what a crash left behind (a landing lock, a worktree with no claim) | `crashed` |
 | INFO (9) | A claim forced away from its holder with `--force` | `forced` |
@@ -699,6 +704,7 @@ start it first).
 | `done_when` | The checks `land` will run, in order |
 | `dependencies` | Each task it depends on, with what it `creates` and its landed revision |
 | `previous` | On a retry only: the previous attempt's number, `error.type` and `error` |
+| `earlier_work` | On any later claim of the task (a retry or a restart), where the claim before it left work this claim's new worktree doesn't have: its `worktree` while still on disk, and its `branch` and `commit` while that branch holds commits the run's branch lacks. Left out when neither is left. The agent decides whether to reuse it |
 
 With `--text`, the same as a plain prompt, ending with fixed rules: work only
 in the worktree; change only the area, and if the work needs more, stop and

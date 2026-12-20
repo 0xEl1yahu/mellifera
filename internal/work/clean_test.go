@@ -128,6 +128,56 @@ func TestCleanRunning(t *testing.T) {
 	}
 }
 
+// A task with no attempts left is over: its worktrees go, and its branches
+// stay, holding the work for inspection. One failed attempt isn't over.
+func TestCleanGivenUp(t *testing.T) {
+	tests := []struct {
+		name     string
+		failures int
+		removed  bool
+	}{
+		{name: "an attempt left", failures: 1},
+		{name: "no attempts left", failures: 2, removed: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			needGit(t)
+			repo := commitRepo(t)
+			p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"false"}})
+			var wts, branches []string
+			for range tt.failures {
+				wt, err := Start(repo, testRun, p, "a", who("A"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				write(t, wt, "src/new.txt", "new\n")
+				if err := Land(repo, testRun, p, "a", who("A")); !errors.Is(err, ErrCheckFailed) {
+					t.Fatalf("land: err = %v, want ErrCheckFailed", err)
+				}
+				wts, branches = append(wts, wt), append(branches, lastEvent(t, repo, p, "a").Branch)
+			}
+
+			got, err := Clean(repo, testRun, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, wt := range wts {
+				if gone(t, wt) != tt.removed {
+					t.Errorf("worktree %s gone = %v, want %v: %+v", wt, !tt.removed, tt.removed, got)
+				}
+			}
+			for _, b := range branches {
+				if !branchExists(t, repo, b) {
+					t.Errorf("branch %s removed: %+v", b, got)
+				}
+			}
+			if tt.removed && (len(got.Removed) != len(wts) || !strings.Contains(got.Removed[0].Why, "no attempts left")) {
+				t.Errorf("cleaned = %+v, want the worktrees removed as no attempts left", got)
+			}
+		})
+	}
+}
+
 func TestCleanLandWorktree(t *testing.T) {
 	needGit(t)
 	repo := commitRepo(t)

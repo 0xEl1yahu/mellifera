@@ -20,7 +20,14 @@ type briefJSON struct {
 	Branch       string           `json:"branch"`
 	DoneWhen     []string         `json:"done_when"`
 	Dependencies []dependencyJSON `json:"dependencies"`
-	Previous     *previousJSON    `json:"previous,omitempty"` // on a retry only
+	Previous     *previousJSON    `json:"previous,omitempty"`     // on a retry only
+	EarlierWork  *earlierWorkJSON `json:"earlier_work,omitempty"` // on a later claim, while its work is there
+}
+
+type earlierWorkJSON struct {
+	Worktree string `json:"worktree,omitempty"`
+	Branch   string `json:"branch,omitempty"`
+	Commit   string `json:"commit,omitempty"`
 }
 
 type dependencyJSON struct {
@@ -47,6 +54,9 @@ func Brief(w io.Writer, b *work.TaskBrief) error {
 	}
 	if p := b.Previous; p != nil {
 		out.Previous = &previousJSON{Attempt: p.Attempt, ErrorType: string(p.ErrorType), Error: p.Error}
+	}
+	if e := b.EarlierWork; e != nil {
+		out.EarlierWork = &earlierWorkJSON{Worktree: e.Worktree, Branch: e.Branch, Commit: e.Commit}
 	}
 	return write(w, out)
 }
@@ -88,6 +98,15 @@ func BriefText(w io.Writer, b *work.TaskBrief) error {
 	}
 	if p := b.Previous; p != nil {
 		fmt.Fprintf(&s, "\nThe previous attempt (%d) ended with %s\n%s\n", p.Attempt, line(string(p.ErrorType)), block(p.Error))
+	}
+	if e := b.EarlierWork; e != nil {
+		s.WriteString("\nEarlier work on this task, not in your worktree\n")
+		if e.Worktree != "" {
+			fmt.Fprintf(&s, "  worktree: %s\n", line(e.Worktree))
+		}
+		if e.Branch != "" {
+			fmt.Fprintf(&s, "  branch: %s at %s\n", line(e.Branch), line(e.Commit))
+		}
 	}
 	s.WriteString("\nRules\n")
 	for _, r := range briefRules {

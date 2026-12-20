@@ -2,6 +2,7 @@ package work
 
 import (
 	"fmt"
+	"os"
 
 	"github.com/0xEl1yahu/mellifera/internal/graph"
 )
@@ -18,6 +19,7 @@ type TaskBrief struct {
 	DoneWhen     []string
 	Dependencies []DependencyBrief
 	Previous     *PreviousAttempt // on a retry only
+	EarlierWork  *EarlierWork     // on a later claim, while its work is still there
 }
 
 // DependencyBrief is a task the brief's task depends on, what it creates
@@ -33,6 +35,14 @@ type PreviousAttempt struct {
 	Attempt   int
 	ErrorType ErrorType
 	Error     string
+}
+
+// EarlierWork is where the claim before this one left its work, which this
+// claim's new worktree doesn't have.
+type EarlierWork struct {
+	Worktree string // "" once removed
+	Branch   string // with Commit, its tip; "" unless it holds work the run's branch lacks
+	Commit   string
 }
 
 // Brief builds the brief of a task that is claimed right now. A task that
@@ -86,5 +96,40 @@ func Brief(repo, run string, p *graph.Plan, id string) (*TaskBrief, error) {
 			break
 		}
 	}
+	if b.EarlierWork, err = earlierWork(repo, run, h, claim); err != nil {
+		return nil, err
+	}
 	return b, nil
+}
+
+// earlierWork finds what the claim before this one left: its worktree, if
+// still on disk, and its branch's tip, if the branch holds work the run's
+// branch lacks. It returns nil when neither is left.
+func earlierWork(repo, run string, h []Event, claim Event) (*EarlierWork, error) {
+	if claim.PreviousBranch == "" {
+		return nil, nil
+	}
+	e := &EarlierWork{}
+	for i := len(h) - 1; i >= 0; i-- {
+		if h[i].Branch == claim.PreviousBranch {
+			if _, err := os.Stat(h[i].Worktree); err == nil {
+				e.Worktree = h[i].Worktree
+			}
+			break
+		}
+	}
+	ref := "refs/heads/" + claim.PreviousBranch
+	if tip, err := Git(repo, "rev-parse", "--verify", "-q", ref); err == nil {
+		ahead, err := Git(repo, "rev-list", "--count", "refs/heads/mellifera-work/"+run+"/run.."+ref)
+		if err != nil {
+			return nil, err
+		}
+		if ahead != "0" {
+			e.Branch, e.Commit = claim.PreviousBranch, tip
+		}
+	}
+	if e.Worktree == "" && e.Branch == "" {
+		return nil, nil
+	}
+	return e, nil
 }

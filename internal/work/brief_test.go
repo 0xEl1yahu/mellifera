@@ -206,3 +206,84 @@ func TestBriefPreviousOnlyOnRetry(t *testing.T) {
 		})
 	}
 }
+
+// A later claim of a task is told where the claim before it left its work,
+// which its own new worktree doesn't have: the worktree while it's on disk,
+// and the branch's commit while the branch holds work the run's lacks.
+func TestBriefEarlierWork(t *testing.T) {
+	needGit(t)
+	tests := []struct {
+		name    string
+		end     func(t *testing.T, repo, wt string, p *graph.Plan) // ends the first claim
+		hasWT   bool
+		hasTip  bool
+		noClaim bool // no second claim: the first one's brief
+	}{
+		{name: "first claim", noClaim: true},
+		{name: "retry after a failed land", end: func(t *testing.T, repo, wt string, p *graph.Plan) {
+			write(t, wt, "src/new.txt", "new\n")
+			if err := Land(repo, testRun, p, "a", who("A")); !errors.Is(err, ErrCheckFailed) {
+				t.Fatalf("land: err = %v, want ErrCheckFailed", err)
+			}
+		}, hasWT: true, hasTip: true},
+		// release removes the worktree and keeps the branch.
+		{name: "restart after a release, work committed", end: func(t *testing.T, repo, wt string, p *graph.Plan) {
+			commitWork(t, wt, "src/new.txt", "new\n")
+			if err := Release(repo, testRun, p, "a", who("A"), ErrorTypeReleased, "", false); err != nil {
+				t.Fatal(err)
+			}
+		}, hasTip: true},
+		{name: "restart after a release, nothing committed", end: func(t *testing.T, repo, wt string, p *graph.Plan) {
+			if err := Release(repo, testRun, p, "a", who("A"), ErrorTypeReleased, "", false); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{name: "earlier work removed", end: func(t *testing.T, repo, wt string, p *graph.Plan) {
+			write(t, wt, "src/new.txt", "new\n")
+			if err := Land(repo, testRun, p, "a", who("A")); !errors.Is(err, ErrCheckFailed) {
+				t.Fatalf("land: err = %v, want ErrCheckFailed", err)
+			}
+			branch := lastEvent(t, repo, p, "a").Branch
+			if _, err := Git(repo, "worktree", "remove", "--force", wt); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Git(repo, "branch", "-D", branch); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := commitRepo(t)
+			p := landPlan(t, graph.Task{ID: "a", Area: []string{"src"}, DoneWhen: []string{"false"}})
+			wt, err := Start(repo, testRun, p, "a", who("A"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			first := lastEvent(t, repo, p, "a").Branch
+			if !tt.noClaim {
+				tt.end(t, repo, wt, p)
+				if _, err := Start(repo, testRun, p, "a", who("A")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got, err := Brief(repo, testRun, p, "a")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var want *EarlierWork
+			if tt.hasWT || tt.hasTip {
+				want = &EarlierWork{}
+			}
+			if tt.hasWT {
+				want.Worktree = wt
+			}
+			if tt.hasTip {
+				want.Branch, want.Commit = first, revParse(t, repo, "refs/heads/"+first)
+			}
+			if !reflect.DeepEqual(got.EarlierWork, want) {
+				t.Errorf("earlier work = %+v, want %+v", got.EarlierWork, want)
+			}
+		})
+	}
+}
