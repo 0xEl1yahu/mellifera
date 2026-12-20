@@ -235,7 +235,7 @@ mellifera approve --by Eli
   mellifera release T1 --reason out-of-credits
   ```
 
-- **`clean`** removes the worktrees, branches and locks that landed, released or crashed work left behind. It keeps work that never landed unless you give `--force`. It never removes the draft.
+- **`clean`** removes the worktrees, branches and locks that landed, released or crashed work left behind, and the worktrees of tasks with no attempts left (their branches stay, for inspection). It keeps other work that never landed unless you give `--force`. It never removes the draft.
 
   ```bash
   mellifera clean

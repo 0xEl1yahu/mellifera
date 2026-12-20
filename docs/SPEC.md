@@ -332,8 +332,9 @@ From slice 7, FILE is dropped from these: the run's approved plan is the plan
   it is refused (`land-running`) while the task is landing. `agent failed` uses up the attempt.
   `out of credits` and `blocked by` don't: the task can be claimed again as the
   same attempt.
-- **`clean`** removes the worktrees of landed and released tasks. It keeps one
-  with unlanded work unless given `--force`.
+- **`clean`** removes the worktrees of landed and released tasks, and of
+  tasks with no attempts left, whose branches it keeps for inspection. It
+  keeps other unlanded work unless given `--force`.
 - **`next`** reads the claims: a landed task counts as passed, a claimed one as
   running, and a task that has used both attempts as failed. The `--passed`,
   `--running` and `--failed` flags stay, for harnesses that don't use

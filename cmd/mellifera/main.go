@@ -66,8 +66,9 @@ refused with not-approved.
                       session's claim
   mellifera clean --run NAME [--force]
                       remove the worktrees, branches and locks that landed,
-                      released or crashed work left behind; --force also
-                      removes unlanded work
+                      released or crashed work left behind, and the worktrees
+                      of tasks with no attempts left; --force also removes
+                      unlanded work
   mellifera log --run NAME [--text]
                       the plan's approved versions, and every task's
                       attempts, with agent, model, worktree and result, as
