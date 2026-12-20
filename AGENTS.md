@@ -58,6 +58,12 @@ Python worker; it is not a Go package. Ask before adding another.
 
 **R9 · One branch and one PR per slice; small commits, each passing R5.**
 Never commit straight to `main`, never force-push. Merging is Eli's call.
+Small slices that build on one another may go up as one GitHub stack
+(`gh stack`, Eli, 20 Dec): one branch and PR per layer, each passing R5 with
+the layers below it. Stack tooling (`gh stack push`, `rebase`, `sync`) may
+force-push the stack's own branches with a lease; nothing else is
+force-pushed, and never `main`. Merging the stack (`gh stack merge`) is
+Eli's call.
 
 ## Talking to Eli
 
