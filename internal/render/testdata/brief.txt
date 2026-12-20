@@ -25,6 +25,10 @@ The previous attempt (1) ended with check-failed
 go test ./internal/limit/
 FAIL
 
+Earlier work on this task, not in your worktree
+  worktree: /repo/.mellifera/rate-limits/5432
+  branch: mellifera-work/rate-limits/5432 at 9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a291807
+
 Rules
   - Work only in the worktree above, never in the main folder.
   - Change only the paths in your area. If the work needs more, stop and say so.
