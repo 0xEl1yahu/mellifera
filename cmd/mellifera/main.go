@@ -450,6 +450,14 @@ type cmdArgs struct {
 	set      map[string]bool
 }
 
+// andList joins items as "a", "a and b" or "a, b and c".
+func andList(items []string) string {
+	if len(items) == 1 {
+		return items[0]
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
+}
+
 // workArgs reads the arguments of run new, approve and the commands that
 // act on a run. As in plan, the flags may come before or after the
 // positional arguments.
@@ -498,10 +506,22 @@ func workArgs(cmd string, args []string) (cmdArgs, error) {
 			}
 		}
 	}
+	// Name every missing flag at once, with the variables that can stand in.
+	var missing, vars []string
 	for _, f := range spec.required {
 		if _, ok := a.flags[f]; !ok {
-			return a, fmt.Errorf("%s needs %s NAME", cmd, f)
+			missing = append(missing, f+" NAME")
+			if v := fromEnv[f]; v != "" {
+				vars = append(vars, v)
+			}
 		}
+	}
+	if len(missing) != 0 {
+		msg := cmd + " needs " + andList(missing)
+		if len(vars) != 0 {
+			msg += " (or set " + andList(vars) + ")"
+		}
+		return a, errors.New(msg)
 	}
 	// A bad run name or harness is a usage error before the plan is even read.
 	if r, ok := a.flags["--run"]; ok {
