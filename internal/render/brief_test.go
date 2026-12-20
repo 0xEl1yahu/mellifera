@@ -23,6 +23,10 @@ func sampleBrief() *work.TaskBrief {
 		Previous: &work.PreviousAttempt{
 			Attempt: 1, ErrorType: work.ErrorTypeCheckFailed, Error: "go test ./internal/limit/\nFAIL",
 		},
+		EarlierWork: &work.EarlierWork{
+			Worktree: "/repo/.mellifera/rate-limits/5432", Branch: "mellifera-work/rate-limits/5432",
+			Commit: "9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a291807",
+		},
 	}
 }
 
@@ -38,12 +42,12 @@ func TestBriefText(t *testing.T) {
 
 func TestBriefTextFirstAttemptNoDependencies(t *testing.T) {
 	br := sampleBrief()
-	br.Previous, br.Dependencies = nil, nil
+	br.Previous, br.Dependencies, br.EarlierWork = nil, nil, nil
 	var b bytes.Buffer
 	if err := BriefText(&b, br); err != nil {
 		t.Fatal(err)
 	}
-	for _, gone := range []string{"previous attempt", "depends on"} {
+	for _, gone := range []string{"previous attempt", "depends on", "Earlier work"} {
 		if strings.Contains(b.String(), gone) {
 			t.Errorf("%q in a brief that has none:\n%s", gone, b.String())
 		}
@@ -75,14 +79,23 @@ func TestBriefJSON(t *testing.T) {
 		{"retry", func(*work.TaskBrief) {}, map[string]any{
 			"ok": true, "task": "T3", "attempt": float64(2), "worktree": "/repo/.mellifera/rate-limits/5433",
 			"previous": map[string]any{"attempt": float64(1), "error.type": "check-failed", "error": "go test ./internal/limit/\nFAIL"},
+			"earlier_work": map[string]any{
+				"worktree": "/repo/.mellifera/rate-limits/5432", "branch": "mellifera-work/rate-limits/5432",
+				"commit": "9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a291807",
+			},
 			"dependencies": []any{
 				map[string]any{"task": "T1", "creates": []any{"internal/limit/limit.go"}, "landed_revision": "3f1c9a2b7d4e5f60718293a4b5c6d7e8f9012345"},
 				map[string]any{"task": "T2", "creates": []any{}},
 			},
 		}, nil},
-		{"first attempt", func(b *work.TaskBrief) { b.Previous, b.Dependencies = nil, nil }, map[string]any{
+		{"first attempt", func(b *work.TaskBrief) { b.Previous, b.Dependencies, b.EarlierWork = nil, nil, nil }, map[string]any{
 			"dependencies": []any{}, "area": []any{"internal/limit", "docs/limit.md"},
-		}, []string{"previous"}},
+		}, []string{"previous", "earlier_work"}},
+		{"earlier work left only a worktree", func(b *work.TaskBrief) {
+			b.EarlierWork = &work.EarlierWork{Worktree: "/repo/.mellifera/rate-limits/5432"}
+		}, map[string]any{
+			"earlier_work": map[string]any{"worktree": "/repo/.mellifera/rate-limits/5432"},
+		}, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

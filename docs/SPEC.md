@@ -704,6 +704,7 @@ start it first).
 | `done_when` | The checks `land` will run, in order |
 | `dependencies` | Each task it depends on, with what it `creates` and its landed revision |
 | `previous` | On a retry only: the previous attempt's number, `error.type` and `error` |
+| `earlier_work` | On any later claim of the task (a retry or a restart), where the claim before it left work this claim's new worktree doesn't have: its `worktree` while still on disk, and its `branch` and `commit` while that branch holds commits the run's branch lacks. Left out when neither is left. The agent decides whether to reuse it |
 
 With `--text`, the same as a plain prompt, ending with fixed rules: work only
 in the worktree; change only the area, and if the work needs more, stop and
