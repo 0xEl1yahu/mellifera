@@ -61,7 +61,8 @@ func TestRetryAndLog(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("start: %d %s", code, stderr)
 	}
-	// No file yet: the check fails and the attempt is used.
+	// Not the file the check wants: the check fails and the attempt is used.
+	addWork(t, start1.Worktree)
 	if code, out, _ := runWork(t, with("land", "T1")...); code != 3 || out.Errors[0].Field != "done_when" {
 		t.Fatalf("first land: %d %+v", code, out)
 	}
