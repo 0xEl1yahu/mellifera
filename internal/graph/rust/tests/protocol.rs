@@ -312,3 +312,56 @@ fn statuses_are_validated_before_graph_errors() {
         assert_eq!(reply["error"]["code"], "bad-request");
     }
 }
+
+#[test]
+fn invalid_input_keeps_python_diagnostics() {
+    for (raw, op, message) in [
+        (
+            b"{".as_slice(),
+            Value::Null,
+            "not valid JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+        ),
+        (b"{\"a\":NaN}", Value::Null, "not valid JSON: NaN"),
+        (b"[Infinity]", Value::Null, "not valid JSON: Infinity"),
+        (b"[-Infinity]", Value::Null, "not valid JSON: -Infinity"),
+        (
+            b" \xff",
+            Value::Null,
+            "not valid UTF-8: 'utf-8' codec can't decode byte 0xff in position 1: invalid start byte",
+        ),
+        (
+            br#"{"protocol":1,"operation":"analyze","milestones":["\ud800"],"tasks":[]}"#,
+            json!("analyze"),
+            "milestones[0]: not valid Unicode",
+        ),
+        (
+            br#"{"protocol":1,"operation":"analyze","milestones":["M"]}"#,
+            json!("analyze"),
+            "request: missing field tasks",
+        ),
+    ] {
+        assert_eq!(
+            invoke(raw),
+            json!({"protocol":1,"operation":op,"error":{"code":"bad-request","message":message}})
+        );
+    }
+}
+
+#[test]
+fn task_diagnostics_include_the_index_and_field() {
+    for (field, bad, detail) in [
+        ("id", json!(7), "id: want a string"),
+        ("area", Value::Null, "area: want a list of strings"),
+        (
+            "depends_on",
+            json!(["A", 2]),
+            "depends_on[1]: want a string",
+        ),
+        ("effort", json!([]), "effort: want S, M or L"),
+    ] {
+        let mut input = single("A");
+        input["tasks"][0][field] = bad;
+        let reply = invoke(&serde_json::to_vec(&input).unwrap());
+        assert_eq!(reply["error"]["message"], format!("tasks[0].{detail}"));
+    }
+}

@@ -1,5 +1,6 @@
 //! Read existing plan fixtures and CLI goldens without invoking the worker.
 use super::*;
+use serde_json::{Value, json};
 use std::{fs, path::Path};
 
 fn read(path: &Path) -> Value {
@@ -72,8 +73,6 @@ fn analyses_and_next_steps_match_corpus() {
             assert_eq!(want["blocks"], json!(blocks), "{name} at {position}");
         }
         let req = Request {
-            protocol: json!(1),
-            operation: "analyze".into(),
             tasks,
             milestones,
             statuses: None,
