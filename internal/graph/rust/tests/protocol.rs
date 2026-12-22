@@ -1,0 +1,162 @@
+use serde_json::{Value, json};
+use std::io::Write;
+use std::process::{Command, Stdio};
+
+fn run(request: &[u8]) -> Vec<u8> {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mellifera-graph"))
+        .env("LC_ALL", "C")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(request).unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{:?}", output.stderr);
+    assert!(output.stdout.ends_with(b"\n"));
+    assert_eq!(output.stdout.iter().filter(|&&b| b == b'\n').count(), 1);
+    let reply: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(reply["protocol"], 1);
+    assert_ne!(reply.get("result").is_some(), reply.get("error").is_some());
+    let diagnostic = match reply.get("error") {
+        None => String::new(),
+        Some(err) => format!(
+            "mellifera_graph: {}: {}\n",
+            err["code"].as_str().unwrap(),
+            err["message"].as_str().unwrap()
+        ),
+    };
+    assert_eq!(output.stderr, diagnostic.as_bytes());
+    output.stdout
+}
+
+fn invoke(request: &[u8]) -> Value {
+    serde_json::from_slice(&run(request)).unwrap()
+}
+
+fn single(id: &str) -> Value {
+    json!({"protocol":1,"operation":"analyze","milestones":["M1"],
+        "tasks":[{"id":id,"depends_on":[],"milestone":"M1","effort":"S","area":["src"]}]})
+}
+
+#[test]
+fn python_wire_format() {
+    // Captured from the embedded worker at 2b173f8 via the Go adapter.
+    let input = br#"{"protocol":1,"operation":"analyze","milestones":["M1"],"tasks":[{"id":"A","depends_on":[],"milestone":"M1","effort":"S","area":["src"]}]}"#;
+    let expected = concat!(
+        r#"{"protocol":1,"operation":"analyze","result":{"order":["A"],"#,
+        r#""tasks":[{"id":"A","blocks":[],"leads_to":[],"priority":1,"wave":1,"on_critical_path":true}],"#,
+        r#""waves":[["A"]],"critical_path":["A"],"warnings":[]}}"#,
+        "\n"
+    );
+    assert_eq!(String::from_utf8(run(input)).unwrap(), expected);
+}
+
+#[test]
+fn one_task() {
+    for id in ["A", "build_2.v1-rc"] {
+        let reply = invoke(&serde_json::to_vec(&single(id)).unwrap());
+        assert_eq!(
+            reply,
+            json!({
+                "protocol":1, "operation":"analyze", "result":{
+                    "order":[id], "waves":[[id]], "critical_path":[id], "warnings":[],
+                    "tasks":[{"id":id, "blocks":[], "leads_to":[], "priority":1,
+                              "wave":1, "on_critical_path":true}]
+                }
+            })
+        );
+    }
+}
+
+#[test]
+fn duplicate_keys_fail_before_operation_is_echoed() {
+    for (input, key) in [
+        (
+            r#"{"protocol":1,"operation":"evaluate","milestones":["M"],"tasks":[],"statuses":{"A":"passed","A":"failed"}}"#,
+            "A",
+        ),
+        (
+            r#"{"operation":"analyze","tasks":[{"id":"A","\u0069d":"B"}]}"#,
+            "id",
+        ),
+        (r#"{"protocol":1,"protocol":1}"#, "protocol"),
+    ] {
+        assert_eq!(
+            invoke(input.as_bytes()),
+            json!({"protocol":1, "operation":null,
+            "error":{"code":"bad-request","message":format!("duplicate key \"{key}\"")}})
+        );
+    }
+}
+
+#[test]
+fn invalid_protocol_echoes_decoded_operation() {
+    for protocol in [json!(true), json!(1.0)] {
+        let mut req = single("A");
+        req["protocol"] = protocol;
+        assert_eq!(
+            invoke(&serde_json::to_vec(&req).unwrap()),
+            json!({
+            "protocol":1,"operation":"analyze",
+            "error":{"code":"bad-request","message":"protocol: want a whole number"}})
+        );
+    }
+}
+
+#[test]
+fn no_partial_answer_for_unimplemented_inputs() {
+    let mut req = single("A");
+    req["tasks"][0]["depends_on"] = json!(["B"]);
+    let mut two = single("A");
+    two["tasks"]
+        .as_array_mut()
+        .unwrap()
+        .push(single("B")["tasks"][0].clone());
+    let mut evaluate = single("A");
+    evaluate["operation"] = json!("evaluate");
+    evaluate["statuses"] = json!({});
+    let mut warning = single("A");
+    warning["tasks"][0]["area"] = json!(["example.go"]);
+    for input in [req, two, evaluate, warning] {
+        let reply = invoke(&serde_json::to_vec(&input).unwrap());
+        assert_eq!(reply["operation"], input["operation"]);
+        assert!(reply.get("error").is_some());
+    }
+}
+
+#[test]
+fn malformed_input_never_returns_a_plan() {
+    for input in [b"{} {}".as_slice(), b"{", b"\xff", b"[]"] {
+        let reply = invoke(input);
+        assert_eq!(reply["operation"], Value::Null);
+        assert_eq!(reply["error"]["code"], "bad-request");
+    }
+}
+
+#[test]
+fn reject_invalid_task_shapes_and_fields() {
+    let mut req = single("A");
+    let task = req["tasks"][0].clone();
+    req["tasks"][0] = json!(["A", [], "M1", "S", ["src"]]);
+    let check = |req: &Value| {
+        let reply = invoke(&serde_json::to_vec(req).unwrap());
+        assert_eq!(reply["error"]["code"], "bad-request", "{req}");
+    };
+    check(&req);
+    for (field, invalid) in [
+        ("id", json!("A B")),
+        ("area", Value::Null),
+        ("effort", json!("XL")),
+        ("depends_on", json!(true)),
+        ("milestone", json!("M2")),
+        ("unexpected", json!(42)),
+    ] {
+        req["tasks"][0] = task.clone();
+        req["tasks"][0][field] = invalid;
+        check(&req);
+    }
+    req["tasks"][0] = task;
+    req["milestones"] = json!(["M1", "M1"]);
+    check(&req);
+}
