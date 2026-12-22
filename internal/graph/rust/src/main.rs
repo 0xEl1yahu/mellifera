@@ -1,4 +1,4 @@
-//! Standalone protocol-1 trial. The Go CLI still uses the Python worker.
+//! Mellifera’s protocol-1 DAG worker. Read one request and emit one response.
 mod analyze;
 mod area;
 #[cfg(test)]

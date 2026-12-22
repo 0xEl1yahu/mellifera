@@ -40,7 +40,7 @@ fn single(id: &str) -> Value {
 }
 
 #[test]
-fn python_wire_format() {
+fn frozen_wire_format() {
     // Captured from the embedded worker at 2b173f8 via the Go adapter.
     let input = br#"{"protocol":1,"operation":"analyze","milestones":["M1"],"tasks":[{"id":"A","depends_on":[],"milestone":"M1","effort":"S","area":["src"]}]}"#;
     let expected = concat!(
@@ -314,7 +314,7 @@ fn statuses_are_validated_before_graph_errors() {
 }
 
 #[test]
-fn invalid_input_keeps_python_diagnostics() {
+fn invalid_input_keeps_frozen_diagnostics() {
     for (raw, op, message) in [
         (
             b"{".as_slice(),

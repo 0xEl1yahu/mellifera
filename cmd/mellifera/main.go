@@ -106,7 +106,7 @@ func main() {
 }
 
 // oneLine is err as one line for stderr. A graph worker failure carries what
-// the interpreter wrote, which can run to many lines; those are joined.
+// the worker wrote, which can run to many lines; those are joined.
 func oneLine(err error) string {
 	var ee *work.EngineError
 	if !errors.As(err, &ee) {

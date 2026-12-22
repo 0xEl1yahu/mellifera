@@ -96,7 +96,7 @@ impl<'de> Visitor<'de> for Strict<'_> {
     }
 }
 
-// Serde rejects lone UTF-16 surrogates at decode time. Python instead
+// Serde rejects lone UTF-16 surrogates at decode time. Protocol 1 instead
 // reports the field during validation. Only use the repaired object to
 // recover the location and operation, never to compute a result.
 fn surrogate_error(raw: &[u8], operation: &mut Option<String>) -> Option<String> {

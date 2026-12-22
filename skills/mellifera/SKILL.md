@@ -13,7 +13,7 @@ task passes only when `land` runs its own `done_when`.
 Eli asks once, approves once and reads one report. **Never show Eli the JSON,
 and never ask Eli to write it.** Eli may edit the draft if they want to.
 
-`mellifera` needs `python3` 3.13 or newer on the PATH.
+Install `mellifera` and its companion `mellifera-graph` together with `scripts/install.sh`. Keep both executables in the same directory.
 
 If the `mellifera` command isn't found, stop and tell Eli it needs installing.
 Don't work the order out by hand instead. `mellifera help` lists every

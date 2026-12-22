@@ -497,8 +497,8 @@ func TestMain(m *testing.M) {
 	// shell, or by a run whose land checks these tests, mustn't leak in.
 	for _, kv := range os.Environ() {
 		if k, _, _ := strings.Cut(kv, "="); strings.HasPrefix(k, "MELLIFERA_") {
-			// Tagged tests run in temporary directories, away from the staged sibling.
-			if k == work.EngineWorkerEnv && k != work.EnginePythonEnv {
+			// Go tests run in temporary directories, away from the staged sibling.
+			if k == work.EngineWorkerEnv {
 				continue
 			}
 			os.Unsetenv(k)

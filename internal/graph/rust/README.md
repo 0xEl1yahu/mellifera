@@ -1,40 +1,36 @@
-# Rust graph worker trial
+# Mellifera graph worker
 
-The default Go build still uses the embedded Python worker. The `rustgraph`
-build tag selects a standalone Rust worker for both protocol-1 operations.
-It reads one request from stdin, writes a single JSON line and exits. The
-tagged CLI uses the executable beside it, with no Python fallback.
+The Go CLI launches `mellifera-graph` once per command that needs analysis or
+evaluation. The process reads a protocol-1 JSON request from stdin and writes
+one response to stdout. A handled error includes a diagnostic on stderr.
+Go keeps plan validation, identity, claims, rendering and the public exit codes.
 
-Build a local pair from the repository root with Rust 1.100.1 and Go 1.27.
-Use a fresh directory so the installed CLI stays unchanged.
+Use `scripts/install.sh` at the repository root. It stages a matching CLI and
+worker, tests both operations and switches the `mellifera` symlink only after
+success. Previous installation directories remain available for rollback.
+To revert, run the earlier checkout’s installer or point the link at the
+previous pair. An absolute `MELLIFERA_GRAPH_RUST` overrides worker discovery
+for tests. Leave it unset for normal use.
+
+## Development
+
+Run `scripts/check.sh` from the repository root with Go 1.27+, Rust, Cargo,
+rustfmt and Clippy. The script uses the locked crate versions and builds a
+release worker for Go’s temporary test binaries. Cargo needs registry access
+on first use unless the dependencies have been cached or vendored. The CLI
+and worker never build or download anything.
+
+For an isolated build and performance checks, run the following from the
+repository root.
 
 ```sh
-stage="$(mktemp -d)"
-export CARGO_TARGET_DIR="$stage/target"
-cargo build --release --locked --manifest-path internal/graph/rust/Cargo.toml
-cp "$stage/target/release/mellifera-graph" "$stage/"
-go build -tags rustgraph -o "$stage/mellifera" ./cmd/mellifera
-"$stage/mellifera" plan internal/graph/testdata/corpus/diamond.json
-"$stage/mellifera" next internal/graph/testdata/corpus/diamond.json --passed A
+export CARGO_TARGET_DIR="$(mktemp -d)"
+cargo build --locked --release --manifest-path internal/graph/rust/Cargo.toml
+export MELLIFERA_GRAPH_RUST="$CARGO_TARGET_DIR/release/mellifera-graph"
+go test ./internal/work -run '^$' -bench 'Benchmark(Analyze|Evaluate)' -benchmem
 ```
 
-Run the Rust tests and both Go configurations. Go places test binaries in
-temporary directories. Use an absolute worker path only for the tagged test
-command. The default build uses `MELLIFERA_GRAPH_PYTHON` as before.
-
-```sh
-cargo test --locked --all-targets --manifest-path internal/graph/rust/Cargo.toml
-go test -race -cover ./...
-MELLIFERA_GRAPH_RUST="$stage/mellifera-graph" go test -tags rustgraph -race -cover ./...
-```
-
-Keep both artifacts from the same revision together. Record their checksums
-before transfer. The adapter checks the protocol but cannot distinguish two
-different builds speaking the same protocol. For rollback, return to the
-existing untagged CLI.
-
-The approved difference concerns parent path components. The worker uses
-Go's lexical path rules so `third/x/../a` overlaps `third/a`. The two tasks
-wait for each other in priority order, consistent with Go's claim check.
-The Unicode tables come from the repository's Go-generated area fixture,
-which is embedded at Rust compile time.
+These benchmarks include process startup and the Go adapter. The worker
+embeds Go’s Unicode tables from `../testdata/arearule.json`. Go verifies that
+fixture against its own path rules. A toolchain change that modifies them
+needs a joint review of claim checks and worker scheduling.

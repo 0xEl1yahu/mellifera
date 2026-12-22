@@ -9,6 +9,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -103,6 +104,67 @@ func chain1200(t *testing.T, p *graph.Plan) {
 	}
 	if len(p.Tasks) != 1200 || len(p.Waves) != 1200 || len(p.CriticalPath) != 1200 || p.Warnings != nil {
 		t.Errorf("%d tasks, %d waves, %d critical, warnings %v", len(p.Tasks), len(p.Waves), len(p.CriticalPath), p.Warnings)
+	}
+}
+
+// Compare the worker's wave assignments with the same path checks used by Go claims.
+func TestAnalyzeShuffledDAGs(t *testing.T) {
+	rnd := rand.New(rand.NewSource(1))
+	areas := []string{"a/", "a/b/", "a/b/c.go", "ab/", "d/", ".", "third/x/../a", "THIRD/a"}
+	for trial := range 300 {
+		g := benchPlan(1 + rnd.Intn(12))
+		for i := range g.Tasks {
+			task := &g.Tasks[i]
+			task.Title = task.ID
+			task.Area = []string{areas[rnd.Intn(len(areas))]}
+			task.DependsOn = nil
+			for j := range i {
+				if rnd.Intn(4) == 0 {
+					task.DependsOn = append(task.DependsOn, g.Tasks[j].ID)
+				}
+			}
+		}
+		rnd.Shuffle(len(g.Tasks), func(i, j int) { g.Tasks[i], g.Tasks[j] = g.Tasks[j], g.Tasks[i] })
+		p, err := Analyze(g)
+		if err != nil {
+			t.Fatalf("trial %d: %v", trial, err)
+		}
+		if again, err := Analyze(g); err != nil || !reflect.DeepEqual(again, p) {
+			t.Fatalf("trial %d: repeat analysis differed or failed (%v)", trial, err)
+		}
+		byID := make(map[string]graph.Planned)
+		priorities := make(map[int]bool)
+		for _, task := range p.Tasks {
+			if task.Priority < 1 || task.Priority > len(g.Tasks) || priorities[task.Priority] {
+				t.Fatalf("trial %d: invalid priority %d", trial, task.Priority)
+			}
+			priorities[task.Priority] = true
+			for _, d := range task.DependsOn {
+				if dep, ok := byID[d]; !ok || dep.Priority >= task.Priority || dep.Wave >= task.Wave {
+					t.Fatalf("trial %d: %s must precede %s", trial, d, task.ID)
+				}
+			}
+			byID[task.ID] = task
+		}
+		placed := make(map[string]bool)
+		for w, ids := range p.Waves {
+			for i, id := range ids {
+				a := byID[id]
+				if placed[id] || a.Wave != w+1 {
+					t.Fatalf("trial %d: invalid placement of %s", trial, id)
+				}
+				placed[id] = true
+				for _, other := range ids[:i] {
+					b := byID[other]
+					if graph.InArea(a.Area[0], b.Area) || graph.InArea(b.Area[0], a.Area) {
+						t.Fatalf("trial %d: %s and %s overlap in wave %d", trial, id, other, w+1)
+					}
+				}
+			}
+		}
+		if len(placed) != len(g.Tasks) || len(byID) != len(g.Tasks) {
+			t.Fatalf("trial %d: incomplete schedule", trial)
+		}
 	}
 }
 
@@ -264,10 +326,6 @@ func stub(t *testing.T, body string) {
 	t.Setenv(EngineWorkerEnv, path)
 }
 
-// tooOld is a worker body that runs the real worker on a Python that says
-// it's 3.12. The worker's source is the last of its arguments, after -c.
-const tooOld = `exec "$REAL" -I -B -S -c 'import sys; sys.version_info = (3, 12, 9); exec(sys.argv[1])' "$5"`
-
 // edit is a worker body that runs the real worker and rewrites its output.
 func edit(from, to string) string {
 	return fmt.Sprintf(`"$REAL" "$@" | sed 's/%s/%s/'`, from, to)
@@ -292,6 +350,8 @@ func TestEngineFailures(t *testing.T) {
 		stderr     string
 	}
 	cases := []failure{
+		{name: "Rust gets only stdin", body: `[ "$#" = 0 ] || exit 9; exec "$REAL"`},
+		{name: "wrong worker", body: `echo '{"protocol":1,"operation":null,"error":{"code":"wrong-version","message":"wrong worker"}}'`, want: ErrEngineProtocol},
 		{name: "stub works", body: `exec "$REAL" "$@"`},
 		{name: "non-zero exit", body: "echo boom >&2; exit 3", want: ErrEngineFailed, stderr: "boom"},
 		{name: "truncated JSON", body: `printf '{"protocol":1,'`, want: ErrEngineFailed},
@@ -307,18 +367,6 @@ func TestEngineFailures(t *testing.T) {
 		{name: "incomplete ranking", evaluate: true, body: edit(`"ranked":\["A","B"\]`, `"ranked":["A"]`), want: ErrEngineProtocol},
 		{name: "duplicated ranked id", evaluate: true, body: edit(`"ranked":\["A","B"\]`, `"ranked":["A","A"]`), want: ErrEngineProtocol},
 		{name: "run and skip overlap", evaluate: true, body: edit(`"skip":\[\]`, `"skip":["A"]`), want: ErrEngineProtocol},
-	}
-	if EngineWorkerEnv == EnginePythonEnv {
-		cases = append(cases, []failure{
-			{name: "too old", body: tooOld, want: ErrEngineVersion, stderr: "Python 3.12 is too old"},
-			{name: "too old, evaluate", evaluate: true, body: tooOld, want: ErrEngineVersion},
-			{name: "only the worker runs, with -I -B -S -c", body: `[ "$4" = "-c" ] || { echo "args: $*" >&2; exit 9; }; exec "$REAL" "$@"`},
-		}...)
-	} else {
-		cases = append(cases,
-			failure{name: "Rust gets only stdin", body: `[ "$#" = 0 ] || exit 9; exec "$REAL"`},
-			failure{name: "unexpected Python error", body: `echo '{"protocol":1,"operation":null,"error":{"code":"python-version","message":"wrong worker"}}'`, want: ErrEngineProtocol},
-		)
 	}
 	g := smallPlan(t)
 	for _, c := range cases {
@@ -346,7 +394,7 @@ func TestEngineFailures(t *testing.T) {
 }
 
 func TestEngineMissing(t *testing.T) {
-	cases := []string{filepath.Join(t.TempDir(), "no-such-python"), "no-such-python-on-path"}
+	cases := []string{filepath.Join(t.TempDir(), "no-such-worker"), "no-such-worker-on-path"}
 	for _, name := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv(EngineWorkerEnv, name)

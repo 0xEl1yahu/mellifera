@@ -30,9 +30,9 @@ func benchPlan(n int) *graph.Graph {
 	return &g
 }
 
-// BenchmarkAnalyze times one worker call, interpreter start included.
+// BenchmarkAnalyze times one worker call, process startup included.
 func BenchmarkAnalyze(b *testing.B) {
-	for _, n := range []int{50, 500, 2000} {
+	for _, n := range []int{5, 50, 500, 2000} {
 		g := benchPlan(n)
 		b.Run(fmt.Sprint(n), func(b *testing.B) {
 			for b.Loop() {
@@ -60,6 +60,20 @@ func BenchmarkAnalyzeAreaShapes(b *testing.B) {
 		b.Run(shape, func(b *testing.B) {
 			for b.Loop() {
 				if _, err := Analyze(g); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+func BenchmarkEvaluate(b *testing.B) {
+	for _, n := range []int{5, 50, 500, 2000} {
+		g := benchPlan(n)
+		st := map[string]graph.TaskStatus{"T0": graph.StatusPassed}
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			for b.Loop() {
+				if _, err := evaluate(g, st); err != nil {
 					b.Fatal(err)
 				}
 			}

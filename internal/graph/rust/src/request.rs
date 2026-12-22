@@ -1,4 +1,4 @@
-//! Keep the Python protocol's validation order and field-specific diagnostics.
+//! Keep the protocol's validation order and field-specific diagnostics.
 use super::{Request, Task};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashSet};

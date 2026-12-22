@@ -29,16 +29,16 @@ ahead. No field, flag or option without code that reads it and a test. If a
 slice won't fit in one PR Eli can review in one sitting, stop and ask.
 
 **R5 · Done means proven.** Before calling anything done, run
-`gofmt -l .`, `go vet ./...`, `go test -race -cover ./...` and
-`python3 -I -B -m unittest discover -s internal/graph/py/tests -t internal/graph/py`, and
-show the output. A claim without output isn't done. Coverage is reported, not
+`scripts/check.sh` and show the output. It runs `gofmt -l .`, `go vet ./...`,
+Rust formatting, Clippy, locked debug and release tests, a release worker
+build and `go test -race -cover ./...` with that worker. Coverage is reported, not
 required: there's no minimum, so no test is written just to hit a number.
 
 ## Go conventions
 
 **R6 · Plain Go, standard library only.** Adding any dependency needs Eli's
-yes. The one exception: Python 3.13+, standard library only, for the graph
-worker (Eli, 16 Dec). Errors are typed and checked with `errors.Is` / `errors.As`, never by
+yes. The Rust graph worker uses the standard library plus serde and serde_json
+with a checked-in Cargo.lock. Go errors are typed and checked with `errors.Is` / `errors.As`, never by
 matching strings. Tests are table-driven.
 
 **R7 · Pure where it can be.** No network and no model calls, ever. `plan` and
@@ -51,8 +51,8 @@ how long ago an attempt started).
 
 **R8 · Four packages:** `cmd/mellifera` (thin), `internal/graph` (the core),
 `internal/render` (output), `internal/work` (git, worktrees and checks: the
-only package that runs commands). `internal/graph/py/` holds the embedded
-Python worker; it is not a Go package. Ask before adding another.
+only package that runs commands). `internal/graph/rust/` holds the separate
+Rust worker executable and its tests. Ask before adding another.
 
 ## Git
 
