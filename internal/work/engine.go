@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -17,7 +16,7 @@ import (
 // The ways running the graph worker can fail. Each comes wrapped in an
 // *EngineError; match them with errors.Is.
 var (
-	ErrEngineMissing  = errors.New("no Python interpreter for the graph worker")
+	ErrEngineMissing  = errors.New(missingEngine)
 	ErrEngineVersion  = errors.New("the graph worker needs Python 3.13 or later")
 	ErrEngineFailed   = errors.New("the graph worker failed")
 	ErrEngineProtocol = errors.New("the graph worker broke its protocol")
@@ -27,7 +26,7 @@ var (
 type EngineError struct {
 	Kind   error  // one of the ErrEngine values
 	Detail string // what happened, for people
-	Stderr string // what the interpreter wrote to stderr, if anything
+	Stderr string // what the worker wrote to stderr, if anything
 }
 
 func (e *EngineError) Error() string {
@@ -44,24 +43,8 @@ func engineErr(kind error, stderr, format string, a ...any) error {
 	return &EngineError{Kind: kind, Detail: fmt.Sprintf(format, a...), Stderr: stderr}
 }
 
-// EnginePythonEnv names the interpreter to run the worker with. Unset, it's
-// python3 on PATH.
+// EnginePythonEnv is the interpreter override for the default build.
 const EnginePythonEnv = "MELLIFERA_GRAPH_PYTHON"
-
-// python finds the interpreter. Its version is the worker's to check: one
-// process per call, not two (the worker answers "python-version" when the
-// interpreter is too old).
-func python() (string, error) {
-	name := os.Getenv(EnginePythonEnv)
-	if name == "" {
-		name = "python3"
-	}
-	py, err := exec.LookPath(name)
-	if err != nil {
-		return "", engineErr(ErrEngineMissing, "", "%s: %v", name, err)
-	}
-	return py, nil
-}
 
 // The protocol, as docs/SPEC.md and the worker's docstring give it.
 const protocol = 1
@@ -246,7 +229,7 @@ func request(g *graph.Graph, operation string, statuses map[string]string) worke
 // call runs the worker on one request and decodes its result into res,
 // whose JSON object must have exactly keys.
 func call(req workerRequest, res any, keys []string) error {
-	py, err := python()
+	program, err := EngineExecutable()
 	if err != nil {
 		return err
 	}
@@ -255,13 +238,11 @@ func call(req workerRequest, res any, keys []string) error {
 		return err
 	}
 	var stdout, stderr bytes.Buffer
-	// -S: the worker is standard library only, so site's start-up work is
-	// time spent for nothing.
-	cmd := exec.Command(py, "-I", "-B", "-S", "-c", graph.WorkerSource)
+	cmd := exec.Command(program, workerArgs()...)
 	cmd.Stdin = bytes.NewReader(body)
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
-		return engineErr(ErrEngineFailed, stderr.String(), "%s: %v", py, err)
+		return engineErr(ErrEngineFailed, stderr.String(), "%s: %v", program, err)
 	}
 	var resp workerResponse
 	if err := strict(stdout.Bytes(), &resp, nil); err != nil {
@@ -270,8 +251,8 @@ func call(req workerRequest, res any, keys []string) error {
 	switch {
 	case resp.Protocol != protocol:
 		return engineErr(ErrEngineProtocol, stderr.String(), "protocol %d, want %d", resp.Protocol, protocol)
-	case resp.Error != nil && resp.Error.Code == "python-version": // before it read the request
-		return engineErr(ErrEngineVersion, stderr.String(), "%s: %s", py, resp.Error.Message)
+	case EngineWorkerEnv == EnginePythonEnv && resp.Error != nil && resp.Error.Code == "python-version": // before it read the request
+		return engineErr(ErrEngineVersion, stderr.String(), "%s: %s", program, resp.Error.Message)
 	case resp.Operation == nil || *resp.Operation != req.Operation:
 		return engineErr(ErrEngineProtocol, stderr.String(), "operation not echoed")
 	case resp.Error != nil && resp.Result != nil:

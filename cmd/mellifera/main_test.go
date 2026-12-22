@@ -497,6 +497,10 @@ func TestMain(m *testing.M) {
 	// shell, or by a run whose land checks these tests, mustn't leak in.
 	for _, kv := range os.Environ() {
 		if k, _, _ := strings.Cut(kv, "="); strings.HasPrefix(k, "MELLIFERA_") {
+			// Tagged tests run in temporary directories, away from the staged sibling.
+			if k == work.EngineWorkerEnv && k != work.EnginePythonEnv {
+				continue
+			}
 			os.Unsetenv(k)
 		}
 	}
@@ -521,7 +525,7 @@ func TestBuildName(t *testing.T) {
 // An engine that can't run is exit 2 with one stderr line, never a quiet
 // fall back to scoring in Go. next and report ask the engine too.
 func TestEngineErrorExits2(t *testing.T) {
-	t.Setenv(work.EnginePythonEnv, filepath.Join(t.TempDir(), "no-such-python"))
+	t.Setenv(work.EngineWorkerEnv, filepath.Join(t.TempDir(), "no-such-worker"))
 	tests := []struct {
 		name  string
 		args  []string
@@ -541,9 +545,9 @@ func TestEngineErrorExits2(t *testing.T) {
 				t.Errorf("stdout = %q, want nothing", stdout.String())
 			}
 			errText := strings.TrimSuffix(stderr.String(), "\n")
-			if strings.Contains(errText, "\n") || !strings.Contains(errText, "no-such-python") ||
+			if strings.Contains(errText, "\n") || !strings.Contains(errText, "no-such-worker") ||
 				!strings.Contains(errText, work.ErrEngineMissing.Error()) {
-				t.Errorf("stderr = %q, want one line naming the interpreter and the reason", stderr.String())
+				t.Errorf("stderr = %q, want one line naming the executable and the reason", stderr.String())
 			}
 		})
 	}
@@ -600,21 +604,21 @@ func TestNoRuntimeGoScoring(t *testing.T) {
 	}
 }
 
-// Every command that needs the graph worker starts one interpreter, no
+// Every command that needs the graph worker starts one worker, no
 // matter how many answers it uses: the budget is one start per command.
-func TestEngineStartsOneInterpreter(t *testing.T) {
+func TestEngineStartsOneWorker(t *testing.T) {
 	planFile := newWorkRepo(t)
-	py, err := exec.LookPath("python3")
+	program, err := work.EngineExecutable()
 	if err != nil {
-		t.Skip("no python3")
+		t.Fatal(err)
 	}
 	log := filepath.Join(t.TempDir(), "starts")
-	wrapper := filepath.Join(t.TempDir(), "python-counting")
-	script := "#!/bin/sh\necho start >> '" + log + "'\nexec '" + py + "' \"$@\"\n"
+	wrapper := filepath.Join(t.TempDir(), "worker-counting")
+	script := "#!/bin/sh\necho start >> '" + log + "'\nexec '" + program + "' \"$@\"\n"
 	if err := os.WriteFile(wrapper, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv(work.EnginePythonEnv, wrapper)
+	t.Setenv(work.EngineWorkerEnv, wrapper)
 	who := []string{"--agent", "a", "--harness", "h"}
 	var worktree string
 	tests := []struct {
@@ -667,7 +671,7 @@ func TestEngineStartsOneInterpreter(t *testing.T) {
 			}
 			data, _ := os.ReadFile(log)
 			if n := strings.Count(string(data), "start"); n != 1 {
-				t.Errorf("%d interpreter starts, want 1", n)
+				t.Errorf("%d worker starts, want 1", n)
 			}
 		})
 	}

@@ -8,7 +8,6 @@ import (
 	"maps"
 	"math/rand"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -249,20 +248,20 @@ func TestEvaluateRankAndFailureOrder(t *testing.T) {
 	}
 }
 
-// stub writes a shell script standing in for Python, and points the engine
-// at it. It runs body for the worker, with $REAL the real python3.
+// stub writes a shell script standing in for the worker, and points the engine
+// at it. It runs body for the worker, with $REAL the configured executable.
 func stub(t *testing.T, body string) {
 	t.Helper()
-	real, err := exec.LookPath("python3")
+	real, err := EngineExecutable()
 	if err != nil {
 		t.Fatal(err)
 	}
 	script := fmt.Sprintf("#!/bin/sh\nREAL=%q\n%s\n", real, body)
-	path := filepath.Join(t.TempDir(), "python")
+	path := filepath.Join(t.TempDir(), "worker")
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv(EnginePythonEnv, path)
+	t.Setenv(EngineWorkerEnv, path)
 }
 
 // tooOld is a worker body that runs the real worker on a Python that says
@@ -286,16 +285,14 @@ func smallPlan(t *testing.T) *graph.Graph {
 }
 
 func TestEngineFailures(t *testing.T) {
-	cases := []struct {
+	type failure struct {
 		name, body string
 		evaluate   bool
 		want       error
 		stderr     string
-	}{
+	}
+	cases := []failure{
 		{name: "stub works", body: `exec "$REAL" "$@"`},
-		{name: "too old", body: tooOld, want: ErrEngineVersion, stderr: "Python 3.12 is too old"},
-		{name: "too old, evaluate", evaluate: true, body: tooOld, want: ErrEngineVersion},
-		{name: "only the worker runs, with -I -B -S -c", body: `[ "$4" = "-c" ] || { echo "args: $*" >&2; exit 9; }; exec "$REAL" "$@"`},
 		{name: "non-zero exit", body: "echo boom >&2; exit 3", want: ErrEngineFailed, stderr: "boom"},
 		{name: "truncated JSON", body: `printf '{"protocol":1,'`, want: ErrEngineFailed},
 		{name: "two objects", body: `out=$("$REAL" "$@"); echo "$out"; echo "$out"`, want: ErrEngineFailed},
@@ -310,6 +307,18 @@ func TestEngineFailures(t *testing.T) {
 		{name: "incomplete ranking", evaluate: true, body: edit(`"ranked":\["A","B"\]`, `"ranked":["A"]`), want: ErrEngineProtocol},
 		{name: "duplicated ranked id", evaluate: true, body: edit(`"ranked":\["A","B"\]`, `"ranked":["A","A"]`), want: ErrEngineProtocol},
 		{name: "run and skip overlap", evaluate: true, body: edit(`"skip":\[\]`, `"skip":["A"]`), want: ErrEngineProtocol},
+	}
+	if EngineWorkerEnv == EnginePythonEnv {
+		cases = append(cases, []failure{
+			{name: "too old", body: tooOld, want: ErrEngineVersion, stderr: "Python 3.12 is too old"},
+			{name: "too old, evaluate", evaluate: true, body: tooOld, want: ErrEngineVersion},
+			{name: "only the worker runs, with -I -B -S -c", body: `[ "$4" = "-c" ] || { echo "args: $*" >&2; exit 9; }; exec "$REAL" "$@"`},
+		}...)
+	} else {
+		cases = append(cases,
+			failure{name: "Rust gets only stdin", body: `[ "$#" = 0 ] || exit 9; exec "$REAL"`},
+			failure{name: "unexpected Python error", body: `echo '{"protocol":1,"operation":null,"error":{"code":"python-version","message":"wrong worker"}}'`, want: ErrEngineProtocol},
+		)
 	}
 	g := smallPlan(t)
 	for _, c := range cases {
@@ -340,7 +349,7 @@ func TestEngineMissing(t *testing.T) {
 	cases := []string{filepath.Join(t.TempDir(), "no-such-python"), "no-such-python-on-path"}
 	for _, name := range cases {
 		t.Run(name, func(t *testing.T) {
-			t.Setenv(EnginePythonEnv, name)
+			t.Setenv(EngineWorkerEnv, name)
 			if _, err := Analyze(smallPlan(t)); !errors.Is(err, ErrEngineMissing) {
 				t.Errorf("err = %v, want ErrEngineMissing", err)
 			}
