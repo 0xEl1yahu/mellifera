@@ -6,6 +6,7 @@ use std::collections::{BinaryHeap, HashMap};
 // Indices always refer to file positions. Only order is topologically sorted.
 pub struct Graph {
     pub order: Vec<usize>,
+    pub deps: Vec<Vec<usize>>,
     pub blocks: Vec<Vec<usize>>,
 }
 
@@ -23,6 +24,7 @@ impl Graph {
             }
         }
 
+        let mut deps = vec![Vec::new(); tasks.len()];
         let mut blocks = vec![Vec::new(); tasks.len()];
         let mut waiting = Vec::with_capacity(tasks.len());
         let mut ready = BinaryHeap::new();
@@ -35,6 +37,7 @@ impl Graph {
                     });
                 };
                 blocks[before].push(i);
+                deps[i].push(before);
             }
             waiting.push(t.depends_on.len());
             if t.depends_on.is_empty() {
@@ -61,7 +64,11 @@ impl Graph {
                 message: format!("cycle: {cycle} (each depends on the next)"),
             });
         }
-        Ok(Self { order, blocks })
+        Ok(Self {
+            order,
+            blocks,
+            deps,
+        })
     }
 }
 

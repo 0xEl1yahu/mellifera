@@ -1,6 +1,5 @@
 //! Standalone protocol-1 trial. The Go CLI still uses the Python worker.
-// Exercise the area index independently before connecting wave placement.
-#[cfg(test)]
+mod analyze;
 mod area;
 #[cfg(test)]
 mod corpus;
@@ -36,17 +35,17 @@ struct Task {
 }
 
 #[derive(Serialize)]
-struct Response {
+struct Response<'a> {
     protocol: u8,
     operation: Option<String>,
     #[serde(flatten)]
-    body: Body,
+    body: Body<'a>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "lowercase")]
-enum Body {
-    Result(Analysis),
+enum Body<'a> {
+    Result(analyze::Analysis<'a>),
     Error(Failure),
 }
 
@@ -63,26 +62,6 @@ impl Failure {
             message,
         }
     }
-}
-
-// Serialize in the same field order as the Python worker.
-#[derive(Serialize)]
-struct Analysis {
-    order: Vec<String>,
-    tasks: Vec<Planned>,
-    waves: Vec<Vec<String>>,
-    critical_path: Vec<String>,
-    warnings: Vec<Value>,
-}
-
-#[derive(Serialize)]
-struct Planned {
-    id: String,
-    blocks: Vec<String>,
-    leads_to: Vec<String>,
-    priority: usize,
-    wave: usize,
-    on_critical_path: bool,
 }
 
 fn parse(input: Value) -> Result<Request, String> {
@@ -167,75 +146,35 @@ fn parse(input: Value) -> Result<Request, String> {
     Ok(req)
 }
 
-fn analyze(req: &Request, graph: &Graph) -> Result<Analysis, String> {
-    let &[i] = graph.order.as_slice() else {
-        return Err("this trial supports one task".into());
-    };
-    let task = &req.tasks[i];
-    let id = &task.id;
-    // Until scoring and warning generation land, refuse any input
-    // that could need them. Never return a plausible but incomplete plan.
-    if (task.effort == "L" && task.milestone == req.milestones[0])
-        || task
-            .area
-            .iter()
-            .any(|p| p.ends_with(".go") && !p.ends_with("_test.go"))
-    {
-        return Err("this trial requires an independent task without potential warnings".into());
+fn solve(req: &Request) -> Result<Body<'_>, Failure> {
+    let graph = Graph::new(&req.tasks)?;
+    if req.operation == "evaluate" {
+        return Err(Failure::bad_request(
+            "evaluation is not implemented yet".into(),
+        ));
     }
-    let rank = rank::Rank::new(&req.tasks, &req.milestones, graph)?;
-    Ok(Analysis {
-        order: vec![id.clone()],
-        tasks: vec![Planned {
-            id: id.clone(),
-            blocks: graph.blocks[i]
-                .iter()
-                .map(|&b| req.tasks[b].id.clone())
-                .collect(),
-            leads_to: rank
-                .descendants(i)
-                .map(|p| req.tasks[graph.order[p]].id.clone())
-                .collect(),
-            priority: rank.priority[i],
-            wave: 1,
-            on_critical_path: true,
-        }],
-        waves: vec![vec![id.clone()]],
-        critical_path: vec![id.clone()],
-        warnings: vec![],
-    })
-}
-
-fn handle(raw: &[u8]) -> Response {
-    let mut operation = None;
-    let result = wire::decode(raw)
+    analyze::analyze(req, &graph)
+        .map(Body::Result)
         .map_err(Failure::bad_request)
-        .and_then(|value| {
-            operation = value["operation"].as_str().map(str::to_owned);
-            let req = parse(value).map_err(Failure::bad_request)?;
-            let graph = Graph::new(&req.tasks)?;
-            if req.operation == "evaluate" {
-                return Err(Failure::bad_request(
-                    "evaluation is not implemented yet".into(),
-                ));
-            }
-            analyze(&req, &graph).map_err(Failure::bad_request)
-        });
-    let body = match result {
-        Ok(value) => Body::Result(value),
-        Err(error) => Body::Error(error),
-    };
-    Response {
-        protocol: 1,
-        operation,
-        body,
-    }
 }
 
 fn main() -> io::Result<()> {
     let mut input = Vec::new();
     io::stdin().read_to_end(&mut input)?;
-    let response = handle(&input);
+    let mut operation = None;
+    let parsed = wire::decode(&input).and_then(|value| {
+        operation = value["operation"].as_str().map(str::to_owned);
+        parse(value)
+    });
+    let body = match parsed {
+        Ok(ref req) => solve(req).unwrap_or_else(Body::Error),
+        Err(message) => Body::Error(Failure::bad_request(message)),
+    };
+    let response = Response {
+        protocol: 1,
+        operation,
+        body,
+    };
     if let Body::Error(Failure { code, message }) = &response.body {
         eprintln!("mellifera_graph: {code}: {message}");
     }

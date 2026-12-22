@@ -71,6 +71,34 @@ fn order_links_and_priorities_match_corpus() {
             let blocks: Vec<_> = g.blocks[i].iter().map(|&b| &tasks[b].id).collect();
             assert_eq!(want["blocks"], json!(blocks), "{name} at {position}");
         }
+        let req = Request {
+            protocol: json!(1),
+            operation: "analyze".into(),
+            tasks,
+            milestones,
+            statuses: None,
+        };
+        if name != "chain-1200.json" {
+            let answer = serde_json::to_value(analyze::analyze(&req, &g).unwrap()).unwrap();
+            let golden = read(&root.join("../../render/testdata/corpus").join(name));
+            for key in ["warnings", "critical_path", "waves"] {
+                assert_eq!(answer[key], golden[key], "{name} {key}");
+            }
+            assert_eq!(answer["tasks"].as_array().unwrap().len(), g.order.len());
+            for (p, task) in answer["tasks"].as_array().unwrap().iter().enumerate() {
+                assert_eq!(answer["order"][p], expected[p]["id"]);
+                for field in [
+                    "id",
+                    "blocks",
+                    "leads_to",
+                    "priority",
+                    "wave",
+                    "on_critical_path",
+                ] {
+                    assert_eq!(task[field], expected[p][field], "{name} {p} {field}");
+                }
+            }
+        }
         checked += 1;
     }
     assert_eq!(checked, 19);

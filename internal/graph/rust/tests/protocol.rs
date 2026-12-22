@@ -105,24 +105,47 @@ fn invalid_protocol_echoes_decoded_operation() {
 }
 
 #[test]
-fn no_partial_answer_for_unimplemented_inputs() {
+fn evaluation_remains_unavailable() {
     let mut req = single("A");
-    req["tasks"][0]["depends_on"] = json!(["B"]);
-    let mut two = single("A");
-    two["tasks"]
-        .as_array_mut()
-        .unwrap()
-        .push(single("B")["tasks"][0].clone());
-    let mut evaluate = single("A");
-    evaluate["operation"] = json!("evaluate");
-    evaluate["statuses"] = json!({});
-    let mut warning = single("A");
-    warning["tasks"][0]["area"] = json!(["example.go"]);
-    for input in [req, two, evaluate, warning] {
-        let reply = invoke(&serde_json::to_vec(&input).unwrap());
-        assert_eq!(reply["operation"], input["operation"]);
-        assert!(reply.get("error").is_some());
-    }
+    req["operation"] = json!("evaluate");
+    req["statuses"] = json!({});
+    let reply = invoke(&serde_json::to_vec(&req).unwrap());
+    assert!(reply.get("error").is_some());
+}
+
+#[test]
+fn normalized_areas_add_a_wait_to_the_critical_path() {
+    let mut req = single("A");
+    req["tasks"] = json!([task("A", &[]), task("B", &[])]);
+    req["tasks"][0]["area"] = json!(["third/x/../a"]);
+    req["tasks"][1]["area"] = json!(["third/a"]);
+    let reply = invoke(&serde_json::to_vec(&req).unwrap());
+    let result = &reply["result"];
+    assert_eq!(result["waves"], json!([["A"], ["B"]]));
+    assert_eq!(result["critical_path"], json!(["A", "B"]));
+    assert_eq!(
+        result["warnings"],
+        json!([{"task":"B","field":"area",
+        "problem":"moved from wave 1 to wave 2: shares third/a with A"}])
+    );
+}
+
+#[test]
+fn every_blocker_can_extend_the_path() {
+    let mut req = single("A");
+    req["tasks"] = json!([task("A", &[]), task("B", &[]), task("C", &[])]);
+    req["tasks"][0]["area"] = json!(["a"]);
+    req["tasks"][1]["area"] = json!(["b"]);
+    req["tasks"][1]["effort"] = json!("M");
+    req["tasks"][2]["area"] = json!(["a", "b"]);
+    let reply = invoke(&serde_json::to_vec(&req).unwrap());
+    let result = &reply["result"];
+    assert_eq!(result["waves"], json!([["B", "A"], ["C"]]));
+    assert_eq!(result["critical_path"], json!(["B", "C"]));
+    assert_eq!(
+        result["warnings"][0]["problem"],
+        "moved from wave 1 to wave 2: shares b with B; a with A"
+    );
 }
 
 #[test]

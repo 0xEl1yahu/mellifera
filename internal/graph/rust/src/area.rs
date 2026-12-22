@@ -88,6 +88,31 @@ impl<'a> Area<'a> {
     }
 }
 
+// Tasks sharing an identical ordered area list also share its normalization.
+pub struct Areas<'a> {
+    kinds: Vec<Area<'a>>,
+    pub kind: Vec<usize>,
+}
+
+impl<'a> Areas<'a> {
+    pub fn new(tasks: &'a [crate::Task]) -> Self {
+        let mut seen = HashMap::new();
+        let mut kinds = Vec::new();
+        let mut kind = Vec::with_capacity(tasks.len());
+        for task in tasks {
+            kind.push(*seen.entry(&task.area).or_insert_with(|| {
+                kinds.push(Area::new(task.area.iter().map(String::as_str)));
+                kinds.len() - 1
+            }));
+        }
+        Self { kinds, kind }
+    }
+
+    pub fn get(&self, i: usize) -> &Area<'a> {
+        &self.kinds[self.kind[i]]
+    }
+}
+
 // "." covers the root of the trie. The empty first component of an
 // absolute path keeps "/" separate from relative paths.
 fn components(path: &str) -> impl Iterator<Item = &str> {
@@ -154,6 +179,7 @@ impl<'a> AreaIndex<'a> {
         false
     }
 
+    #[cfg(test)]
     pub fn conflicts(&self, area: &Area<'_>) -> bool {
         area.paths
             .iter()
