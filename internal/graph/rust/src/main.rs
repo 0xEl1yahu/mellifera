@@ -1,4 +1,7 @@
 //! Standalone protocol-1 trial. The Go CLI still uses the Python worker.
+// Exercise the area index independently before connecting wave placement.
+#[cfg(test)]
+mod area;
 #[cfg(test)]
 mod corpus;
 mod graph;
