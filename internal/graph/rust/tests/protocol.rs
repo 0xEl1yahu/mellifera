@@ -160,3 +160,79 @@ fn reject_invalid_task_shapes_and_fields() {
     req["milestones"] = json!(["M1", "M1"]);
     check(&req);
 }
+
+fn task(id: &str, deps: &[&str]) -> Value {
+    let mut t = single(id)["tasks"][0].take();
+    t["depends_on"] = json!(deps);
+    t
+}
+
+#[test]
+fn graph_errors_are_identical_on_both_operations() {
+    let cases = [
+        (
+            vec![task("A", &["Z"]), task("A", &[])],
+            "duplicate-id",
+            r#"task "A": duplicate id"#,
+        ),
+        (
+            vec![task("A", &["A"]), task("B", &["Z"])],
+            "unknown-dependency",
+            r#"task "B": unknown dependency "Z""#,
+        ),
+        (
+            vec![task("A", &["B", "B"]), task("A", &[])],
+            "bad-request",
+            r#"tasks[0].depends_on: duplicate dependency "B""#,
+        ),
+        (
+            vec![task("A", &["A"])],
+            "cycle",
+            "cycle: A → A (each depends on the next)",
+        ),
+        (
+            vec![
+                task("X", &["P", "C", "A"]),
+                task("P", &[]),
+                task("A", &["A"]),
+                task("B", &["C"]),
+                task("C", &["B"]),
+            ],
+            "cycle",
+            "cycle: C → B → C (each depends on the next)",
+        ),
+    ];
+    for (tasks, code, message) in cases {
+        let mut req = single("A");
+        req["tasks"] = json!(tasks);
+        for operation in ["analyze", "evaluate"] {
+            req["operation"] = json!(operation);
+            if operation == "evaluate" {
+                req["statuses"] = json!({});
+            }
+            assert_eq!(
+                invoke(&serde_json::to_vec(&req).unwrap()),
+                json!({
+                    "protocol":1,"operation":operation,"error":{"code":code,"message":message}
+                })
+            );
+        }
+    }
+}
+
+#[test]
+fn statuses_are_validated_before_graph_errors() {
+    let mut req = single("A");
+    req["tasks"] = json!([task("A", &["A"])]);
+    req["operation"] = json!("evaluate");
+    for bad in [
+        Value::Null,
+        json!([]),
+        json!({"A":"pending"}),
+        json!({"B":"failed"}),
+    ] {
+        req["statuses"] = bad;
+        let reply = invoke(&serde_json::to_vec(&req).unwrap());
+        assert_eq!(reply["error"]["code"], "bad-request");
+    }
+}
