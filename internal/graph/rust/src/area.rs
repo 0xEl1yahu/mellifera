@@ -179,7 +179,6 @@ impl<'a> AreaIndex<'a> {
         false
     }
 
-    #[cfg(test)]
     pub fn conflicts(&self, area: &Area<'_>) -> bool {
         area.paths
             .iter()

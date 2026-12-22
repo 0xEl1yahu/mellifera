@@ -7,7 +7,7 @@ fn read(path: &Path) -> Value {
 }
 
 #[test]
-fn order_links_and_priorities_match_corpus() {
+fn analyses_and_next_steps_match_corpus() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut checked = 0;
     for file in fs::read_dir(root.join("../testdata/corpus")).unwrap() {
@@ -80,6 +80,22 @@ fn order_links_and_priorities_match_corpus() {
         };
         if name != "chain-1200.json" {
             let answer = serde_json::to_value(analyze::analyze(&req, &g).unwrap()).unwrap();
+            let passed = BTreeMap::from([(req.tasks[g.order[0]].id.clone(), "passed".into())]);
+            let next =
+                serde_json::to_value(evaluate::evaluate(&req, &g, &passed).unwrap()).unwrap();
+            let expected_next = read(
+                &root
+                    .join("../../render/testdata/corpus")
+                    .join(name)
+                    .with_extension("next.json"),
+            );
+            for key in ["run", "skip", "done"] {
+                assert_eq!(next[key], expected_next[key], "{name} {key}");
+            }
+            for t in answer["tasks"].as_array().unwrap() {
+                let pos = t["priority"].as_u64().unwrap() as usize - 1;
+                assert_eq!(next["ranked"][pos], t["id"], "{name} ranking");
+            }
             let golden = read(&root.join("../../render/testdata/corpus").join(name));
             for key in ["warnings", "critical_path", "waves"] {
                 assert_eq!(answer[key], golden[key], "{name} {key}");

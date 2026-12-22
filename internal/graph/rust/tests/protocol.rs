@@ -104,13 +104,66 @@ fn invalid_protocol_echoes_decoded_operation() {
     }
 }
 
+fn evaluate(tasks: Value, statuses: Value) -> Value {
+    let request = json!({"protocol":1,"operation":"evaluate","milestones":["M1"],"tasks":tasks,"statuses":statuses});
+    let reply = invoke(&serde_json::to_vec(&request).unwrap());
+    assert_eq!(reply["operation"], "evaluate");
+    reply["result"].clone()
+}
+
 #[test]
-fn evaluation_remains_unavailable() {
-    let mut req = single("A");
-    req["operation"] = json!("evaluate");
-    req["statuses"] = json!({});
-    let reply = invoke(&serde_json::to_vec(&req).unwrap());
-    assert!(reply.get("error").is_some());
+fn go_claim_paths_also_block_running_and_selected_tasks() {
+    let mut tasks = json!([task("A", &[]), task("B", &[])]);
+    tasks[0]["area"] = json!(["third/x/../a"]);
+    tasks[1]["area"] = json!(["third/a"]);
+    for (state, run, done) in [
+        (json!({}), json!(["A"]), false),
+        (json!({"A":"running"}), json!([]), false),
+        (json!({"A":"passed"}), json!(["B"]), false),
+        (json!({"A":"passed","B":"passed"}), json!([]), true),
+    ] {
+        assert_eq!(
+            evaluate(tasks.clone(), state),
+            json!({
+                "ranked":["A","B"],"run":run,"skip":[],"done":done,"failed_above":{}
+            })
+        );
+    }
+}
+
+#[test]
+fn skip_wins_across_passed_tasks_and_uses_topological_failure_order() {
+    let tasks = json!([
+        task("C", &["B"]),
+        task("A", &["Z"]),
+        task("Y", &[]),
+        task("B", &["A", "Y"]),
+        task("Z", &[]),
+        task("D", &["C"])
+    ]);
+    let got = evaluate(
+        tasks,
+        json!({"Z":"failed","Y":"failed","A":"failed","B":"passed"}),
+    );
+    assert_eq!(
+        got,
+        json!({"ranked":["Z","A","Y","B","C","D"],
+        "run":[],"skip":["C","D"],"done":true,"failed_above":{"C":"Y","D":"Y"}})
+    );
+}
+
+#[test]
+fn chain_failure_returns_a_compact_response() {
+    let mut tasks = vec![task("T1", &[])];
+    for i in 2..=1200 {
+        tasks.push(task(&format!("T{i}"), &[&format!("T{}", i - 1)]));
+    }
+    let request = json!({"protocol":1,"operation":"evaluate","milestones":["M1"],"tasks":tasks,"statuses":{"T1":"failed"}});
+    let raw = run(&serde_json::to_vec(&request).unwrap());
+    assert!(raw.len() < 40 * 1200);
+    let reply: Value = serde_json::from_slice(&raw).unwrap();
+    assert_eq!(reply["result"]["skip"].as_array().unwrap().len(), 1199);
+    assert_eq!(reply["result"]["failed_above"]["T1200"], "T1");
 }
 
 #[test]

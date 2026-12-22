@@ -3,6 +3,7 @@ mod analyze;
 mod area;
 #[cfg(test)]
 mod corpus;
+mod evaluate;
 mod graph;
 mod rank;
 mod wire;
@@ -45,7 +46,10 @@ struct Response<'a> {
 #[derive(Serialize)]
 #[serde(rename_all = "lowercase")]
 enum Body<'a> {
-    Result(analyze::Analysis<'a>),
+    #[serde(rename = "result")]
+    Analysis(analyze::Analysis<'a>),
+    #[serde(rename = "result")]
+    Evaluation(evaluate::Evaluation<'a>),
     Error(Failure),
 }
 
@@ -148,14 +152,12 @@ fn parse(input: Value) -> Result<Request, String> {
 
 fn solve(req: &Request) -> Result<Body<'_>, Failure> {
     let graph = Graph::new(&req.tasks)?;
-    if req.operation == "evaluate" {
-        return Err(Failure::bad_request(
-            "evaluation is not implemented yet".into(),
-        ));
+    if let Some(statuses) = &req.statuses {
+        evaluate::evaluate(req, &graph, statuses).map(Body::Evaluation)
+    } else {
+        analyze::analyze(req, &graph).map(Body::Analysis)
     }
-    analyze::analyze(req, &graph)
-        .map(Body::Result)
-        .map_err(Failure::bad_request)
+    .map_err(Failure::bad_request)
 }
 
 fn main() -> io::Result<()> {
