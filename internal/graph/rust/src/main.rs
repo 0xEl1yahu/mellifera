@@ -2,6 +2,7 @@
 #[cfg(test)]
 mod corpus;
 mod graph;
+mod rank;
 mod wire;
 
 use graph::Graph;
@@ -179,6 +180,7 @@ fn analyze(req: &Request, graph: &Graph) -> Result<Analysis, String> {
     {
         return Err("this trial requires an independent task without potential warnings".into());
     }
+    let rank = rank::Rank::new(&req.tasks, &req.milestones, graph)?;
     Ok(Analysis {
         order: vec![id.clone()],
         tasks: vec![Planned {
@@ -187,8 +189,11 @@ fn analyze(req: &Request, graph: &Graph) -> Result<Analysis, String> {
                 .iter()
                 .map(|&b| req.tasks[b].id.clone())
                 .collect(),
-            leads_to: vec![],
-            priority: 1,
+            leads_to: rank
+                .descendants(i)
+                .map(|p| req.tasks[graph.order[p]].id.clone())
+                .collect(),
+            priority: rank.priority[i],
             wave: 1,
             on_critical_path: true,
         }],

@@ -7,7 +7,7 @@ fn read(path: &Path) -> Value {
 }
 
 #[test]
-fn order_and_direct_links_match_corpus() {
+fn order_links_and_priorities_match_corpus() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut checked = 0;
     for file in fs::read_dir(root.join("../testdata/corpus")).unwrap() {
@@ -32,6 +32,13 @@ fn order_and_direct_links_match_corpus() {
             })
             .collect();
         let g = Graph::new(&tasks).unwrap();
+        let milestones = plan["milestones"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m["id"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>();
+        let rank = rank::Rank::new(&tasks, &milestones, &g).unwrap();
         let expected = if name == "chain-1200.json" {
             // The CLI stores only hashes for the quadratic output.
             Value::Array(
@@ -42,7 +49,7 @@ fn order_and_direct_links_match_corpus() {
                         } else {
                             vec![]
                         };
-                        json!({"id":format!("T{i}"),"blocks":blocks})
+                        json!({"id":format!("T{i}"),"blocks":blocks,"priority":i})
                     })
                     .collect(),
             )
@@ -53,6 +60,14 @@ fn order_and_direct_links_match_corpus() {
         for (position, &i) in g.order.iter().enumerate() {
             let want = &expected[position];
             assert_eq!(want["id"], tasks[i].id, "{name} at {position}");
+            assert_eq!(want["priority"], rank.priority[i], "{name} at {position}");
+            let downstream: Vec<_> = rank.descendants(i).map(|p| &tasks[g.order[p]].id).collect();
+            if name == "chain-1200.json" {
+                let suffix = g.order[position + 1..].iter().map(|&j| &tasks[j].id);
+                assert!(downstream.into_iter().eq(suffix));
+            } else {
+                assert_eq!(want["leads_to"], json!(downstream), "{name} at {position}");
+            }
             let blocks: Vec<_> = g.blocks[i].iter().map(|&b| &tasks[b].id).collect();
             assert_eq!(want["blocks"], json!(blocks), "{name} at {position}");
         }
