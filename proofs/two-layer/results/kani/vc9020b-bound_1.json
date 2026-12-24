@@ -1,0 +1,27 @@
+{
+ "variant": "vc9020b",
+ "function": "F3",
+ "check": "bound_1",
+ "status": "incomplete",
+ "bounds": "one path each, up to 1 folder from {a, b}, already tidy",
+ "unwind": 6,
+ "stubs": "HashMap replaced by a list (kani/map.rs)",
+ "assumptions": "those bounds, written as kani::assume or fixed sizes",
+ "unsupported_listed": [
+  "caller_location (1)",
+  "foreign function (2)"
+ ],
+ "compiler": "beta-2026-12-22, not CI's 1.100.1",
+ "limits": "600 s, 6 GB, 3 CPUs",
+ "checks": {
+  "SUCCESS": 0,
+  "FAILURE": 0,
+  "UNDETERMINED": 0,
+  "UNREACHABLE": 0,
+  "SATISFIED": 0,
+  "UNSATISFIABLE": 0
+ },
+ "failed": [],
+ "exit": 124,
+ "seconds": 601.4
+}

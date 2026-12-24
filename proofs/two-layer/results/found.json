@@ -1,0 +1,105 @@
+{
+ "v3bc332": {
+  "function": "F2",
+  "inputs": 4627,
+  "wrong": 0,
+  "smallest": null
+ },
+ "v6107ff": {
+  "function": "F3",
+  "inputs": 27889,
+  "wrong": 0,
+  "smallest": null
+ },
+ "vb3a20c": {
+  "function": "F2",
+  "inputs": 4627,
+  "wrong": 185,
+  "smallest": [
+   {
+    "f": "F2",
+    "n": 1,
+    "links": [
+     [
+      0,
+      0
+     ]
+    ]
+   },
+   [
+    "order",
+    [
+     0
+    ]
+   ],
+   "R1: accepted a plan with a loop"
+  ]
+ },
+ "vb6664b": {
+  "function": "F3",
+  "inputs": 27889,
+  "wrong": 6406,
+  "smallest": [
+   {
+    "f": "F3",
+    "a": [
+     "A"
+    ],
+    "b": [
+     "."
+    ]
+   },
+   false,
+   "R1: missed a conflict"
+  ]
+ },
+ "vc4cbf9": {
+  "function": "F2",
+  "inputs": 4627,
+  "wrong": 1300,
+  "smallest": [
+   {
+    "f": "F2",
+    "n": 2,
+    "links": [
+     [
+      0,
+      0
+     ]
+    ]
+   },
+   null,
+   "crashed or gave no usable answer"
+  ]
+ },
+ "vc9020b": {
+  "function": "F3",
+  "inputs": 27889,
+  "wrong": 4,
+  "smallest": [
+   {
+    "f": "F3",
+    "a": [
+     "İ"
+    ],
+    "b": [
+     "i"
+    ]
+   },
+   false,
+   "R1: missed a conflict"
+  ]
+ },
+ "ve5e57e": {
+  "function": "F2",
+  "inputs": 4627,
+  "wrong": 0,
+  "smallest": null
+ },
+ "vf8d799": {
+  "function": "F3",
+  "inputs": 27889,
+  "wrong": 0,
+  "smallest": null
+ }
+}

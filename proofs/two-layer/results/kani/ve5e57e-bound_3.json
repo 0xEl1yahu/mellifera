@@ -1,0 +1,33 @@
+{
+ "variant": "ve5e57e",
+ "function": "F2",
+ "check": "bound_3",
+ "status": "incomplete",
+ "bounds": "3 tasks, any links",
+ "unwind": 12,
+ "stubs": "HashMap replaced by a list (kani/map.rs)",
+ "assumptions": "those bounds, written as kani::assume or fixed sizes",
+ "unsupported_listed": [
+  "TerminatorKind::InlineAsm (5)",
+  "call to LLVM intrinsic `llvm.aarch64.neon.sqdmulh.v2i32` (1)",
+  "call to LLVM intrinsic `llvm.aarch64.neon.sqdmulh.v4i32` (1)",
+  "call to LLVM intrinsic `llvm.aarch64.neon.sqdmulh.v8i16` (1)",
+  "caller_location (1)",
+  "foreign function (2)",
+  "simd_cast (2)",
+  "atomic_load (3)"
+ ],
+ "compiler": "beta-2026-12-22, not CI's 1.100.1",
+ "limits": "600 s, 6 GB, 3 CPUs",
+ "checks": {
+  "SUCCESS": 0,
+  "FAILURE": 0,
+  "UNDETERMINED": 0,
+  "UNREACHABLE": 0,
+  "SATISFIED": 0,
+  "UNSATISFIABLE": 0
+ },
+ "failed": [],
+ "exit": 124,
+ "seconds": 601.1
+}

@@ -1,0 +1,42 @@
+{
+ "ve5e57e": {
+  "function": "F2",
+  "label": "original",
+  "what": "original"
+ },
+ "v3bc332": {
+  "function": "F2",
+  "label": "refactor",
+  "what": "sorted set instead of a heap; follows the last outstanding dependency, so it may name another real loop"
+ },
+ "vb3a20c": {
+  "function": "F2",
+  "label": "ordinary",
+  "what": "misses a task that depends on itself"
+ },
+ "vc4cbf9": {
+  "function": "F2",
+  "label": "subtle",
+  "what": "only looks for a loop when nothing is ready at the start"
+ },
+ "vf8d799": {
+  "function": "F3",
+  "label": "original",
+  "what": "original"
+ },
+ "v6107ff": {
+  "function": "F3",
+  "label": "refactor",
+  "what": "loops instead of iterator chains; a queue instead of a stack"
+ },
+ "vb6664b": {
+  "function": "F3",
+  "label": "ordinary",
+  "what": "only notices a containing folder if it came first"
+ },
+ "vc9020b": {
+  "function": "F3",
+  "label": "subtle",
+  "what": "only English letters ignore case"
+ }
+}

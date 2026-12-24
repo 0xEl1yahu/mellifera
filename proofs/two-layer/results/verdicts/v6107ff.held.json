@@ -1,0 +1,37 @@
+{
+ "variant": "v6107ff",
+ "function": "F3",
+ "inputs": 998,
+ "D": {
+  "verdict": "accepted",
+  "wrong": 0
+ },
+ "A": {
+  "outcome": "proved",
+  "why": "",
+  "verdict": "accepted",
+  "rounds": 3,
+  "usd": 2.1296,
+  "gate_again": 0,
+  "copy_seconds": 1.6,
+  "differs": 0,
+  "error": null,
+  "differs_where_rust_is_wrong": 0,
+  "example": null
+ },
+ "B": {
+  "verdict": "accepted",
+  "rejected": 0,
+  "same_as_judge": true,
+  "error": null,
+  "seconds": 1.5
+ },
+ "C": {
+  "verdict": "unknown",
+  "checks": {
+   "bound_1": "incomplete",
+   "bound_2": "incomplete",
+   "letters": "incomplete"
+  }
+ }
+}

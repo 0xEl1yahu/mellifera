@@ -4,7 +4,7 @@
 > checkboxes. Stop at every gate marked **Eli**.
 
 **Status:** pilot approved by Eli on 24 December 2026, with amendments, now included below. Task 1 (the gate) and
-the specifications are done and approved. The variants, their counterexamples and the freeze are done too.
+the specifications are done and approved. **The pilot has run: see `proofs/two-layer/RESULTS.md`.**
 
 **Goal:** find out whether Lean (checking plans) and Bend (checking functions agents write) can work as two
 layers around Mellifera, without changing Mellifera.
@@ -307,16 +307,16 @@ JSON line with every hash.
 
 ### Task 6: Blind pilot
 
-- [ ] **Arm B first,** as it needs no translation: prove one checker each for F2 and F3, and run them on all 8.
-- [ ] **Arm A:** one run per variant, within the $20 ceiling.
-- [ ] **Arm C:** Kani on all 8, 10 minutes each, recorded as above.
-- [ ] **Arm D:** the judge on every input that isn't held back.
-- [ ] Record per run: outcome, rounds, tokens, cost, proof time, run time, peak memory and anything done by hand.
+- [x] **Arm B first,** as it needs no translation: prove one checker each for F2 and F3, and run them on all 8.
+- [x] **Arm A:** one run per variant, within the $20 ceiling.
+- [x] **Arm C:** Kani on all 8, 10 minutes each, recorded as above.
+- [x] **Arm D:** the judge on every input that isn't held back.
+- [x] Record per run: outcome, rounds, tokens, cost, proof time, run time, peak memory and anything done by hand.
 
 ### Task 7: Held-back inputs, then labels — **Eli decides what follows**
 
-- [ ] Run the held-back inputs and save every arm's final verdict.
-- [ ] Only then unseal the labels, once. Report the four arms separately.
+- [x] Run the held-back inputs and save every arm's final verdict.
+- [x] Only then unseal the labels, once. Report the four arms separately.
 - [ ] Price the full trial from the pilot's real costs. Don't start it without a new yes.
 
 ### Task 8: Full trial, only if approved
