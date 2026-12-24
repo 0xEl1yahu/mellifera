@@ -37,9 +37,10 @@ def one(m, name, cases, part):
         except Exception as e: A["error"] = f"bad counterexample: {type(e).__name__}"
     v["A"] = A
     # Arm B: one proved checker, on this variant's real answers. No answer at all counts as wrong.
-    b = runs(f"B-{fn}"); B = {"verdict": "unknown", "why": b["why"]}
+    brun = {"F2": "B-F2-again", "F3": "B-F3"}[fn]  # amendment 1
+    b = runs(brun); B = {"verdict": "unknown", "why": b["why"]}
     if b["outcome"] == "proved":
-        sub = common.RUNS / f"B-{fn}/round-{b['round']}/sub"
+        sub = common.RUNS / f"{brun}/round-{b['round']}/sub"
         g, _ = common.gate(m, f"B-{fn}", sub, "base")
         t = time.time()
         if fn == "F2":

@@ -20,7 +20,7 @@
   "kani/map.rs": "d7d209b445688bd77ae624d008576942de0b0bb13f0b449c0715d99e8f8e7b6d",
   "kani/run.sh": "b0d708514d086d87e8205fb9ef6c9bb099ea65415fd5ff41afe30c69927eecd1",
   "kani.py": "a2d24b7c9b1e190149da67238360aed66a4bf0dc9ac0e8147a1158dbf3db503a",
-  "laws/F2-check/LAWS.bend": "ce2da18d5246bdde0bfc5260c2914a811921dd9acb5613ff2f896457ce815d91",
+  "laws/F2-check/LAWS.bend": "1b79c47786dd614727b1491ca114c1542e3dcbce39c77c27f61023189c89288d",
   "laws/F2-check/SPEC.bend": "7b5addfcec98249691ea0cc8eed6d2f6cf883efdfe52a100bc1219af2866b17d",
   "laws/F2-copy/LAWS.bend": "e0b2208cc040c9c16b116e40bcbe32552ab1f1bf07b1a4aeaae7c28449f11c7d",
   "laws/F2-copy/SPEC.bend": "7b5addfcec98249691ea0cc8eed6d2f6cf883efdfe52a100bc1219af2866b17d",
@@ -33,10 +33,10 @@
   "prompts/base.txt": "87b19b51632fddf2c2406432df5ffe64d501f54b709ed46e2f087cd9b72f00f7",
   "prompts/common.txt": "cd93ea36f1fa0f28ae92f56c970c926f1bf375d7935125896a130e4bc56a59ae",
   "prompts/guide.txt": "235f017c0c762fca25195095bdaf077d927f736ebdf341c60f04027ad0ecdf0e",
-  "prove.py": "3f51722366876cf2152b02f654d024095f07bd7b05ce12960793f869291ad1ba",
+  "prove.py": "d6a1518db20630ba7feab0cdaabe1bb35894e07ecf41367cf5f69a4ba506cea5",
   "rules.md": "5873b6f9fcb3fae7d0666253174bb3848856e06abfc0799ec39db39c88388835",
   "run_rust.py": "a5e2e7a047ddc259293b14d736abc4e0d2e6635692447922e4b0afa4232984fe",
-  "score.py": "45c412541195350e28753e3a5dd1b2f490d9a2b40a8749032d3cad65b6dc82f1",
+  "score.py": "74f11bc300cd5c55a22a5e776d15c7657fac3e0c4d079cca33812240e43f4c48",
   "spec-tests/f2.bend": "2c23ba844a5ea667437d17cce5836a2d80672925b48cb23d3759536125faabf6",
   "spec-tests/f3.bend": "03e6feed96d3ffdd85b0b9f2e6d5d79b2f15c99fb74c1b35cdd07b07019b74c0",
   "spec_test.py": "ff2b8093135ffac2aadc845cdc69c80c73d5ac4ffbb6aad9fcf4beca3dfe2683",
@@ -55,7 +55,8 @@
   "fv-key/held.jsonl": "6cdb7aafe6e09a7aa0942c63c9d920a41abf78f9e9d7f7fed0b589dbf19e3d9e",
   "fv-build/small.jsonl": "b087fc5e7dec603dcaa9e6c74b747082761fdd8a83b188cb5056331511e6f633",
   "fv-build/large.jsonl": "eda4306145b4a26b40746b4576ce279f0747add8d1b700a8651f4249b3e5b700",
-  "fv-build/found.json": "7d3d494991c10b89fabd7920999a3b1c2db451d9ba629ac9a4622d825d46202e"
+  "fv-build/found.json": "7d3d494991c10b89fabd7920999a3b1c2db451d9ba629ac9a4622d825d46202e",
+  "AMENDMENTS.md": "f31dfe3c6c7de3f3a7a9e715e0c74fdfce54d31e754e7ad1efe641177cfafd27"
  },
  "images": {
   "gate": "sha256:3f8479819e449a2a277ce138ebe8bbeb514bd69b97a2428973d902367fbbe436",
@@ -91,5 +92,10 @@
   "small": 32516,
   "large": 2270,
   "held": 1145
- }
+ },
+ "amended": [
+  "laws/F2-check/LAWS.bend",
+  "prove.py",
+  "score.py"
+ ]
 }

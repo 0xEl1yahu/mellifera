@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs blind provers under one hard spending ceiling.  prove.py B-F2 B-F3 | prove.py A
+"""Runs blind provers under one hard spending ceiling.  prove.py runs whatever has not run yet
 
 The model gets text only and no tools. It never sees labels, the judge, comparisons, Kani or other variants.
 """
@@ -9,12 +9,12 @@ import common, variants
 
 HERE = Path(__file__).resolve().parent
 MODEL, EFFORT, ROUNDS = "claude-opus-5-6", "medium", 8
-CEILING, STOP, RESERVE = 20.00, 0.50, 1.70  # dollars; a call stops at STOP plus at most one reply, and RESERVE is held for that
-CAP = {"A": 1.45, "B": 3.20}            # no new round starts once a run has spent this
-TOKENS = "28000"
+CEILING, STOP, RESERVE = 20.00, 0.50, 1.10  # dollars; a call stops at STOP plus at most one reply, and RESERVE is held for that
+SHARE = 1.55                            # kept for every unfinished run; what finished runs leave over goes to the others
+TOKENS = "40000"
 CLAUDE = ["claude", "-p", "--safe-mode", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence",
           "--output-format", "stream-json", "--verbose", "--model", MODEL, "--effort", EFFORT, "--system-prompt", "You write Bend programs and proofs. Follow the reply format exactly."]
-lock, flying = threading.Lock(), 0
+lock, flying, open_runs = threading.Condition(), set(), set()
 LEDGER = common.RUNS / "spend.jsonl"
 
 
@@ -25,10 +25,14 @@ def spent(run=None):
 
 def call(run, text):
     """One model call, or None if the ceiling could be passed."""
-    global flying
+    def fits():
+        others = sum(max(RESERVE if o in flying else 0, SHARE - spent(o)) for o in open_runs | flying if o != run)
+        return spent() + others + RESERVE <= CEILING
     with lock:
-        if spent() + (flying + 1) * RESERVE > CEILING: return None
-        flying += 1
+        while not fits():
+            if not flying: return None
+            lock.wait()
+        flying.add(run)
     usd, reply, err, use, t = RESERVE, "", None, {}, time.time()
     try:
         with tempfile.TemporaryDirectory(prefix="prove-") as empty:
@@ -46,9 +50,10 @@ def call(run, text):
         elif end.get("is_error") or end.get("subtype") != "success": err = f"{end.get('subtype')}: {reply[:200]}"
     except Exception as e: err = f"{type(e).__name__}: {e}"[:300]
     with lock:
-        flying -= 1
+        flying.discard(run)
         LEDGER.parent.mkdir(exist_ok=True)
         with LEDGER.open("a") as f: f.write(json.dumps({"run": run, "usd": usd, "seconds": round(time.time() - t, 1), "in": use.get("input_tokens", 0) + use.get("cache_read_input_tokens", 0) + use.get("cache_creation_input_tokens", 0), "out": use.get("output_tokens", 0), "error": err}) + "\n")
+        lock.notify_all()
     return reply, err
 
 
@@ -66,9 +71,9 @@ def parse(reply):
     return {"CODE.bend": strip(m[1]), "PROOF.bend": strip(m[2])} if m else None
 
 
-def prove(target, name=None, laws=None):
+def prove(target, name=None, run=None):
     m = common.frozen()
-    run, arm = f"{target}-{name}" if name else target, target[0]
+    run, arm = run or (f"{target}-{name}" if name else target), target[0]
     d = common.RUNS / run
     d.mkdir(parents=True)  # a used name is an error, so no run is overwritten
     laws = HERE / "laws" / common.LAWS[target]
@@ -77,9 +82,9 @@ def prove(target, name=None, laws=None):
     fixed += [f"<{f}>\n{(laws / f).read_text()}</{f}>" for f in ("SPEC.bend", "LAWS.bend")]
     text0 = f"<guide>\n{P('guide.txt')}</guide>\n\n<base>\nPart of Base, for reference:\n{P('base.txt')}</base>\n\n" + "\n\n".join(fixed)
     (d / "prompt.txt").write_text(text0)
+    part = ""
     text, out = text0, {"run": run, "outcome": "unknown", "why": "out of rounds", "rounds": 0}
     for k in range(1, ROUNDS + 1):
-        if common.RUNS and spent(run) >= CAP[arm]: out["why"] = "run's budget spent"; break
         got = call(run, text)
         if got is None: out["why"] = "ceiling reached"; break
         out["rounds"] = k
@@ -87,9 +92,14 @@ def prove(target, name=None, laws=None):
         r = d / f"round-{k}"; r.mkdir(); (r / "reply.txt").write_text(reply)
         if err: (r / "error.txt").write_text(err); out["last_error"] = err
         if err and err.startswith("not blind"): out["why"] = err; break
-        files = parse(reply)
+        # A reply cut off by the length limit is continued, not thrown away.
+        if part and not re.search(r"^=== (CODE|COUNTEREXAMPLE)", reply, re.M): reply = part + reply
+        files, part = parse(reply), ""
         if files and "counterexample" in files:
             (d / "counterexample.json").write_text(files["counterexample"]); out |= {"outcome": "counterexample", "why": ""}; break
+        if not files and "=== CODE.bend" in reply:
+            part = reply[reply.index("=== CODE.bend"):]
+            text = f"{text0}\n\n<your-reply-so-far>\n{part}</your-reply-so-far>\n\nYour reply was cut off by the length limit exactly there. Continue from that very character, repeating nothing, and finish with === END. Think briefly.\n"; continue
         if not files:
             text = f"{text0}\n\nYour last reply was not in the required form, or was cut off before === END. Keep it shorter.\n"; continue
         sub = r / "sub"; sub.mkdir()
@@ -101,11 +111,14 @@ def prove(target, name=None, laws=None):
         text = f"{text0}\n\n<your-last-attempt>\n{reply}\n</your-last-attempt>\n\n<bend-says>\n{g['why']}\n{msg}\n</bend-says>\n\nFix it and reply with both complete files.\n"
     out["usd"] = round(spent(run), 4)
     (d / "result.json").write_text(json.dumps(out))
+    with lock: open_runs.discard(run); lock.notify_all()
     print(run, out["outcome"], out["why"], f"rounds {out['rounds']}", f"${out['usd']:.2f}", flush=True)
 
 
 if __name__ == "__main__":
-    jobs = [(t, None) for t in sys.argv[1:] if t != "A"] + ([(f"A-{variants.function(v)}", v) for v in variants.names()] if "A" in sys.argv else [])
+    known = {"B-F2-again": ("B-F2", None)} | {f"A-{variants.function(v)}-{v}": (f"A-{variants.function(v)}", v) for v in variants.names()}
+    jobs = [r for r in known if not (common.RUNS / r).exists()]
+    open_runs.update(jobs)
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        for f in [pool.submit(prove, *j) for j in jobs]: f.result()
+        for f in [pool.submit(prove, *known[r], r) for r in jobs]: f.result()
     print(f"spent ${spent():.2f} of ${CEILING:.2f}")
