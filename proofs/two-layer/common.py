@@ -7,7 +7,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 KEY, RUNS, BUILD = ROOT.parent / "fv-key", ROOT.parent / "fv-runs", variants.BUILD
 MANIFEST = HERE / "manifest.json"
-LAWS = {"A-F2": "F2-copy", "A-F3": "F3", "B-F2": "F2-check", "B-F3": "F3"}
+LAWS = {"A-F2": "F2-copy", "A-F3": "F3-copy", "B-F2": "F2-check", "B-F3": "F3"}
 sha = lambda b: hashlib.sha256(b).hexdigest()
 
 
@@ -46,7 +46,7 @@ def gate(m, target, sub, source, seconds=60):
 def run_bend(which, sub, numbers, seconds=300):
     """Compiles submitted CODE.bend with its comparison program and runs it. Answers in input order, or an error."""
     with tempfile.TemporaryDirectory(dir=Path.home() / ".cache") as d:
-        shutil.copy(HERE / "laws" / {"f2-copy": "F2-copy", "f2-check": "F2-check", "f3": "F3"}[which] / "SPEC.bend", d)
+        shutil.copy(HERE / "laws" / {"f2-copy": "F2-copy", "f2-check": "F2-check", "f3": "F3-copy"}[which] / "SPEC.bend", d)
         shutil.copy(Path(sub) / "CODE.bend", d); shutil.copy(HERE / f"drive/{which}.bend", f"{d}/main.bend"); Path(d).chmod(0o755)
         for f in Path(d).iterdir(): f.chmod(0o644)
         cmd = f"cp /w/* /tmp && cd /tmp && HOME=/tmp BEND_NO_TELEMETRY=1 /trust/bend/bin/bend main.bend -o m >&2 && /usr/bin/timeout {seconds} ./m +RTS --threads 1 --gpu off"

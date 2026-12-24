@@ -3,7 +3,7 @@
  "files": {
   ".gitignore": "32dae3052f331ee34d628ef535709b301259a45df7c7522c4d35dcf49873f00b",
   "Dockerfile": "1bceaf1eda683c2417a1ad6232f387d3ed565bebc39e57959b839fb05571e581",
-  "common.py": "dbf173fd3a19290acf5225448049873e68c1d1aca406c56fbfa69c9407da3dcf",
+  "common.py": "1c077e905d5b56a640ba50b424943342f9357f036b882edf7efbeda18a11c271",
   "drive/f2-check.bend": "f3ce3b07987eceb1aa570169390b7a12f0a859bffaf7b574ebabce3e9ef5e8ef",
   "drive/f2-copy.bend": "3f346ba2aa176249157d15af2cb1562c929b992dda19490fc16689304d854da1",
   "drive/f3.bend": "5d2591a5f0c58f907d1f1f1fa2361cc294a09b11c38723c54e72cf75b9326e83",
@@ -33,10 +33,10 @@
   "prompts/base.txt": "87b19b51632fddf2c2406432df5ffe64d501f54b709ed46e2f087cd9b72f00f7",
   "prompts/common.txt": "cd93ea36f1fa0f28ae92f56c970c926f1bf375d7935125896a130e4bc56a59ae",
   "prompts/guide.txt": "235f017c0c762fca25195095bdaf077d927f736ebdf341c60f04027ad0ecdf0e",
-  "prove.py": "d6a1518db20630ba7feab0cdaabe1bb35894e07ecf41367cf5f69a4ba506cea5",
+  "prove.py": "1bbdce808ac57a4e656a859e02a7a84a27a43a9980f6d2f968159c36c6a07026",
   "rules.md": "5873b6f9fcb3fae7d0666253174bb3848856e06abfc0799ec39db39c88388835",
   "run_rust.py": "a5e2e7a047ddc259293b14d736abc4e0d2e6635692447922e4b0afa4232984fe",
-  "score.py": "74f11bc300cd5c55a22a5e776d15c7657fac3e0c4d079cca33812240e43f4c48",
+  "score.py": "a8633ec6ba8ec7ff3eb892fe7d4c23fe6e23fdcee405786999fe8b27ca2f602a",
   "spec-tests/f2.bend": "2c23ba844a5ea667437d17cce5836a2d80672925b48cb23d3759536125faabf6",
   "spec-tests/f3.bend": "03e6feed96d3ffdd85b0b9f2e6d5d79b2f15c99fb74c1b35cdd07b07019b74c0",
   "spec_test.py": "ff2b8093135ffac2aadc845cdc69c80c73d5ac4ffbb6aad9fcf4beca3dfe2683",
@@ -56,7 +56,9 @@
   "fv-build/small.jsonl": "b087fc5e7dec603dcaa9e6c74b747082761fdd8a83b188cb5056331511e6f633",
   "fv-build/large.jsonl": "eda4306145b4a26b40746b4576ce279f0747add8d1b700a8651f4249b3e5b700",
   "fv-build/found.json": "7d3d494991c10b89fabd7920999a3b1c2db451d9ba629ac9a4622d825d46202e",
-  "AMENDMENTS.md": "f31dfe3c6c7de3f3a7a9e715e0c74fdfce54d31e754e7ad1efe641177cfafd27"
+  "AMENDMENTS.md": "b2b0ea2a6beaf6e9628d2569a08ff509555a0f12b7151782ad3853ae215dce4e",
+  "laws/F3-copy/SPEC.bend": "57d716ba43a2444acc91a1e11ac936ad9e74d194b188cb2ba6cab2c64ae398a1",
+  "laws/F3-copy/LAWS.bend": "8a84a9ea6b8b9436b9f7efd21666d22605ef055e157fe2e0468cf9179ae73551"
  },
  "images": {
   "gate": "sha256:3f8479819e449a2a277ce138ebe8bbeb514bd69b97a2428973d902367fbbe436",
@@ -94,7 +96,10 @@
   "held": 1145
  },
  "amended": [
+  "common.py",
   "laws/F2-check/LAWS.bend",
+  "laws/F3-copy/LAWS.bend",
+  "laws/F3-copy/SPEC.bend",
   "prove.py",
   "score.py"
  ]

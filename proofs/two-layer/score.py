@@ -21,7 +21,8 @@ def one(m, name, cases, part):
     wrong = [i for i, (c, a) in enumerate(zip(mine, rust)) if run_rust.verdict(c, a)]
     v = {"variant": name, "function": fn, "inputs": len(mine), "D": {"verdict": "refuted" if wrong else "accepted", "wrong": len(wrong)}}
     # Arm A: the proof alone, then the proof and the comparison
-    a = runs(f"A-{fn}", name); d = common.RUNS / f"A-{fn}-{name}"
+    again = f"{name}-again" if (common.RUNS / f"A-{fn}-{name}-again").exists() else name  # amendment 2
+    a = runs(f"A-{fn}", again); d = common.RUNS / f"A-{fn}-{again}"
     A = {"outcome": a["outcome"], "why": a["why"], "verdict": "unknown", "rounds": a.get("rounds"), "usd": a.get("usd")}
     if a["outcome"] == "proved":
         sub = d / f"round-{a['round']}/sub"

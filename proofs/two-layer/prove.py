@@ -10,7 +10,7 @@ import common, variants
 HERE = Path(__file__).resolve().parent
 MODEL, EFFORT, ROUNDS = "claude-opus-5-6", "medium", 8
 CEILING, STOP, RESERVE = 20.00, 0.50, 1.10  # dollars; a call stops at STOP plus at most one reply, and RESERVE is held for that
-SHARE = 1.55                            # kept for every unfinished run; what finished runs leave over goes to the others
+SHARE = 1.80                            # kept for every unfinished run; what finished runs leave over goes to the others
 TOKENS = "40000"
 CLAUDE = ["claude", "-p", "--safe-mode", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence",
           "--output-format", "stream-json", "--verbose", "--model", MODEL, "--effort", EFFORT, "--system-prompt", "You write Bend programs and proofs. Follow the reply format exactly."]
@@ -117,6 +117,10 @@ def prove(target, name=None, run=None):
 
 if __name__ == "__main__":
     known = {"B-F2-again": ("B-F2", None)} | {f"A-{variants.function(v)}-{v}": (f"A-{variants.function(v)}", v) for v in variants.names()}
+    # Amendment 2: a fresh run where the counterexample was a path the rules don't cover.
+    for r in list(known):
+        c = common.RUNS / r / "counterexample.json"
+        if known[r][0] == "A-F3" and c.exists() and any(p.startswith("/") for ps in json.loads(c.read_text()).values() for p in ps): known[f"{r}-again"] = known[r]
     jobs = [r for r in known if not (common.RUNS / r).exists()]
     open_runs.update(jobs)
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
