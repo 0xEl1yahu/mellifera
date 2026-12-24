@@ -1,0 +1,2 @@
+Your job: write the function the laws name, from the laws alone, and prove the laws. It will be used to judge the answers
+of another program. Prefer whatever is easiest to prove; it needs to be fast enough for a few hundred tasks or short paths.

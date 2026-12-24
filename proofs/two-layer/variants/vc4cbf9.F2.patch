@@ -1,0 +1,21 @@
+diff --git a/internal/graph/rust/src/graph.rs b/internal/graph/rust/src/graph.rs
+index 31618ee..f16bd84 100644
+--- a/internal/graph/rust/src/graph.rs
++++ b/internal/graph/rust/src/graph.rs
+@@ -45,6 +45,7 @@ impl Graph {
+             }
+         }
+ 
++        let stuck = ready.is_empty();
+         let mut order = Vec::with_capacity(tasks.len());
+         while let Some(Reverse(i)) = ready.pop() {
+             order.push(i);
+@@ -57,7 +58,7 @@ impl Graph {
+             }
+         }
+ 
+-        if let Some(i) = waiting.iter().position(|&n| n > 0) {
++        if let Some(i) = waiting.iter().position(|&n| n > 0).filter(|_| stuck) {
+             let cycle = find_cycle(tasks, &index, &waiting, i);
+             return Err(Failure {
+                 code: "cycle",

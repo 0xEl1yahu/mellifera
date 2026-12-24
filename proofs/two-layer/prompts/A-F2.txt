@@ -1,0 +1,4 @@
+How the names match: C.solve(n, es) is `Graph::new` for tasks 0 to n-1, in file order. S.Pr{t, d} means task t lists d in
+`depends_on`; a task's dependencies are in the order they appear in es, without repeats. IDs are unique. Ok gives
+S.Order with `order`. The "cycle" error gives S.Loop with the tasks in the order the message names them.
+Counterexample form: {"n": 3, "links": [[t, d], [t, d]]}

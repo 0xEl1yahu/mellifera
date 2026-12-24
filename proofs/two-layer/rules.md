@@ -1,6 +1,6 @@
-# Rules for Eli to approve
+# Rules
 
-**Status:** draft. Nothing is frozen and no variant exists until Eli approves this page.
+**Status:** approved by Eli on 24 December 2026, including the three choices.
 
 Each rule says where it comes from. **Choice** marks a rule the spec doesn't settle. Laws are in `laws/`; the
 independent judge is `judge.py`.

@@ -1,0 +1,4 @@
+How the names match: C.clash(tb, sp, xs, ys) builds an `AreaIndex`, adds an `Area` made from the paths xs, then returns
+`conflicts` for an `Area` made from the paths ys. A path is its list of character codes. tb is `RULES.lower` (S.Low{c, l}:
+c becomes l), and it includes the English letters. sp is `RULES.space`, and it includes the ASCII spaces.
+Counterexample form: {"a": ["path", "path"], "b": ["path"]}

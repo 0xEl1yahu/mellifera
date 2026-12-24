@@ -1,0 +1,43 @@
+diff --git a/internal/graph/rust/src/area.rs b/internal/graph/rust/src/area.rs
+index 517be70..5139c6a 100644
+--- a/internal/graph/rust/src/area.rs
++++ b/internal/graph/rust/src/area.rs
+@@ -169,20 +169,30 @@ impl<'a> AreaIndex<'a> {
+             };
+             node = child;
+         }
+-        let mut stack = vec![node];
+-        while let Some(i) = stack.pop() {
+-            if self.nodes[i].positions.iter().copied().any(&mut hit) {
+-                return true;
++        let mut queue = vec![node];
++        let mut next = 0;
++        while next < queue.len() {
++            let i = queue[next];
++            next += 1;
++            for &position in &self.nodes[i].positions {
++                if hit(position) {
++                    return true;
++                }
++            }
++            for &child in self.nodes[i].children.values() {
++                queue.push(child);
+             }
+-            stack.extend(self.nodes[i].children.values().copied());
+         }
+         false
+     }
+ 
+     pub fn conflicts(&self, area: &Area<'_>) -> bool {
+-        area.paths
+-            .iter()
+-            .any(|(_, path)| self.visit(path, |_| true))
++        for (_, path) in &area.paths {
++            if self.visit(path, |_| true) {
++                return true;
++            }
++        }
++        false
+     }
+ 
+     pub fn blockers<'p>(&self, area: &Area<'p>) -> Vec<(&'p str, usize)> {

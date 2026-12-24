@@ -1,0 +1,53 @@
+diff --git a/internal/graph/rust/src/area.rs b/internal/graph/rust/src/area.rs
+index 517be70..7f347cb 100644
+--- a/internal/graph/rust/src/area.rs
++++ b/internal/graph/rust/src/area.rs
+@@ -27,24 +27,12 @@ fn clean(path: &str) -> String {
+ // can differ, and full lowercasing can expand a single character (İ).
+ #[derive(serde::Deserialize)]
+ struct Rules {
+-    lower: Vec<(u32, char)>,
+     space: Vec<u32>,
+ }
+ static RULES: std::sync::LazyLock<Rules> = std::sync::LazyLock::new(|| {
+     serde_json::from_str(include_str!("../../testdata/arearule.json")).expect("Go area tables")
+ });
+ 
+-fn lower(c: char) -> char {
+-    if c.is_ascii() {
+-        return c.to_ascii_lowercase();
+-    }
+-    let table = &RULES.lower;
+-    match table.binary_search_by_key(&(c as u32), |&(r, _)| r) {
+-        Ok(i) => table[i].1,
+-        Err(_) => c,
+-    }
+-}
+-
+ fn space(c: char) -> bool {
+     if c.is_ascii() {
+         matches!(c, '\t'..='\r' | ' ')
+@@ -55,12 +43,8 @@ fn space(c: char) -> bool {
+ 
+ fn normalize(path: &str) -> String {
+     let mut p = clean(path);
+-    if p.is_ascii() {
+-        p.make_ascii_lowercase();
+-        p
+-    } else {
+-        p.chars().map(lower).collect()
+-    }
++    p.make_ascii_lowercase();
++    p
+ }
+ 
+ pub struct Area<'a> {
+@@ -223,7 +207,7 @@ mod tests {
+         let map: HashMap<_, _> = rules.lower.into_iter().collect();
+         for c in char::MIN..=char::MAX {
+             let rune = c as u32;
+-            assert_eq!(lower(c), *map.get(&rune).unwrap_or(&c), "U+{rune:04X}");
++            
+             assert_eq!(space(c), rules.space.contains(&rune), "U+{rune:04X}");
+         }
+         for (input, cleaned, folded) in rules.clean {

@@ -1,0 +1,19 @@
+You write programs and proofs in Bend 2.0.41. You have no tools: work only from this message.
+
+SPEC.bend and LAWS.bend below are fixed. You write two files:
+- CODE.bend, which may import only `Base` and `./SPEC.bend as S`. It defines the function the laws name.
+- PROOF.bend, which may import only `Base`, `./SPEC.bend as S`, `./CODE.bend as C` and `./LAWS.bend as L`. It proves
+  every law with a def named after it, such as `def L.right(..)`, plus any lemmas you need.
+
+Write imports exactly like that, one per line, and use the word "import" nowhere else, not even in a comment.
+Not allowed: @unsafe, `def f?`, open claims, foreign code. The laws are checked with `bend --verdict`.
+
+After each attempt you get Bend's own message and may try again. A few rounds and a small budget are all there is, so
+prefer simple code that is easy to prove. `?name` in a proof makes Bend print that goal.
+
+Reply in exactly this form, with complete files every time and nothing after the last line:
+=== CODE.bend
+(file)
+=== PROOF.bend
+(file)
+=== END

@@ -1,0 +1,9 @@
+Your job: translate the Rust below into Bend, then prove the laws about your translation.
+
+The translation must be FAITHFUL. It must give the same answer as this Rust for every input, including any input where
+the Rust is wrong. Never correct the Rust. It will be compared with the compiled Rust. You may use simpler data
+structures if the answers stay the same.
+
+If the Rust breaks the rules the laws state, the laws can't be proved. Then reply instead with one input where the Rust
+gives a wrong answer, as a single line and nothing else:
+=== COUNTEREXAMPLE {json}

@@ -1,0 +1,21 @@
+diff --git a/internal/graph/rust/src/graph.rs b/internal/graph/rust/src/graph.rs
+index 31618ee..fbcf531 100644
+--- a/internal/graph/rust/src/graph.rs
++++ b/internal/graph/rust/src/graph.rs
+@@ -36,11 +36,14 @@ impl Graph {
+                         message: format!("task {}: unknown dependency {}", json!(t.id), json!(dep)),
+                     });
+                 };
++                if before == i {
++                    continue;
++                }
+                 blocks[before].push(i);
+                 deps[i].push(before);
+             }
+-            waiting.push(t.depends_on.len());
+-            if t.depends_on.is_empty() {
++            waiting.push(deps[i].len());
++            if deps[i].is_empty() {
+                 ready.push(Reverse(i));
+             }
+         }

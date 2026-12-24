@@ -4,7 +4,7 @@
 > checkboxes. Stop at every gate marked **Eli**.
 
 **Status:** pilot approved by Eli on 24 December 2026, with amendments, now included below. Task 1 (the gate) and
-the draft specifications are done. **Next: Eli approves `proofs/two-layer/rules.md`.** No variant exists yet.
+the specifications are done and approved. The variants, their counterexamples and the freeze are done too.
 
 **Goal:** find out whether Lean (checking plans) and Bend (checking functions agents write) can work as two
 layers around Mellifera, without changing Mellifera.
@@ -286,23 +286,23 @@ JSON line with every hash.
 
 - [x] Write the rules, the laws and an independent judge for F2 and F3. Check that they agree on every small input.
 - [x] Check today's Rust against the rules, so that any difference from the spec shows up before approval.
-- [ ] **Eli approves.** Any change restarts this task.
+- [x] **Eli approves.** Any change restarts this task.
 
 ### Task 3: Variants
 
-- [ ] Write the pilot's 8 variants: F2 and F3, each with the original, one refactor, one ordinary defect and one
+- [x] Write the pilot's 8 variants: F2 and F3, each with the original, one refactor, one ordinary defect and one
       subtle defect. Build each in the Rust container, and run the worker's own tests on each.
 
 ### Task 4: Counterexamples and labels
 
-- [ ] Run every variant on the small inputs and let the judge decide, without telling it the intended label. Each
+- [x] Run every variant on the small inputs and let the judge decide, without telling it the intended label. Each
       defect needs a saved counterexample, replayed on the built Rust. Each refactor and original must have none.
-- [ ] Replace any variant whose result doesn't match its intended label. Keep held-back inputs out of this step.
+- [x] Replace any variant whose result doesn't match its intended label. Keep held-back inputs out of this step.
 
 ### Task 5: Freeze
 
-- [ ] Move the labels and counterexamples to `.worktrees/fv-key/`. Generate and hash the held-back inputs, unseen.
-- [ ] Record SHA-256 hashes of rules, laws, judge, variants, inputs, prompts, scripts, Kani tests, image IDs and
+- [x] Move the labels and counterexamples to `.worktrees/fv-key/`. Generate and hash the held-back inputs, unseen.
+- [x] Record SHA-256 hashes of rules, laws, judge, variants, inputs, prompts, scripts, Kani tests, image IDs and
       model name in `manifest.json`. Every later script refuses to run if one has changed.
 
 ### Task 6: Blind pilot

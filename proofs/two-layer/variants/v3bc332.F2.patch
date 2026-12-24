@@ -1,0 +1,52 @@
+diff --git a/internal/graph/rust/src/graph.rs b/internal/graph/rust/src/graph.rs
+index 31618ee..617aec8 100644
+--- a/internal/graph/rust/src/graph.rs
++++ b/internal/graph/rust/src/graph.rs
+@@ -1,7 +1,6 @@
+ use crate::{Failure, Task};
+ use serde_json::json;
+-use std::cmp::Reverse;
+-use std::collections::{BinaryHeap, HashMap};
++use std::collections::{BTreeSet, HashMap};
+ 
+ // Indices always refer to file positions. Only order is topologically sorted.
+ pub struct Graph {
+@@ -27,7 +26,7 @@ impl Graph {
+         let mut deps = vec![Vec::new(); tasks.len()];
+         let mut blocks = vec![Vec::new(); tasks.len()];
+         let mut waiting = Vec::with_capacity(tasks.len());
+-        let mut ready = BinaryHeap::new();
++        let mut ready = BTreeSet::new();
+         for (i, t) in tasks.iter().enumerate() {
+             for dep in &t.depends_on {
+                 let Some(&before) = index.get(dep.as_str()) else {
+@@ -41,18 +40,18 @@ impl Graph {
+             }
+             waiting.push(t.depends_on.len());
+             if t.depends_on.is_empty() {
+-                ready.push(Reverse(i));
++                ready.insert(i);
+             }
+         }
+ 
+         let mut order = Vec::with_capacity(tasks.len());
+-        while let Some(Reverse(i)) = ready.pop() {
++        while let Some(i) = ready.pop_first() {
+             order.push(i);
+             for &next in &blocks[i] {
+                 waiting[next] -= 1;
+                 if waiting[next] == 0 {
+                     // A newly ready task can outrank one already waiting.
+-                    ready.push(Reverse(next));
++                    ready.insert(next);
+                 }
+             }
+         }
+@@ -92,6 +91,7 @@ fn find_cycle(
+         i = tasks[i]
+             .depends_on
+             .iter()
++            .rev()
+             .map(|dep| index[dep.as_str()])
+             .find(|&d| waiting[d] > 0)
+             .expect("an unplaced task has an unplaced dependency");

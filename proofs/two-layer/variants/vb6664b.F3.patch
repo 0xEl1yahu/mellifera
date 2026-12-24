@@ -1,0 +1,20 @@
+diff --git a/internal/graph/rust/src/area.rs b/internal/graph/rust/src/area.rs
+index 517be70..6b79b2f 100644
+--- a/internal/graph/rust/src/area.rs
++++ b/internal/graph/rust/src/area.rs
+@@ -169,14 +169,7 @@ impl<'a> AreaIndex<'a> {
+             };
+             node = child;
+         }
+-        let mut stack = vec![node];
+-        while let Some(i) = stack.pop() {
+-            if self.nodes[i].positions.iter().copied().any(&mut hit) {
+-                return true;
+-            }
+-            stack.extend(self.nodes[i].children.values().copied());
+-        }
+-        false
++        self.nodes[node].positions.iter().copied().any(&mut hit)
+     }
+ 
+     pub fn conflicts(&self, area: &Area<'_>) -> bool {
