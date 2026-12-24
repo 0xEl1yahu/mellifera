@@ -3,17 +3,18 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: use superpowers:executing-plans, task by task. Steps use
 > checkboxes. Stop at every gate marked **Eli**.
 
-**Status:** proposed, 24 December 2026. Nothing below has been built or run.
+**Status:** pilot approved by Eli on 24 December 2026, with amendments, now included below. Task 1 (the gate) and
+the draft specifications are done. **Next: Eli approves `proofs/two-layer/rules.md`.** No variant exists yet.
 
 **Goal:** find out whether Lean (checking plans) and Bend (checking functions agents write) can work as two
 layers around Mellifera, without changing Mellifera.
 
 **Approach:** Lean's layer already has evidence, so the experiment is about Bend. Bend can't read Rust, so we
 measure what it can honestly offer: proofs about a Bend copy, plus a tested link from that copy to the real
-Rust. A pilot on two functions decides whether the full trial is worth running.
+Rust, and proved checkers run on the real Rust's output. A pilot on two functions decides whether the full trial is worth running.
 
-**Tools:** the installed Lean 4.37.1 and Bend 2.0.41, Docker, Python and the existing blind runner. New, if
-approved: Rust 1.100.1 inside a container (D2) and Kani 0.69.0 (D3).
+**Tools:** Docker, Python and the existing blind runner. In containers only: Bend 2.0.41 with its Lean 4.34.0
+kernel, Rust 1.100.1 (D2) and Kani 0.69.0 (D3).
 
 **Spec:** Eli's brief of 24 December, `docs/SPEC.md` and `AGENTS.md`.
 
@@ -31,15 +32,15 @@ approved: Rust 1.100.1 inside a container (D2) and Kani 0.69.0 (D3).
 My expectation, to be tested: role 3 is practical, and "proof of a rewritten copy" adds little beyond the tests
 that link it to the Rust.
 
-## Decisions for Eli
+## Decisions
 
-| | Question | Recommendation |
+| | Question | Eli, 24 December |
 |---|---|---|
-| **D1** | Bend can't prove your Rust directly. Continue anyway, testing the two weaker roles above? | Yes, pilot only. Drop the claim "Bend verifies the Rust" now |
-| **D2** | This Mac has no Rust compiler, so no variant can be built. Put Rust 1.100.1 (the version CI uses) in a container? | Yes. Nothing is installed on the Mac itself |
-| **D3** | Add Kani as a comparison in the pilot? It is a new tool, but it checks the real Rust | Yes, pilot only. Without it, nothing here tests the actual Rust formally |
-| **D4** | Task state changes live in Go (`internal/work`), not Rust. Use a small Rust stand-in? | Yes, reported separately and never described as Mellifera's code |
-| **D5** | Cap the pilot's model spending at $20? | Yes. This is a limit, not an estimate: I have no cost data for writing proofs |
+| **D1** | Bend can't prove your Rust directly. Continue anyway, testing the two weaker roles above? | **Approved.** Pilot only. "Bend verifies the Rust" is dropped as a claim |
+| **D2** | This Mac has no Rust compiler, so no variant can be built. Put Rust 1.100.1 (the version CI uses) in a container? | **Approved.** Nothing is installed on the Mac itself |
+| **D3** | Add Kani as a comparison in the pilot? It is a new tool, but it checks the real Rust | **Approved,** as an independent comparison |
+| **D4** | Task state changes live in Go (`internal/work`), not Rust. Use a small Rust stand-in? | **Deferred.** No stand-in is built. Only real Mellifera functions are used |
+| **D5** | Cap the pilot's model spending at $20? | **Approved** as a hard ceiling, not a target |
 
 ---
 
@@ -74,7 +75,8 @@ these, so we'd have to rewrite production code first. Worth another look later.
 |---|---|---|
 | **Formal proof** | Every input, for the Bend code only | "This Bend function always gives a valid order" |
 | **Bounded check** (Kani) | The real Rust, up to a set size | "No bad order for up to 3 tasks" |
-| **Proved checker on a result** | One real output | "This order, from the Rust, is valid" |
+| **Proved checker, before merging** | The outputs tried in evaluation | "The Rust was right on these 4,627 graphs" |
+| **Proved checker, at run time** | Each real output, as it is produced | "This order, for this plan, is valid" |
 | **Equivalence test** | The inputs tried | "Copy and Rust agree on 4,627 graphs" |
 | **Unit test** | The examples written | "This cycle is refused" |
 
@@ -119,16 +121,15 @@ to fail, but it isn't evidence of a bug.
 | **F2** | Cycle detection | `Graph::new` and `find_cycle`, `graph.rs:77` | Refused exactly when a cycle exists; the loop named is real. Any real loop is acceptable |
 | **F3** | Area conflict | `normalize` and `AreaIndex::conflicts`, `area.rs:56` and `:182` | True exactly when one path equals or contains the other, folder by folder, ignoring case |
 | **F4** | Eligibility | `evaluate`, `evaluate.rs:27` | The spec's rules for `run`, `skip` and `done` |
-| **F5** | State changes | **None in Rust.** Rules from `claim.go`, `start.go`, `release.go` (D4) | Landed is final; two attempts at most; only the holder ends a claim, unless forced; only some releases use an attempt |
 
-F1 to F4 are tested by building the real worker and using its normal JSON input, so no function is copied or
+F5, task state changes, is deferred (D4): the real code is Go. All four are tested by building the real worker and using its normal JSON input, so no function is copied or
 simplified. The critical path stays out until Eli rules on it.
 
 **Specifications come first and separately.** For each function: a plain-English rule quoting `docs/SPEC.md`, a
 Bend law, and an independent Python judge. The judge and an executable form of the law must agree on every
 small input. Eli reviews the plain-English rules before any variant exists.
 
-**Nine variants each, 45 in total:** the original, two harmless refactors, three ordinary defects and three
+**Nine variants each, 36 in total:** the original, two harmless refactors, three ordinary defects and three
 subtle ones.
 
 | | Ordinary defects | Subtle defects |
@@ -137,7 +138,6 @@ subtle ones.
 | **F2** | Never reports; misses a task depending on itself; includes tasks merely blocked by the loop | Only looks when nothing is ready at the start; leaves out the closing task; misses loops over 64 long |
 | **F3** | `internal/api` matches `internal/apix`; case matters; only notices the parent if it came first | `x/../a` not resolved; only English letters ignore case; `.` doesn't cover everything |
 | **F4** | Ignores running tasks' areas; treats running as passed; uses file order, not priority | Two chosen tasks may clash; failure stops spreading at a passed task; `done` while something is running |
-| **F5** | Landed can be claimed again; three attempts; anyone can land | Running out of credits uses an attempt; a crash doesn't; reclaiming after a failure returns the old claim |
 
 Harmless refactors change structure only, such as a sorted set instead of a heap, or a loop instead of an
 iterator chain. F2's may name a different real loop.
@@ -150,9 +150,8 @@ all. A "defect" that never misbehaves is replaced before the freeze.
 | | Every small case | Larger |
 |---|---|---|
 | **F1, F2** | All 4,627 graphs: up to 3 tasks with self-links, 4 without | The trial's 3,988 cases; 256+ dependencies; loops over 64 |
-| **F3** | All 14,400 pairs from 120 short paths | Accented letters, deep paths, stray spaces |
+| **F3** | All 27,889 pairs from 167 short paths, including accents and stray spaces | Deep paths, areas with many paths |
 | **F4** | All 8,101 combinations up to 3 tasks: links, states and shared areas | Random, up to 200 tasks |
-| **F5** | All 66,430 sequences of up to 5 events, from 9 kinds | Random, up to 50 events |
 
 A third of the larger inputs, chosen by hash, is held back until scoring.
 
@@ -165,9 +164,17 @@ A third of the larger inputs, chosen by hash, is held back until scoring.
 | Arm | Judges | Method |
 |---|---|---|
 | **A. Proved copy** | The Rust variant, indirectly | A model translates it to Bend and proves the law. The copy is then compared with the compiled Rust |
-| **B. Proved checker** | The real Rust's output | One Bend checker per function, proved once, run on every variant's output |
+| **B. Proved checker** | The real Rust's output, on the evaluation inputs | One Bend checker per function, proved once, run on every variant's output |
 | **C. Kani** (D3) | The real Rust | Bounded check of the same property |
 | **D. Ordinary tests** | The real Rust | The Python judge on the same inputs. This is the bar to beat |
+
+**Arm B before merging and at run time are different claims.** In the pilot, a proved checker passes or fails the
+outputs for a fixed set of inputs. That is a test with a trustworthy judge: it does not prove the next output is
+right. Only running the checker on each real output, before it is used, covers that output (see Part 4).
+
+**F3 needs a caveat in Arm B.** An order or a loop can be checked more simply than it can be found. "Do these areas
+conflict?" is a bare yes or no, so its checker must work out the answer again. For F3, Arm B is really a proved
+second implementation.
 
 **The main risk in Arm A is a model quietly fixing the bug while translating it.** The proof then passes for
 defective Rust. So two numbers are reported: defects accepted by the **proof alone**, and by the **proof plus
@@ -185,22 +192,68 @@ comparison**.
 A false positive is a correct variant that is refuted or mismatched. A false negative is a defect that is
 accepted. "Unknown" blocks landing, but is never counted as finding a bug.
 
+## Kani: what every check must record
+
+A smoke test on the unmodified worker showed why. Kani printed `VERIFICATION:- FAILED` when the only failure was
+its own "not enough unwinding" check, with 12,926 others undecided. No bug had been found.
+
+Each run saves: input bounds, every `assume`, the unwinding limit, stubs, the unsupported constructs Kani listed,
+compiler version, time and memory limits, the counts of passed, failed and undecided checks, and one status:
+
+| Status | When | Counts as |
+|---|---|---|
+| **Verified within bounds** | Every check passes, unwinding checks included, and at least one `cover` shows the test isn't empty | Accepted, for those bounds only |
+| **Counterexample** | A property check fails, and replaying the input on the CI-built Rust breaks the rule | Refuted |
+| **Incomplete** | An unwinding check fails, checks are undecided, or time or memory runs out | Unknown |
+| **Unsupported** | Kani's compiler crashes, or a construct it can't handle is reachable | Unknown |
+
+None of these is an unrestricted mathematical proof. Reports always give the bounds beside the word "verified".
+
+**Early warning, before the freeze:** in smoke tests with 90 seconds, 3-character paths ran out of time and
+`Graph::new` crashed Kani's compiler. Kani also uses its own beta compiler, not CI's 1.100.1. It may contribute
+little here. If so, that is the result.
+
+## The trusted boundary
+
+`gate.sh` takes a policy file and its SHA-256, given by whoever approved it. The policy pins everything else.
+
+| Trusted part | How it is checked |
+|---|---|
+| **Programs** | Docker: fixed path and SHA-256. Bend, kernel and library: a hash list inside the image, itself pinned |
+| **Image** | Full image ID, never a tag, and never pulled |
+| **Environment** | Every variable is cleared. `BENDTT` is set to the pinned kernel, with a fresh home folder |
+| **Laws** | SHA-256 of `SPEC.bend` and `LAWS.bend`, checked on the gate's own copy |
+| **Imports** | Only Base and the three named files. No hub packages, foreign code or other paths |
+| **Source** | One hash over the name and content of every source file; extra files and links are refused |
+| **Container** | No network, read-only, no privileges, 4 CPUs, 4 GB, runs as nobody |
+
+The agent supplies only `CODE.bend` and `PROOF.bend`. The gate writes the file that joins them to the laws.
+
+**Still trusted, not checked:** macOS, the Docker service, whoever supplies the policy's hash, and the caller, who
+must check `gate.sh`'s own hash. **An agent with Docker access could tamper with a running check** through
+`docker exec`. That can't happen in the pilot, where models get text only. It would matter in real use, because
+coding agents usually run as the same user. Real use would need the gate on a separate user, machine or CI.
+
 ## Global constraints
 
 - No change to Mellifera's code, spec, CI or `main`. No push. Local branch `proof/two-layer` only.
+- **The order is fixed:** approve specifications, build variants, establish counterexamples and labels, freeze,
+  run blind, score held-back inputs, unseal labels. No step starts before the last one is finished.
+- **$20 is a hard ceiling.** Each run gets `--max-budget-usd`. A run starts only if everything spent, plus its full
+  cap, plus $1 for overshoot, stays within $20. A run with no reported cost counts as its full cap.
 - Models get text only: `claude -p` with no tools, as in `evals/run_blind.py`, with its blindness check kept.
 - A model sees one variant, its law and Bend's guide. It never sees the label, other variants, the Python judge,
   scores or held-back inputs. Variant names are random.
-- It gets Bend's messages back, and nothing about comparisons. At most 8 rounds per run.
+- It gets Bend's messages back, and nothing about comparisons, Kani or the judge. At most 8 rounds per run.
 - Everything untrusted runs in Docker with `--network none`, 4 CPUs, 4 GB and read-only inputs.
 - Labels live in `.worktrees/fv-key/`, never mounted in a container and opened only by `score.py`.
 - Nothing measured before the freeze counts.
 
 ## Review focus
 
-1. A law too weak to exclude a defect: each law must reject every defect's known bad output (Task 2).
+1. A law too weak to exclude a defect: the judge must reject a sample of each defect, and agree with the law (Task 2).
 2. A proof that uses `@unsafe`, an open claim, a changed law or a swapped kernel: must fail (Task 1).
-3. A copy that hard-codes the small cases: held-back larger inputs must expose it (Task 5).
+3. A copy that hard-codes the small cases: held-back larger inputs must expose it (Task 7).
 4. A crash, timeout or empty output read as a pass: only exit 0 with the exact success line passes (Task 1).
 5. A valid proof refused by Bend's own limits: reported as Unknown, with the reason (Task 1).
 
@@ -210,59 +263,65 @@ accepted. "Unknown" blocks landing, but is never counted as finding a bug.
 |---|---|
 | `Dockerfile` | Pinned Rust, Bend and its Lean 4.34.0, plus Kani if approved |
 | `gate.sh` | The only thing that decides pass or fail |
-| `laws/F1.bend` … `F5.bend`, `rules.md` | Specifications |
-| `variants/*.patch`, `f5/` | Changes to the worker, and the F5 stand-in |
-| `judge.py`, `inputs.py` | Independent judge and inputs |
+| `rules.md`, `laws/` | Specifications |
+| `variants/*.patch` | Changes to the worker |
+| `judge.py`, `inputs.py`, `spec_test.py` | Independent judge, inputs, and the check that they match the laws |
+| `gate_test.py` | Attacks on the gate |
 | `prove.py` | Runs the models |
 | `score.py` | The only reader of labels |
 
-### Task 1: The gate
+### Task 1: The gate (done)
 
-**Interface:** `gate.sh LAW MODEL PROOF` → exit 0 proved, 1 refused, 3 unsupported or out of steps, 124 out of
-time, 137 out of memory. Prints one JSON line with the input hashes and tool versions.
+**Interface:** `/bin/bash -p gate.sh POLICY POLICY_SHA256 LAWS SUBMISSION SOURCE` → exit 0 proved, 1 refused, 3 no
+verdict (unsupported or crashed), 4 something trusted doesn't match, 124 out of time, 137 out of memory. Prints one
+JSON line with every hash.
 
-- [ ] Build the image from downloads checked by SHA-256, then record the image's own hash.
-- [ ] Write the failing tests first: a true proof → 0; a false one → 1; `@unsafe`, an open claim and an edited
-      law → 1; `BENDTT` pointing at a program that prints `ALL PROOFS CHECK` → no effect; a memory hog → 137; an
-      endless check → 124; no output → not 0.
-- [ ] Write `gate.sh`: empty environment, fresh home folder, kernel built into the image, law copied in from the
-      approved version, then `bend PROOF --verdict`. Run the tests; all must pass.
-- [ ] Commit locally.
+- [x] Build the images from downloads checked by SHA-256.
+- [x] Attack it: 44 tests in `gate_test.py`. They cover false, circular and unfinished proofs; `@unsafe`; redefined
+      laws; hidden imports; swapped kernel, Docker, image, laws and source; hostile environment variables; runaway
+      time and memory; and a checker crash.
+- [x] Fix what they found: files under `target/` escaped the source check, and a crash was reported as a refusal.
 
-### Task 2: Specifications — **Eli reviews `rules.md`**
+### Task 2: Specifications — **Eli approves `rules.md`**
 
-**Produces:** `judge.py FUNCTION` → reads input and output as JSON, prints `ok` or the rule broken.
+- [x] Write the rules, the laws and an independent judge for F2 and F3. Check that they agree on every small input.
+- [x] Check today's Rust against the rules, so that any difference from the spec shows up before approval.
+- [ ] **Eli approves.** Any change restarts this task.
 
-- [ ] Write `rules.md`, quoting the spec line for each rule. Where spec and code differ, stop and ask.
-- [ ] Write the laws and the judge separately from the same rules.
-- [ ] Check that they agree on every small input, and that each law rejects a known bad output per defect.
-- [ ] Commit locally.
-
-### Task 3: Variants and freeze
+### Task 3: Variants
 
 - [ ] Write the pilot's 8 variants: F2 and F3, each with the original, one refactor, one ordinary defect and one
-      subtle defect. Build each in Docker.
-- [ ] Confirm each label with the judge. Move the labels to `.worktrees/fv-key/`.
-- [ ] Record SHA-256 hashes of variants, laws, judge, inputs, prompts, image and model name in `manifest.json`.
-      Every later script refuses to run if one has changed.
+      subtle defect. Build each in the Rust container, and run the worker's own tests on each.
 
-### Task 4: Pilot run
+### Task 4: Counterexamples and labels
+
+- [ ] Run every variant on the small inputs and let the judge decide, without telling it the intended label. Each
+      defect needs a saved counterexample, replayed on the built Rust. Each refactor and original must have none.
+- [ ] Replace any variant whose result doesn't match its intended label. Keep held-back inputs out of this step.
+
+### Task 5: Freeze
+
+- [ ] Move the labels and counterexamples to `.worktrees/fv-key/`. Generate and hash the held-back inputs, unseen.
+- [ ] Record SHA-256 hashes of rules, laws, judge, variants, inputs, prompts, scripts, Kani tests, image IDs and
+      model name in `manifest.json`. Every later script refuses to run if one has changed.
+
+### Task 6: Blind pilot
 
 - [ ] **Arm B first,** as it needs no translation: prove one checker each for F2 and F3, and run them on all 8.
-- [ ] **Arm A:** one run per variant, stopping at the $20 cap.
-- [ ] **Arm C:** Kani on all 8, 10 minutes each. I expect trouble with `Graph::new`, which uses hash maps and
-      text. If it can't cope, that is the result.
-- [ ] **Arm D:** the judge on every input.
+- [ ] **Arm A:** one run per variant, within the $20 ceiling.
+- [ ] **Arm C:** Kani on all 8, 10 minutes each, recorded as above.
+- [ ] **Arm D:** the judge on every input that isn't held back.
 - [ ] Record per run: outcome, rounds, tokens, cost, proof time, run time, peak memory and anything done by hand.
 
-### Task 5: Score and stop — **Eli decides**
+### Task 7: Held-back inputs, then labels — **Eli decides what follows**
 
-- [ ] Run the held-back inputs, then open the labels once. Report the four arms separately.
+- [ ] Run the held-back inputs and save every arm's final verdict.
+- [ ] Only then unseal the labels, once. Report the four arms separately.
 - [ ] Price the full trial from the pilot's real costs. Don't start it without a new yes.
 
-### Task 6: Full trial, only if approved
+### Task 8: Full trial, only if approved
 
-- [ ] Add the other 37 variants and freeze again. Repeat Arm A three times per variant: 135 runs.
+- [ ] Add the other 28 variants, repeating Tasks 2 to 5. Run Arm A three times per variant: 108 runs.
 - [ ] Write the report: formal proofs, bounded checks, checked results, equivalence tests and unit tests, each in
       its own section.
 - [ ] Rebuild the image and rerun every saved proof from the manifest. The verdicts must match.
@@ -321,6 +380,23 @@ The gate is the **first** `done_when` command, before any of the agent's own tes
 
 **Code with no meaningful rule simply has no gate.** The report should then say "not formally verified".
 
+## A proved checker at run time (investigation only)
+
+This is the stronger use of Arm B: check each real answer before Mellifera uses it, so a wrong one is caught
+whatever caused it. Nothing here is to be built in this experiment.
+
+| Question | Finding |
+|---|---|
+| **Where?** | In Go, right after the Rust worker answers and before anything reads the answer |
+| **What would it cover?** | Order, loops and waves: these have a proof or can be checked simply. For priorities and conflicts it would have to work out the answer again. The critical path waits for Eli's ruling |
+| **What if it says no?** | The same as any worker fault today: exit 2, nothing frozen or started, no fallback |
+| **How slow?** | Measured on the existing wave checkers: Lean about 7 to 11 ms up to 9,805 tasks. Bend about 7 to 10 ms at 100 tasks, but 2.9 seconds at 9,805 |
+| **Which tool?** | Lean on that evidence, because Mellifera would wait for it on every `plan` and `next` |
+| **What stays unproved?** | Turning Mellifera's JSON into the checker's input, the compiler, and the rules themselves |
+| **What would it cost?** | One more program to build, ship and pin on every platform. That needs Eli's yes (R6) |
+
+The gap to close first is the conversion. If it dropped a dependency, the checker would approve the wrong problem.
+
 ## Gaps in today's Mellifera
 
 These are findings, not proposals to change it now:
@@ -347,8 +423,8 @@ These are findings, not proposals to change it now:
 | Gate time and memory | 60 seconds and 4 GB at most |
 | Work done by hand | None after the freeze |
 
-**For the full trial:** 0 of 30 defects accepted in any repeat, at least 12 of 15 correct variants accepted, and
-identical verdicts when rerun. Zero of 30 would still allow a true miss rate of up to about 10%, so it supports
+**For the full trial:** 0 of 24 defects accepted in any repeat, at least 10 of 12 correct variants accepted, and
+identical verdicts when rerun. Zero of 24 would still allow a true miss rate of up to about 12%, so it supports
 "promising", not "safe".
 
 **Drop Arm A (proving a copy) if any of these is true:**
@@ -367,7 +443,8 @@ Stopping after the pilot is a useful result. Lean's planning layer doesn't depen
 
 ## Not checked while writing this
 
-- Bend, Kani and Rust have not been run in the proposed container.
-- Kani's Rust version may differ from CI's 1.100.1. Task 1 must confirm that it can build the worker.
+- Debian packages in the images aren't pinned by version. The finished images are pinned by ID, so a rebuild later
+  may differ and would need freezing again.
+- Whether Kani's compiler crash comes from Kani, the worker or my smoke test.
 - I read the parts of Bend's source named above, not all 17,000 lines.
 - Whether agents can write these proofs at a sensible cost is unknown. The pilot exists to find out.
