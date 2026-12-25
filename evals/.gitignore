@@ -1,0 +1,3 @@
+# Downloaded datasets and results. Never commit them: they are large, and data/answers holds the answers.
+/data/
+/runs/
