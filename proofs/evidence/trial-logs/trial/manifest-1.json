@@ -1,0 +1,89 @@
+{
+ "data": {
+  "alfworld.json": "5f983a9da7cf3389015f418ca934a30046f296d7b7958e6beacc43539b32a239",
+  "cases": "8f3bff3749e5cd24e61497bb383bf0356fd2490b3c1684ebf97cd7a788b26673",
+  "dailylifeapis.json": "6e5c5fffd743fe79ce086d9f6457efdb9ab114802dcfeab6e6c39578c0f51fd4",
+  "dailylifeapis.tools.json": "64b3ed4f0f3ad199d817695bc3bb7e2f7d9bc2cae2f310821744a62ae41aee13",
+  "heldout": "eb5c0fd6abe98437d2ab80ac16aaa531124ee4b9be9cd8f498b1916397d50868",
+  "huggingface.json": "df81bbdc6fc069eeb855e4fce3308bf089c34003e9e2e6c319845f2c171cecd3",
+  "huggingface.tools.json": "0eb0654faea9a5f07c0102ca57bfc6de3f9e03d8a00c2776b82e22b1b7c31fbd",
+  "intercodesql.json": "f8ed99c5653c73440b9416bf8c0525b4897be3d17dcfb106b44db65fb5fa379c",
+  "j120.zip": "52a42df7146a0a409ede597be8b864d8748a4578a3d94bd477469172a5477b3b",
+  "j30.zip": "acd65524b95108a7ba08c1e512ffc6d028e9ba86a2a898b4462f71953e0f8467",
+  "j60.zip": "bdb4e04c7ea3991d95180dda9d8cb2d5498a5770f5b546515d65c9a932594eab",
+  "j90.zip": "9aa629891a2bb25db8f860a722e1b710c2005dbe5871aa7e0add8abdaeb6e9ce",
+  "lumos.json": "89b422175c2fca97a99b18ef0f57172647c40377c5eedf7acd82cf73a31b1436",
+  "multimedia.json": "0bfef50f1c5119f9eb97cd2082545a54680a70ad9e1aa5310d7e2b4ee230d6d2",
+  "multimedia.tools.json": "6300f287ebf7dd04f7e8f4d76462b2fe83b823f1cccf432608818f3df67ed0d7",
+  "negatives": "4af0a553755e09a1397bd5d61f90edc8c47a026bca8585e01db1930d72144fa1",
+  "os.json": "7d64a0e3060493524d527935b8f9eb9d32b90901c6ad2dc784d61add740d2219",
+  "prompts": {
+   "taskbench-dailylifeapis.jsonl": "c0084c5f9988945c6217ea6a37f748604ec65ab43f38ade925494c0088f4f1ee",
+   "taskbench-huggingface.jsonl": "088347c2283963d68da3d6153fe236223c9b3178eafb58490198e031a5715171",
+   "taskbench-multimedia.jsonl": "b6be4266ec13bc6fbbbc1177a39d78cd8811a1882108f0574e78b2ef29055c54",
+   "worfbench.jsonl": "d70ff8d65f75a2afb93f9d4bf214e418eb7397931617ed0c63c9940cf3a93ffe"
+  },
+  "seal_tools.json": "bbc3d9b50fe7f76876726b2295dc8ba0b0e9325c33ba277b81d64e4f6d460123",
+  "taskbench-dailylifeapis.jsonl": "3d604a3543b79f851ebff8ba7880a1b9f57721582c0e36779e425b5cd95de93f",
+  "taskbench-huggingface.jsonl": "ccb9d9b6b65abe6e6eb8abaec29b596cb80af95709d01943353069a914bcd331",
+  "taskbench-multimedia.jsonl": "a228f9ce1ffc1f96c7b54a3d4daf4e05cfb347a2cb02f1c2947b281551bca12a",
+  "toolalpaca.json": "4d48c72fa9ee7ef1420a7bf2d859f81fa42d146c12a1a9f23250c6a6f5436bcd",
+  "toolbench.json": "bc4890b27d523aa0ffbc6a88ce11e26265010b20ca0b2fc010762c385f516381",
+  "webshop.json": "eada0bc23f960cfab968f5ba549d9b700a1a86dded1a84136a1a0e15a2140dde",
+  "wfinstances": "d43946f244dab099cdc51ad99507e4144e5bc5ebbbde50335bcd7cfe98636a21",
+  "wikihow.json": "681a6d2fa53df166558b520f5f704e88d54978478d058bf9521f6e787c8b4f60",
+  "worfbench.jsonl": "2efdb0c11390ede687dfc0548dabbc0599f62bf89fb919876600f72a85c13827"
+ },
+ "scripts": {
+  "evals/evals/get_data.py": "c7e3b282ed97ab9139cd9267340a3d24a60248fd0a350d6f3f0d1badfdc0c6d5",
+  "evals/evals/run_blind.py": "5111e0171d840dfd18108410aae63cb5e12e0e525f7f3d65da36ce167945fa8d",
+  "results/mutants.sh": "4ae634ae1faa01f2793adc80848c43e7fb86ba651dd8b1ad42e12fee3a931e89",
+  "results/mutate.sh": "9e7023c08e766a14403d85fb0441a3c63ec4d7ff3e530ac713ae363d733b0ab7",
+  "results/trial/blind.py": "1ac01994e34068be91cdd09f86a15d42f1dcff033b9781ca450a6d4ddca98c8e",
+  "results/trial/launch": "d7017cf926851a602782c604bff38728fd518fe5e4c66b876a2cfa5742b05b23",
+  "results/trial/launch.go": "5235c6b00db52810d4c8b5fd9a9a87884e08da93ec001644adbaa823436cc8cf",
+  "results/trial/manifest.py": "f779231af522478d200eb4fae541b6302a5cc4fc3c6a555899d20dee160fdf47",
+  "results/trial/perf.py": "b6fb590d1b57ab0a4b7b5ebd0c85e644e315b746cc8146ae42f9b3beb7decdb5",
+  "results/trial/probe.sh": "95a54e093d562bcfea9d36ae8de3b0141bffdf3400822ec225de7f3ce397e443",
+  "results/trial/rebuild.sh": "c18ddbdc0ddf4fe7cb72d42a19c809db3a56d2577ac84b4e293cb934f8283889",
+  "results/trial/rules.py": "fd735b6076a1e856c66ce11408c854e9d67375963e28a98e1ebc37bd3e146e26",
+  "results/trial/trial.py": "5f9b109ebf9e1351d64a82b2187d82efd8babf81eeab4cd2603f369a72cf9fc7",
+  "shared/env.sh": "f07e909a2c243a6e0770121dad00c565823ba46f0ce5a680dd83844a731b8055",
+  "shared/gen.py": "7911eacc8ac189acddc8b5a17b6ac7b2f3d8782ace258e36b9f3e03c85c5753d",
+  "shared/sandbox.sh": "0c32a6f25e088ea12226971ffd0ff316efcacef3d10aadb1db494e75e141b9e4"
+ },
+ "toolchains": {
+  "bend": "5232612300a22fb2ed7e3c7e0dad1f6c0b55253bbe6bfd7d28f912ac577ae137",
+  "bend_kernel": "2bd188949d60e352f4b016348e87b31f227415fe530aa71e883662fde40362ea",
+  "bend_library": "bf00428ba6320fc92de5db11d2c2efd59ebbea8716b0ff8406b19e6f0a97676a",
+  "clang": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+  "go": "go version go1.27.5 darwin/arm64",
+  "lean": {
+   "leanprover--lean4---v4.34.0": "1b370cfcbf44e80d1b004ab1b1ab9a4c73951f9f7c242140bcff9bc577576554",
+   "leanprover--lean4---v4.37.1": "c7da4c1b7adf0834e19aff92bf06da80172405a93f54964b4abbe820366a96de"
+  },
+  "macos": "26.6 25G72",
+  "python": "3.15.3"
+ },
+ "tools": {
+  "bend": {
+   "commit": "23fcc7d0ed13e3000932ddb4d7c0bd58d13cc78c",
+   "program": "c5c0049b38de83f33bc69bf53420ec9229b5c8971317a6327362cea482e8d97b",
+   "sources": "8335471bb7b31c71ce6bf5dde33e0fcecc2cc3a9f6cc2857bcd95da0de9d4624",
+   "uncommitted": ""
+  },
+  "lean": {
+   "commit": "840a360a1f83dbb95bf75130016c5f143cd05fee",
+   "program": "d628473cc4f4f0bc7fe34391f738c063f1f78e249161aab7a6b76a874924f40f",
+   "sources": "a2ed8536d6b0c7d3b65bd4bc952261eb7a054ba435bfeff7af1b37e397f5f39a",
+   "uncommitted": ""
+  },
+  "rust": {
+   "cli": "22f11d6a190d71e51faf483deff367f8ab39f151d9c8f765757f072ad6b6fbed",
+   "cli_worker": "21571d00ba788e2880a4fc26664156665491508f4dc5041eb98c7bc1f9b4a53c",
+   "note": "not rebuilt here: link to source unverified",
+   "program": "21571d00ba788e2880a4fc26664156665491508f4dc5041eb98c7bc1f9b4a53c",
+   "reported_commit": "b28b4a64f6e0f3522ae8b5f901e3a1c81ca066f4"
+  }
+ }
+}

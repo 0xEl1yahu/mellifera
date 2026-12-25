@@ -1,0 +1,331 @@
+=== CODE.bend
+import Base
+import ./SPEC.bend as S
+
+def rv(xs: List<&2, Nat>, acc: List<&2, Nat>) -> List<&2, Nat>:
+  match xs:
+    case Nil{}:
+      acc
+    case Con{h, t}:
+      rv(t, h <> acc)
+
+def put(b: Bool, t: Nat, r: List<&2, Nat>) -> List<&2, Nat>:
+  match b:
+    case False{}:
+      t <> r
+    case True{}:
+      r
+
+# Tasks with a dependency that are not in seen.
+def outs(es: List<&2, S.Pr>, +seen: List<&2, Nat>) -> List<&2, Nat>:
+  match es:
+    case Nil{}:
+      Nil{}
+    case Con{Pr{+t, d}, r}:
+      put(S.mem(seen, t), t, outs(r, seen))
+
+def snoc(p: List<&2, Nat>, x: Nat) -> List<&2, Nat>:
+  match p:
+    case Nil{}:
+      x <> Nil{}
+    case Con{h, t}:
+      h <> snoc(t, x)
+
+# Is there a loop that extends p by at most fuel tasks of all?
+def find(fuel: Nat, ts: List<&2, Nat>, +es: List<&2, S.Pr>, +all: List<&2, Nat>, +p: List<&2, Nat>) -> Bool:
+  match fuel ts:
+    case 0n _:
+      S.loop(es, p)
+    case 1n+f Nil{}:
+      S.loop(es, p)
+    case 1n+(+f) Con{h, t}:
+      Bool.or(find(f, all, es, all, snoc(p, h)), find(1n+f, t, es, all, p))
+
+def cand(+es: List<&2, S.Pr>, xs: List<&2, Nat>) -> List<&2, Nat>:
+  outs(es, rv(xs, Nil{}))
+
+def cyc(+es: List<&2, S.Pr>, +all: List<&2, Nat>) -> Bool:
+  find(1n+List.length(&2, Nat, all), all, es, all, Nil{})
+
+def check(+n: Nat, +es: List<&2, S.Pr>, a: S.Answer) -> Bool:
+  match a:
+    case Order{+xs}:
+      Bool.and(S.order(n, es, xs), Bool.not(cyc(es, cand(es, xs))))
+    case Loop{xs}:
+      S.loop(es, xs)
+=== PROOF.bend
+import Base
+import ./SPEC.bend as S
+import ./CODE.bend as C
+import ./LAWS.bend as L
+
+def T(b: Bool) -> Type:
+  {b == True{} : Bool}
+
+def Dz(b: Bool) -> Type:
+  match b:
+    case False{}:
+      Unit
+    case True{}:
+      Empty
+
+def no(e: {False{} == True{} : Bool}) -> Empty:
+  %e : Dz(_)
+  Unit{}
+
+def ab(-A: Type, e: {False{} == True{} : Bool}) -> A:
+  Empty.absurd(A, no(e))
+
+def and_2(a: Bool, -b: Bool, h: T(Bool.and(a, b))) -> T(a) & T(b):
+  match a:
+    case False{}:
+      ab(T(False{}) & T(b), h)
+    case True{}:
+      ({==}, h)
+
+def and_i(a: Bool, -b: Bool, x: T(a), y: T(b)) -> T(Bool.and(a, b)):
+  match a:
+    case False{}:
+      x
+    case True{}:
+      y
+
+def dup(a: Bool, h: T(a)) -> T(a) & T(a):
+  match a:
+    case False{}:
+      ab(T(False{}) & T(False{}), h)
+    case True{}:
+      ({==}, {==})
+
+def or_l(a: Bool, -b: Bool, h: T(a)) -> T(Bool.or(a, b)):
+  match a:
+    case False{}:
+      ab(T(b), h)
+    case True{}:
+      {==}
+
+def or_r(a: Bool, -b: Bool, h: T(b)) -> T(Bool.or(a, b)):
+  match a:
+    case False{}:
+      h
+    case True{}:
+      {==}
+
+def or_f(a: Bool, h: T(Bool.or(a, False{}))) -> T(a):
+  match a:
+    case False{}:
+      h
+    case True{}:
+      {==}
+
+def or_k(-K: Type, a: Bool, -b: Bool, h: T(Bool.or(a, b)), k: K, l: K -> T(a) -> Empty, r: K -> T(b) -> Empty) -> Empty:
+  match a:
+    case False{}:
+      r(k, h)
+    case True{}:
+      l(k, {==})
+
+def or_not(c: Bool, -m: Bool, e: T(c), r: T(Bool.or(Bool.not(c), m))) -> T(m):
+  match c:
+    case False{}:
+      ab(T(m), e)
+    case True{}:
+      r
+
+def nor(a: Bool, -b: Bool, h: T(Bool.not(Bool.or(a, b)))) -> T(Bool.not(a)) & T(Bool.not(b)):
+  match a:
+    case False{}:
+      ({==}, h)
+    case True{}:
+      ab(T(False{}) & T(Bool.not(b)), h)
+
+def clash(c: Bool, e: T(c), n: T(Bool.not(c))) -> Empty:
+  match c:
+    case False{}:
+      no(e)
+    case True{}:
+      no(n)
+
+def not_t(b: Bool, f: T(b) -> Empty) -> T(Bool.not(b)):
+  match b:
+    case False{}:
+      {==}
+    case True{}:
+      Empty.absurd(T(False{}), f({==}))
+
+def dne(b: Bool, f: (T(b) -> Empty) -> Empty) -> T(b):
+  match b:
+    case False{}:
+      Empty.absurd(T(False{}), f(e => no(e)))
+    case True{}:
+      {==}
+
+def weak(c: Bool, e: Bool, -m: Bool, h: T(Bool.or(c, m))) -> T(Bool.or(c, Bool.or(e, m))):
+  match c e:
+    case False{} False{}:
+      h
+    case False{} True{}:
+      {==}
+    case True{} _:
+      {==}
+
+def absorb(c: Bool, e: Bool, -m: Bool, h: T(Bool.or(c, Bool.or(e, Bool.or(c, m))))) -> T(Bool.or(e, Bool.or(c, m))):
+  match c e:
+    case False{} False{}:
+      h
+    case False{} True{}:
+      {==}
+    case True{} False{}:
+      {==}
+    case True{} True{}:
+      {==}
+
+def subst(-A: Type, -P: A -> Type, -a: A, -b: A, e: {a == b : A}, x: P(a)) -> P(b):
+  %e : P(_)
+  x
+
+def nat_refl(a: Nat) -> T(Nat.is_eq(a, a)):
+  match a:
+    case 0n:
+      {==}
+    case 1n+p:
+      nat_refl(p)
+
+def eq_sym(a: Nat, b: Nat, h: T(Nat.is_eq(a, b))) -> T(Nat.is_eq(b, a)):
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+q:
+      h
+    case 1n+p 0n:
+      h
+    case 1n+p 1n+q:
+      eq_sym(p, q, h)
+
+def nat_eq(a: Nat, b: Nat, h: T(Nat.is_eq(a, b))) -> {a == b : Nat}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+q:
+      ab({0n == 1n+q : Nat}, h)
+    case 1n+p 0n:
+      ab({1n+p == 0n : Nat}, h)
+    case 1n+p 1n+q:
+      %nat_eq(p, q, h) : {1n+p == 1n+_ : Nat}
+      {==}
+
+# If x equals a, what holds of a holds of x.
+def back(-P: Nat -> Type, +x: Nat, +a: Nat, e: T(Nat.is_eq(x, a)), h: P(a)) -> P(x):
+  subst(Nat, P, a, x, nat_eq(a, x, eq_sym(x, a, e)), h)
+
+def ready_go(+h: Nat, +d: Nat, +a: Nat, +b: Nat, +seen: List<&2, Nat>, -l0: Bool, c: Bool, e: {Bool.and(Nat.is_eq(h, a), Nat.is_eq(d, b)) == c : Bool}, l: T(Bool.or(c, l0)), r: T(Bool.or(Bool.not(Nat.is_eq(a, h)), S.mem(seen, b))), k: T(l0) -> T(S.mem(seen, d))) -> T(S.mem(seen, d)):
+  match c:
+    case False{}:
+      k(l)
+    case True{}:
+      (x, y) = and_2(Nat.is_eq(h, a), Nat.is_eq(d, b), e)
+      back(z => T(S.mem(seen, z)), d, b, y, or_not(Nat.is_eq(a, h), S.mem(seen, b), eq_sym(h, a, x), r))
+
+def ready_use(es: List<&2, S.Pr>, +h: Nat, +seen: List<&2, Nat>, +d: Nat, r: T(S.ready(es, h, seen)), l: T(S.linked(es, h, d))) -> T(S.mem(seen, d)):
+  match es:
+    case Nil{}:
+      ab(T(S.mem(seen, d)), l)
+    case Con{Pr{+a, +b}, +t}:
+      (r1, r2) = and_2(Bool.or(Bool.not(Nat.is_eq(a, h)), S.mem(seen, b)), S.ready(t, h, seen), r)
+      ready_go(h, d, a, b, seen, S.linked(t, h, d), Bool.and(Nat.is_eq(h, a), Nat.is_eq(d, b)), {==}, l, r1, l2 => ready_use(t, h, seen, d, r2, l2))
+
+def Kn(es: List<&2, S.Pr>, x: Nat, xs: List<&2, Nat>) -> Type:
+  @d: Nat -> T(S.linked(es, x, d)) -> T(S.mem(xs, d)) -> Empty
+
+def walk_go(+es: List<&2, S.Pr>, +x: Nat, +a: Nat, +b: Nat, +d0: Nat, +r: List<&2, Nat>, c: Bool, e: {Nat.is_eq(x, a) == c : Bool}, hm: T(Bool.or(c, S.mem(b <> r, x))), l: T(S.linked(es, a, b)), k: Kn(es, x, d0 <> a <> b <> r), rec: T(S.mem(b <> r, x)) -> Kn(es, x, d0 <> b <> r) -> Empty) -> Empty:
+  match c:
+    case False{}:
+      rec(hm, +d => l2 => m => k(d, l2, weak(Nat.is_eq(d, d0), Nat.is_eq(d, a), S.mem(b <> r, d), m)))
+    case True{}:
+      k(b, back(z => T(S.linked(es, z, b)), x, a, e, l), weak(Nat.is_eq(b, d0), Nat.is_eq(b, a), S.mem(b <> r, b), or_r(Nat.is_eq(b, d0), S.mem(b <> r, b), or_l(Nat.is_eq(b, b), S.mem(r, b), nat_refl(b)))))
+
+def walk(xs: List<&2, Nat>, +es: List<&2, S.Pr>, +x: Nat, +z: Nat, +d0: Nat, hc: T(S.chain(es, xs)), he: T(S.ends(xs, z)), hl: T(S.linked(es, z, d0)), hm: T(S.mem(xs, x)), k: Kn(es, x, d0 <> xs)) -> Empty:
+  match xs:
+    case Nil{}:
+      no(hm)
+    case Con{+a, Nil{}}:
+      k(d0, back(y => T(S.linked(es, y, d0)), x, a, or_f(Nat.is_eq(x, a), hm), back(y => T(S.linked(es, y, d0)), a, z, he, hl)), or_l(Nat.is_eq(d0, d0), S.mem(a <> Nil{}, d0), nat_refl(d0)))
+    case Con{+a, Con{+b, +r}}:
+      (l, c) = and_2(S.linked(es, a, b), S.chain(es, b <> r), hc)
+      walk_go(es, x, a, b, d0, r, Nat.is_eq(x, a), {==}, hm, l, k, m2 => k2 => walk(b <> r, es, x, z, d0, c, he, hl, m2, k2))
+
+# Every task of a loop depends on a task of the loop.
+def next(p: List<&2, Nat>, +es: List<&2, S.Pr>, +x: Nat, hl: T(S.loop(es, p)), hm: T(S.mem(p, x)), k: Kn(es, x, p)) -> Empty:
+  match p:
+    case Nil{}:
+      no(hl)
+    case Con{+a, Nil{}}:
+      no(hl)
+    case Con{+a, Con{+b, +t}}:
+      (he, rest) = and_2(S.ends(b <> t, a), Bool.and(S.distinct(b <> t), S.chain(es, a <> b <> t)), hl)
+      (hd, hc) = and_2(S.distinct(b <> t), S.chain(es, a <> b <> t), rest)
+      (hc1, hc2) = dup(S.chain(es, a <> b <> t), hc)
+      (l, cc) = and_2(S.linked(es, a, b), S.chain(es, b <> t), hc2)
+      walk(a <> b <> t, es, x, a, b, hc1, he, l, hm, +d => l2 => m => k(d, l2, absorb(Nat.is_eq(d, b), Nat.is_eq(d, a), S.mem(t, d), m)))
+
+def Inv(p: List<&2, Nat>, seen: List<&2, Nat>) -> Type:
+  @x: Nat -> T(S.mem(p, x)) -> T(S.mem(seen, x)) -> Empty
+
+def grow_go(+es: List<&2, S.Pr>, +h: Nat, +seen: List<&2, Nat>, +p: List<&2, Nat>, r: T(S.ready(es, h, seen)), hl: T(S.loop(es, p)), inv: Inv(p, seen), +x: Nat, m: T(S.mem(p, x)), c: Bool, e: {Nat.is_eq(x, h) == c : Bool}, s: T(Bool.or(c, S.mem(seen, x)))) -> Empty:
+  match c:
+    case False{}:
+      inv(x, m, s)
+    case True{}:
+      next(p, es, x, hl, m, +d => l => md => inv(d, md, ready_use(es, x, seen, d, back(z => T(S.ready(es, z, seen)), x, h, e, r), l)))
+
+def clean(xs: List<&2, Nat>, +es: List<&2, S.Pr>, +seen: List<&2, Nat>, +p: List<&2, Nat>, hs: T(S.sorted(es, xs, seen)), hl: T(S.loop(es, p)), inv: Inv(p, seen)) -> Inv(p, C.rv(xs, seen)):
+  match xs:
+    case Nil{}:
+      inv
+    case Con{+h, +t}:
+      (r, s) = and_2(S.ready(es, h, seen), S.sorted(es, t, h <> seen), hs)
+      (l1, l2) = dup(S.loop(es, p), hl)
+      clean(t, es, h <> seen, p, s, l1, +x => m => i => grow_go(es, h, seen, p, r, l2, inv, x, m, Nat.is_eq(x, h), {==}, i))
+
+def put_in(b: Bool, +a: Nat, +o: List<&2, Nat>, +x: Nat, h: T(S.mem(o, x))) -> T(S.mem(C.put(b, a, o), x)):
+  match b:
+    case False{}:
+      or_r(Nat.is_eq(x, a), S.mem(o, x), h)
+    case True{}:
+      h
+
+def put_here(b: Bool, +a: Nat, +o: List<&2, Nat>, +x: Nat, u: T(Nat.is_eq(x, a)), n: T(b) -> Empty) -> T(S.mem(C.put(b, a, o), x)):
+  match b:
+    case False{}:
+      or_l(Nat.is_eq(x, a), S.mem(o, x), u)
+    case True{}:
+      Empty.absurd(T(S.mem(o, x)), n({==}))
+
+def outs_go(+x: Nat, +d: Nat, +a: Nat, +b: Nat, +seen: List<&2, Nat>, +o: List<&2, Nat>, -l0: Bool, c: Bool, e: {Bool.and(Nat.is_eq(x, a), Nat.is_eq(d, b)) == c : Bool}, l: T(Bool.or(c, l0)), n: T(S.mem(seen, x)) -> Empty, k: T(l0) -> (T(S.mem(seen, x)) -> Empty) -> T(S.mem(o, x))) -> T(S.mem(C.put(S.mem(seen, a), a, o), x)):
+  match c:
+    case False{}:
+      put_in(S.mem(seen, a), a, o, x, k(l, n))
+    case True{}:
+      (u, v) = and_2(Nat.is_eq(x, a), Nat.is_eq(d, b), e)
+      (u1, u2) = dup(Nat.is_eq(x, a), u)
+      put_here(S.mem(seen, a), a, o, x, u1, s => n(back(z => T(S.mem(seen, z)), x, a, u2, s)))
+
+def outs_in(es: List<&2, S.Pr>, +seen: List<&2, Nat>, +x: Nat, +d: Nat, l: T(S.linked(es, x, d)), n: T(S.mem(seen, x)) -> Empty) -> T(S.mem(C.outs(es, seen), x)):
+  match es:
+    case Nil{}:
+      ab(T(False{}), l)
+    case Con{Pr{+a, +b}, +t}:
+      outs_go(x, d, a, b, seen, C.outs(t, seen), S.linked(t, x, d), Bool.and(Nat.is_eq(x, a), Nat.is_eq(d, b)), {==}, l, n, l2 => n2 => outs_in(t, seen, x, d, l2, n2))
+
+def in_all(+es: List<&2, S.Pr>, +seen: List<&2, Nat>, +p: List<&2, Nat>, +x: Nat, hl: T(S.loop(es, p)), hm: T(S.mem(p, x)), inv: Inv(p, seen)) -> T(S.mem(C.outs(es, seen), x)):
+  (m1, m2) = dup(S.mem(p, x), hm)
+  dne(S.mem(C.outs(es, seen), x), f => next(p, es, x, hl, m1, +d => l => m => f(outs_in(es, seen, x, d, l, s => inv(x, m2, s)))))
+
+def all_in(q: List<&2, Nat>, +es: List<&2, S.Pr>, +xs: List<&2, Nat>, +p: List<&2, Nat>, hs: T(S.sorted(es, xs, Nil{})), hl: T(S.loop(es, p)), hq: T(S.holds(q, p))) -> T(S.holds(q, C.cand(es, xs))):
+  match q:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      (m, hq2) = and_2(S.mem(p, h), S.holds(t, p), hq)
+      (s1, s2) = dup(S.sorted(es, xs, Nil{}), hs)
+      (l1,

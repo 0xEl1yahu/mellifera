@@ -1,0 +1,1 @@
+worfbench: 2139 graphs, 139 different, skipped {'unclear graph': 7}; sizes <=10,50,200,1200,more [2121, 18, 0, 0, 0]; tasks 1-14 median 5; max deps 18; with clashes 0, max 0; {'waves': 139}; FAILURES {}; 9s

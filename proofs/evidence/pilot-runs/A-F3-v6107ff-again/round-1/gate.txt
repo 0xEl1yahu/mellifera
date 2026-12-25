@@ -1,0 +1,9 @@
+SOME PROOFS FAIL
+Error:
+- message  : a parameter or field scrutinee (a match cannot scrutinize a computed value: give it its own def)
+Location:
+75 |     case Con{+x, +r} Con{+y, +s}:
+76>|       (e, f) = and_split(Nat.is_eq(x, y), C.same(r, s), h)
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+77 |       cons_nat(x, y, r, s, nat_only(x, y, e), same_only(r, s, f))
+--> /tmp/w/PROOF.bend:76:16

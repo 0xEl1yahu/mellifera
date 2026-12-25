@@ -1,0 +1,1 @@
+taskbench: 17304 graphs, 1428 different, skipped {'repeated step name': 27}; sizes <=10,50,200,1200,more [17304, 0, 0, 0, 0]; tasks 0-8 median 6; max deps 8; with clashes 0, max 0; {'waves': 1403, 'loop': 25}; FAILURES {}; 65s

@@ -1,0 +1,1 @@
+=== COUNTEREXAMPLE {"a": ["/a"], "b": ["a"]}

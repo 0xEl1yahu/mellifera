@@ -1,0 +1,10 @@
+class                cases | false acceptances: checker alone / checker + second test
+missing task           200 | lean 0 / 0  bend 0 / 0 
+duplicate task         200 | lean 0 / 0  bend 0 / 0 
+cycle                  200 | lean 0 / 0  bend 0 / 0   | scheduler says stuck: lean 200, bend 200; rust reports cycle 200
+dependency order       200 | lean 0 / 0  bend 0 / 0 
+overlapping areas      200 | lean 0 / 0  bend 0 / 0 
+empty wave             200 | lean 0 / 0  bend 0 / 0 
+unjustified delay      200 | lean 200 / 0  bend 200 / 0 
+answers other than valid/invalid: {'lean': {}, 'bend': {}}
+false rejections of 941 valid schedules: checker alone / with second test: lean 0 / 0  bend 0 / 0

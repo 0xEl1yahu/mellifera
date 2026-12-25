@@ -1,0 +1,18 @@
+proof.bend: SOME PROOFS FAIL
+Error:
+- expected : {Bool.and(Bool.and(K.same(S.joined(ws), S.joined(ws), List.range.go(n, [])), K.same(List.range.go(n, []), S.joined(ws), List.range.go(n, []))), Bool.and(K.ordered(es, ws), Bool.and(K.aparts(ws, cs), K.fulls(ws)))) == True{} : Bool}
+- observed : {Bool.and(Bool.and(K.same(S.joined(ws), S.joined(ws), List.range.go(n, [])), K.same(List.range.go(n, []), S.joined(ws), List.range.go(n, []))), Bool.and(K.ordered(es, ws), K.aparts(ws, cs))) == True{} : Bool}
+Context:
+- n  : Nat
+- es : List<&2, S.Pr>
+- cs : List<&2, S.Pr>
+- ws : List<&2, List<&2, Nat>>
+- h  : {Bool.and(Bool.and(K.same(S.joined(ws), S.joined(ws), List.range.go(n, [])), K.same(List.range.go(n, []), S.joined(ws), List.range.go(n, []))), Bool.and(K.ordered(es, ws), K.aparts(ws, cs))) == True{} : Bool}
+- p  : Bool
+Location: T1_sound
+555 |   +p = K.permb(S.joined(ws), List.range(n))
+556>|   +h2 = and_r(p, rest2(es, cs, ws), h)
+    |                                     ^
+557 |   +h3 = and_r(K.ordered(es, ws), Bool.and(K.aparts(ws, cs), K.fulls(ws)), h2)
+--> /Users/elibelilty/Projects/go-harnesstool/.worktrees/mut-bend-check-emptywave/proofs/bend/proof.bend:556:37
+examples.bend: ALL PROOFS CHECK

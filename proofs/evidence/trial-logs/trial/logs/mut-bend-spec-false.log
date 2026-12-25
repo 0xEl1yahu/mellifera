@@ -1,0 +1,18 @@
+proof.bend: SOME PROOFS FAIL
+Error:
+- expected : Sigma<&1, &1, Nat, a => Sigma<&1, &1, Nat, b => Sigma<&1, &1, {Cmp.is_lt(Nat.cmp(a, b)) == True{} : Bool}, _ => Sigma<&1, &1, {S.mem(S.nth(ws, a), x) == True{} : Bool}, _ => {S.mem(S.nth(ws, b), y) == True{} : Bool}>>>>
+- observed : Sigma<&1, &1, Nat, a => Sigma<&1, &1, Nat, b => Sigma<&1, &1, {Cmp.is_lt(Nat.cmp(a, b)) == True{} : Bool}, _ => Sigma<&1, &1, {S.mem(S.nth(ws, b), x) == True{} : Bool}, _ => {S.mem(S.nth(ws, b), y) == True{} : Bool}>>>>
+Context:
+- x  : Nat
+- y  : Nat
+- r  : List<&2, S.Pr>
+- ws : List<&2, List<&2, Nat>>
+- f  : @d:Nat -> @t:Nat -> @_:{Bool.or(Bool.and(Cmp.is_eq(Nat.cmp(d, x)), Cmp.is_eq(Nat.cmp(t, y))), S.memp(r, d, t)) == True{} : Bool} -> Sigma<&1, &1, Nat, a => Sigma<&1, &1, Nat, b => Sigma<&1, &1, {Cmp.is_lt(Nat.cmp(a, b)) == True{} : Bool}, _ => Sigma<&1, &1, {S.mem(S.nth(ws, b), d) == True{} : Bool}, _ => {S.mem(S.nth(ws, b), t) == True{} : Bool}>>>>
+- g  : @d:Nat -> @t:Nat -> @_:{Bool.or(Bool.and(Cmp.is_eq(Nat.cmp(d, x)), Cmp.is_eq(Nat.cmp(t, y))), S.memp(r, d, t)) == True{} : Bool} -> Sigma<&1, &1, Nat, a => Sigma<&1, &1, Nat, b => Sigma<&1, &1, {Cmp.is_lt(Nat.cmp(a, b)) == True{} : Bool}, _ => Sigma<&1, &1, {S.mem(S.nth(ws, b), d) == True{} : Bool}, _ => {S.mem(S.nth(ws, b), t) == True{} : Bool}>>>>
+Location: ordered_ok
+416 |       and_by(S.V2(S.Pr{x, y} <> r, ws), K.before(ws, x, y, False{}), K.ordered(r, ws),
+417>|         g => order_ok(ws, x, y, g(x, y, memp_0(x, y, r))),
+    |                                 ^^^^^^^^^^^^^^^^^^^^^^^^
+418 |         g => ordered_ok(r, ws, +d => +t => m => g(d, t, memp_s(d, t, x, y, r, m))), f)
+--> /Users/elibelilty/Projects/go-harnesstool/.worktrees/mut-bend-spec-false/proofs/bend/proof.bend:417:33
+examples.bend: ALL PROOFS CHECK

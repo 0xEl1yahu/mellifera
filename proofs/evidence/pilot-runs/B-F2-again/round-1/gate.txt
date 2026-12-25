@@ -1,0 +1,9 @@
+SOME PROOFS FAIL
+Error:
+- message  : a declared constructor (unknown: CODE.Order)
+Location:
+5 |   match a:
+6>|     case Order{+xs}:
+  |          ^^^^^^^^^^
+7 |       S.order(n, es, xs)
+--> /tmp/w/CODE.bend:6:10

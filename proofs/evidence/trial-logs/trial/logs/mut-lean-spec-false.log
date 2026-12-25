@@ -1,0 +1,27 @@
+CheckProof.lean:50:30: error: Application type mismatch: The argument
+  ha
+has type
+  W[b]? = some wa
+but is expected to have type
+  W[a]? = some wa
+in the application
+  And.intro ha
+CheckProof.lean:72:45: error: Application type mismatch: The argument
+  hb
+has type
+  W[f t - 1]? = some wb
+but is expected to have type
+  W[f d - 1]? = some wb
+in the application
+  And.intro hb
+CheckProof.lean:72:30: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  c ≥ 0
+  b ≥ 0
+  b - c ≥ 0
+  a ≥ 0
+  a - c ≥ 2
+where
+ a := ↑(f t)
+ b := ↑?m.592
+ c := ↑(f d - 1)

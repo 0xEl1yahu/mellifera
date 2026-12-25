@@ -1,0 +1,229 @@
+module(name = "verified_waves")
+
+bazel_dep(name = "rattle")
+Starting local Bazel server (9.3.1) and connecting to it...
+INFO: Invocation ID: 0bf27817-804c-4011-88a4-9181445cc0bf
+INFO: Analyzed 5 targets (178 packages loaded, 8368 targets configured).
+ERROR: /tmp/mut/specfalse/waves/BUILD.bazel:4:15: Checking the theorem of //specfalse/waves:waves failed: (Exit 1): rattle failed: error executing RattleTheorem command (from _library rule target //specfalse/waves:waves) bazel-out/k8-fastbuild/bin/external/rattle+/rattle theorem --crate-name waves --output bazel-out/k8-fastbuild/bin/specfalse/waves/waves.theorem --threads 12 --logic-hashes ... (remaining 125 arguments skipped)
+
+Use --sandbox_debug to see verbose messages from the sandbox and retain the sandbox build root for debugging
+error: expected type `Mem d (wave W (get at t - 1))`, but this has type `Mem d (wave ([] ++ W) (get at d - 1))`
+   --> specfalse/waves/proofs/Checker.antt:235:64
+    |
+235 |         ( get at d - 1, get at t - 1, omega only (some, less), placed.back (get at d - 1) d (omega only some)
+    |                                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      computed as far as they go, the two types are `∥ Memᴰ d (get_or W (get_or at t 0 - 1) []) ∥₁` (expected) and `∥ Memᴰ d (get_or W (get_or at d 0 - 1) []) ∥₁` (found)
+      (to paste this, add: from std.List use Memᴰ)
+
+error: expected type `Mem d (wave ([] ++ W) (order d t m).0)`, but this has type `Mem d (wave W (order d t m).1)`
+   --> specfalse/waves/proofs/Checker.antt:265:34
+    |
+265 |         let ed = placed.here a d md in
+    |                                  ^^
+      computed as far as they go, the two types are `∥ Memᴰ d (get_or W (order d t m).0 []) ∥₁` (expected) and `∥ Memᴰ d (get_or W (order d t m).1 []) ∥₁` (found)
+      (to paste this, add: from std.List use Memᴰ)
+
+error: expected type `Mem d (wave W (get at t - 1))`, but this has type `Mem d (wave W (get at d - 1))`
+   --> specfalse/waves/proofs/Scheduler.antt:205:64
+    |
+205 |         ( get at d - 1, get at t - 1, omega only (more, less), g.placed.back (get at d - 1) d (omega only more)
+    |                                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+found 3 errors
+ERROR: /tmp/mut/noclash/waves/BUILD.bazel:4:15: Checking the theorem of //noclash/waves:waves failed: (Exit 1): rattle failed: error executing RattleTheorem command (from _library rule target //noclash/waves:waves) bazel-out/k8-fastbuild/bin/external/rattle+/rattle theorem --crate-name waves --output bazel-out/k8-fastbuild/bin/noclash/waves/waves.theorem --threads 12 --logic-hashes ... (remaining 125 arguments skipped)
+
+Use --sandbox_debug to see verbose messages from the sandbox and retain the sandbox build root for debugging
+error: `fill` has goals that its tactic doesn't prove
+   --> noclash/waves/src/lib.rt:143:1
+    |
+143 | fn fill(
+    | ^
+    given loop-t : fill-loop-t → Type κ
+      -- fill-loop-t is { this-call : ThisCall; args : { order : RefValue (vec-Vec-Value ℕ alloc-Global-Value); clashes : RefValue (vec-Vec-Value (TupleOf (cons ℕ (cons ℕ nil))) alloc-Global-Value); s : ℕ; at : MutValue (vec-Vec-Value ℕ alloc-Global-Value); held : MutValue (vec-Vec-Value ℕ alloc-Global-Value); }; order : RefValue (vec-Vec-Value ℕ alloc-Global-Value); clashes : RefValue (vec-Vec-Value (TupleOf (cons ℕ (cons ℕ nil))) alloc-Global-Value); s : ℕ; at : MutValue (vec-Vec-Value ℕ alloc-Global-Value); at-initial : MutValue (vec-Vec-Value ℕ alloc-Global-Value); held : MutValue (vec-Vec-Value ℕ alloc-Global-Value); w : vec-Vec-Value ℕ alloc-Global-Value; w-initial : vec-Vec-Value ℕ alloc-Global-Value; t-iterator : slice-iter-Iter-Value ℕ; t-iterator-initial : slice-iter-Iter-Value ℕ; target : Target; }
+      this-call : ThisCall
+      args : { order : RefValue (vec-Vec-Value ℕ alloc-Global-Value); clashes : RefValue (vec-Vec-Value (TupleOf (cons ℕ (cons ℕ nil))) alloc-Global-Value); s : ℕ; at : MutValue (vec-Vec-Value ℕ alloc-Global-Value); held : MutValue (vec-Vec-Value ℕ alloc-Global-Value); }
+      target : Target
+      target-width : address_space target ≡ 2 ^ usize_bits
+      wide_words : { pointer_size : target.pointer_size ≡ bits64; address_space : address_space target ≡ 2 ^ 64; }
+      ranges : { order-facts : vec-Vec-facts ℕ alloc-Global-Value target (λ item. item < (address_space target)) (λ item. NoFact) args.order.now; clashes-facts : vec-Vec-facts (TupleOf (cons ℕ (cons ℕ nil))) alloc-Global-Value target (λ item. NoFact) (λ item. NoFact) args.clashes.now; s : args.s < (address_space target); at-facts : vec-Vec-facts ℕ alloc-Global-Value target (λ item. item < (address_space target)) (λ item. NoFact) args.at.old; held-facts : vec-Vec-facts ℕ alloc-Global-Value target (λ item. item < (address_space target)) (λ item. NoFact) args.held.old; }
+      new-w : { result : vec-Vec-Value ℕ alloc-Global-Value; ensures : { value : ⟦result ≡ []⟧ where result = new-w.result; }; range-facts : vec-Vec-facts ℕ alloc-Global-Value target (λ item. item < (address_space target)) (λ item. NoFact) new-w.result; }
+      into_iter : { result : slice-iter-Iter-Value ℕ; ensures : { value : ⟦into_iter_gives self result⟧ where self = args.order, result = into_iter.result; }; }
+      loop-t : { at : vec-Vec-Value ℕ alloc-Global-Value; w : vec-Vec-Value ℕ alloc-Global-Value; t-iterator : slice-iter-Iter-Value ℕ; is-finite : ((slice-iter-impl-Iterator-for-Iter-a-T-members ℕ).remaining.at_most loop-t.t-iterator) < endless; invariant : fill.loop-t { this-call = this-call; args = args; order = args.order; clashes = args.clashes; s = args.s; at = { old = loop-t.at; new = args.at.new; }; held = args.held; w = loop-t.w; t-iterator = loop-t.t-iterator; at-initial = args.at; w-initial = new-w.result; t-iterator-initial = into_iter.result; target = target; }; }
+      ranges-loop-t : { at-facts; w-facts : vec-Vec-facts ℕ alloc-Global-Value target (λ item. item < (address_space target)) (λ item. NoFact) loop-t.w; }
+      borrow-next : { new : slice-iter-Iter-Value ℕ; }
+      next : { result : option-Option-Value (RefValue ℕ); ensures : { value : ⟦next_gives self.old result self.new⟧ where self = { old = loop-t.t-iterator; new = borrow-next.new; }, result = next.result; }; range-variants : { Some : (this-field-0 : RefValue ℕ) → (next.result ≡ option-Option-make-Some (RefValue ℕ) this-field-0) → this-field-0.now < (address_space target); }; }
+      in-Some : { field-0 : RefValue ℕ; is : next.result ≡ option-Option-make-Some (RefValue ℕ) in-Some.field-0; }
+      ranges-t : { t : in-Some.field-0.now < (address_space target); }
+      get : { result : ℕ; ensures : { value : ⟦result ≡ specs.model.get xs.now i⟧ where xs = { now = loop-t.at; }, i = in-Some.field-0.now, result = get.result; }; range : get.result < (address_space target); }
+      if-get-eq0 : { at : vec-Vec-Value ℕ alloc-Global-Value; w : vec-Vec-Value ℕ alloc-Global-Value; branch :
+      | inl way
+        if-get-eq0 : { is : get.result ≡ 0; }
+        get-then-get-eq0 : { result : ℕ; ensures : { value : ⟦result ≡ specs.model.get xs.now i⟧ where xs = { now = args.held.old; }, i = in-Some.field-0.now, result = get-then-get-eq0.result; }; range : get-then-get-eq0.result < (address_space target); }
+        if-get-eq0-then-get-eq0 : { at : vec-Vec-Value ℕ alloc-Global-Value; w : vec-Vec-Value ℕ alloc-Global-Value; branch :
+        | inl way
+          if-get-eq0-then-get-eq0 : { is : get-then-get-eq0.result ≡ 0; }
+          borrow-put : { new : vec-Vec-Value ℕ alloc-Global-Value; }
+          put : { result : ⊤; ensures : { value : ⟦xs.new ≡ specs.model.set xs.old i v⟧ where xs = { old = loop-t.at; new = borrow-put.new; }, i = in-Some.field-0.now, v = args.s; }; }
+          ranges-returned-at : { at-facts; }
+          borrow-push : { new : vec-Vec-Value ℕ alloc-Global-Value; }
+          push : { result : ⊤; ensures : { value : ⟦self.new ≡ self.old ++ [ value ]⟧ where self = { old = loop-t.w; new = borrow-push.new; }, value = in-Some.field-0.now; }; }
+          ranges-returned-w : { w-facts; }
+          at-is : if-get-eq0-then-get-eq0.at ≡ borrow-put.new
+          w-is : if-get-eq0-then-get-eq0.w ≡ borrow-push.new
+        | inr way
+          if-get-eq0-then-get-eq0 : { is : ¬ (get-then-get-eq0.result ≡ 0); }
+          at-is : if-get-eq0-then-get-eq0.at ≡ loop-t.at
+          w-is : if-get-eq0-then-get-eq0.w ≡ loop-t.w
+        }
+        ranges-if-get-eq0-then-get-eq0 : { at-facts; w-facts; }
+        at-is : if-get-eq0.at ≡ if-get-eq0-then-get-eq0.at
+        w-is : if-get-eq0.w ≡ if-get-eq0-then-get-eq0.w
+      | inr way
+        if-get-eq0 : { is : ¬ (get.result ≡ 0); }
+        at-is : if-get-eq0.at ≡ loop-t.at
+        w-is : if-get-eq0.w ≡ loop-t.w
+      }
+      ranges-if-get-eq0 : { at-facts; w-facts; }
+    goal loop-t-preserved, line 153 : fill.loop-t { this-call = this-call; args = args; order = args.order; clashes = args.clashes; s = args.s; at = { old = if-get-eq0.at; new = args.at.new; }; held = args.held; w = if-get-eq0.w; t-iterator = borrow-next.new; at-initial = args.at; w-initial = new-w.result; t-iterator-initial = into_iter.result; target = target; }
+    if a goal is false, fix the code, its contract or an invariant
+    otherwise answer each goal in proofs/, like this:
+      from RattleGenerated.Prelude use ThisTarget
+      mod proofs ⦃this_target : ThisTarget⦄ where
+      from Rattle.waves.crate.needs use fill-loop-t-preserved-goal
+      pub fill-loop-t-preserved {𝓁} : fill-loop-t-preserved-goal {𝓁}
+      -- A tactic sees inside an `unfoldable` spec only with the line `unfolding NAME` here.
+      fill-loop-t-preserved known = grind_qf
+
+found 1 error
+ERROR: /tmp/mut/nodep/waves/BUILD.bazel:4:15: Checking the theorem of //nodep/waves:waves failed: (Exit 1): rattle failed: error executing RattleTheorem command (from _library rule target //nodep/waves:waves) bazel-out/k8-fastbuild/bin/external/rattle+/rattle theorem --crate-name waves --output bazel-out/k8-fastbuild/bin/nodep/waves/waves.theorem --threads 12 --logic-hashes ... (remaining 125 arguments skipped)
+
+Use --sandbox_debug to see verbose messages from the sandbox and retain the sandbox build root for debugging
+error: record `Rattle.waves.crate.needs.schedule-known-8` has no field `hold_late`
+   --> nodep/waves/proofs/Lib.antt:105:96
+    |
+105 |       filling known.requires g.0 g.1 known.s.is known.vec!from_zero-held.ensures.elements known.hold_late.ensures.value
+    |                                                                                                ^^^^^^^^^^
+      the fields that can be named here are `before`, `drop-held`, `drop-waves`, `drop-at`, `if-len-eq0`, `drop-w`, `borrow-fill-2`, `fill-w`, `ranges-returned-held`, `ranges-returned-at`, `len`, `at-overflow_add-s`, `s`, `vec!from_zero-held`, `borrow-fill`, `loop-at-test`, `ranges-loop-at`, `all_marked`, `at-loop-at-init`, `loop-at`, `vec!from_zero-at`, `new-waves`, `this-call`, `args`, `requires`,
+        `target`, `target-width`, `wide_words`, `ranges`
+
+error: record `Rattle.waves.crate.needs.schedule-known-10` has no field `hold_late`
+   --> nodep/waves/proofs/Lib.antt:116:96
+    |
+116 |       filling known.requires g.0 g.1 known.s.is known.vec!from_zero-held.ensures.elements known.hold_late.ensures.value
+    |                                                                                                ^^^^^^^^^^
+      the fields that can be named here are `before`, `borrow-push`, `push`, `ranges-returned-waves`, `drop-held`, `if-len-eq0`, `borrow-fill-2`, `fill-w`, `ranges-returned-held`, `ranges-returned-at`, `len`, `at-overflow_add-s`, `s`, `vec!from_zero-held`, `borrow-fill`, `loop-at-test`, `ranges-loop-at`, `all_marked`, `at-loop-at-init`, `loop-at`, `vec!from_zero-at`, `new-waves`, `this-call`, `args`,
+        `requires`, `target`, `target-width`, `wide_words`, `ranges`
+
+error: record `Rattle.waves.crate.needs.schedule-known-10` has no field `hold_late`
+   --> nodep/waves/proofs/Lib.antt:132:96
+    |
+132 |       filling known.requires g.0 g.1 known.s.is known.vec!from_zero-held.ensures.elements known.hold_late.ensures.value
+    |                                                                                                ^^^^^^^^^^
+      the fields that can be named here are `before`, `borrow-push`, `push`, `ranges-returned-waves`, `drop-held`, `if-len-eq0`, `borrow-fill-2`, `fill-w`, `ranges-returned-held`, `ranges-returned-at`, `len`, `at-overflow_add-s`, `s`, `vec!from_zero-held`, `borrow-fill`, `loop-at-test`, `ranges-loop-at`, `all_marked`, `at-loop-at-init`, `loop-at`, `vec!from_zero-at`, `new-waves`, `this-call`, `args`,
+        `requires`, `target`, `target-width`, `wide_words`, `ranges`
+
+found 3 errors
+ERROR: /tmp/mut/emptywave/waves/BUILD.bazel:4:15: Checking the theorem of //emptywave/waves:waves failed: (Exit 1): rattle failed: error executing RattleTheorem command (from _library rule target //emptywave/waves:waves) bazel-out/k8-fastbuild/bin/external/rattle+/rattle theorem --crate-name waves --output bazel-out/k8-fastbuild/bin/emptywave/waves/waves.theorem --threads 12 --logic-hashes ... (remaining 125 arguments skipped)
+
+Use --sandbox_debug to see verbose messages from the sandbox and retain the sandbox build root for debugging
+error: `put_waves` has goals that its tactic doesn't prove
+  --> emptywave/waves/src/lib.rt:29:1
+   |
+29 | fn put_waves(waves: &Vec<Vec<usize>>, at: &mut Vec<usize>) -> bool
+   | ^
+    given loop-w : put_waves-loop-w → Type κ
+      -- put_waves-loop-w is { this-call : ThisCall; args : { waves : RefValue (vec-Vec-Value (vec-Vec-Value ℕ alloc-Global-Value) alloc-Global-Value); at : MutValue (vec-Vec-Value ℕ alloc-Global-Value); }; waves : RefValue (vec-Vec-Value (vec-Vec-Value ℕ alloc-Global-Value) alloc-Global-Value); at : MutValue (vec-Vec-Value ℕ alloc-Global-Value); at-initial : MutValue (vec-Vec-Value ℕ alloc-Global-Value); s : ℕ; s-initial : ℕ; w-iterator : slice-iter-Iter-Value (vec-Vec-Value ℕ alloc-Global-Value); w-iterator-initial : slice-iter-Iter-Value (vec-Vec-Value ℕ alloc-Global-Value); target : Target; }
+      this-call : ThisCall
+      args : { waves : RefValue (vec-Vec-Value (vec-Vec-Value ℕ alloc-Global-Value) alloc-Global-Value); at : MutValue (vec-Vec-Value ℕ alloc-Global-Value); }
+      target : Target
+      target-width : address_space target ≡ 2 ^ usize_bits
+      wide_words : { pointer_size : target.pointer_size ≡ bits64; address_space : address_space target ≡ 2 ^ 64; }
+      ranges : { waves-facts : vec-Vec-facts (vec-Vec-Value ℕ alloc-Global-Value) alloc-Global-Value target (λ item. vec-Vec-facts ℕ alloc-Global-Value target (λ item. item < (address_space target)) (λ item. NoFact) item) (λ item. NoFact) args.waves.now; at-facts : vec-Vec-facts ℕ alloc-Global-Value target (λ item. item < (address_space target)) (λ item. NoFact) args.at.old; }
+      into_iter : { result : slice-iter-Iter-Value (vec-Vec-Value ℕ alloc-Global-Value); ensures : { value : ⟦into_iter_gives self result⟧ where self = args.waves, result = into_iter.result; }; }
+      loop-w : { at : vec-Vec-Value ℕ alloc-Global-Value; s : ℕ; w-iterator : slice-iter-Iter-Value (vec-Vec-Value ℕ alloc-Global-Value); is-finite : ((slice-iter-impl-Iterator-for-Iter-a-T-members (vec-Vec-Value ℕ alloc-Global-Value)).remaining.at_most loop-w.w-iterator) < endless; invariant : put_waves.loop-w { this-call = this-call; args = args; waves = args.waves; at = { old = loop-w.at; new = args.at.new; }; s = loop-w.s; w-iterator = loop-w.w-iterator; at-initial = args.at; s-initial = 0; w-iterator-initial = into_iter.result; target = target; }; }
+      ranges-loop-w : { at-facts; s : loop-w.s < (address_space target); }
+      borrow-next : { new : slice-iter-Iter-Value (vec-Vec-Value ℕ alloc-Global-Value); }
+      next : { result : option-Option-Value (RefValue (vec-Vec-Value ℕ alloc-Global-Value)); ensures : { value : ⟦next_gives self.old result self.new⟧ where self = { old = loop-w.w-iterator; new = borrow-next.new; }, result = next.result; }; range-variants : { Some : (this-field-0 : RefValue (vec-Vec-Value ℕ alloc-Global-Value)) → (next.result ≡ option-Option-make-Some (RefValue (vec-Vec-Value ℕ alloc-Global-Value)) this-field-0) → vec-Vec-facts ℕ alloc-Global-Value target (λ item. item < (address_space target)) (λ item. NoFact) this-field-0.now; }; }
+      in-Some : { field-0 : RefValue (vec-Vec-Value ℕ alloc-Global-Value); is : next.result ≡ option-Option-make-Some (RefValue (vec-Vec-Value ℕ alloc-Global-Value)) in-Some.field-0; }
+      ranges-w : { w-facts : vec-Vec-facts ℕ alloc-Global-Value target (λ item. item < (address_space target)) (λ item. NoFact) in-Some.field-0.now; }
+      s : { result : ℕ; is : s.result ≡ loop-w.s + 1; range : s.result < (address_space target); }
+      borrow-put_all : { new : vec-Vec-Value ℕ alloc-Global-Value; }
+      put_all : { result : Bool; ensures : { value : ⟦specs.model.put_all w.now s at.old ≡ cond result (Some at.new) None⟧ where w = in-Some.field-0, s = s.result, at = { old = loop-w.at; new = borrow-put_all.new; }, result = put_all.result; }; }
+      ranges-returned-at : { at-facts; }
+      if-not-put_all : { is : put_all.result ≡ false; }
+      drop-w-iterator : ⟦dropped self⟧ where self = borrow-next.new
+      end-at : args.at.new ≡ borrow-put_all.new
+      -- no longer known: if-not-put_all, drop-w-iterator, end-at
+      if-not-put_all : { is : put_all.result ≡ true; }
+    goal loop-w-preserved, line 33 : put_waves.loop-w { this-call = this-call; args = args; waves = args.waves; at = { old = borrow-put_all.new; new = args.at.new; }; s = s.result; w-iterator = borrow-next.new; at-initial = args.at; s-initial = 0; w-iterator-initial = into_iter.result; target = target; }
+    if a goal is false, fix the code, its contract or an invariant
+    otherwise answer each goal in proofs/, like this:
+      from RattleGenerated.Prelude use ThisTarget
+      mod proofs ⦃this_target : ThisTarget⦄ where
+      from Rattle.waves.crate.needs use put_waves-loop-w-preserved-goal
+      pub put_waves-loop-w-preserved {𝓁} : put_waves-loop-w-preserved-goal {𝓁}
+      -- A tactic sees inside an `unfoldable` spec only with the line `unfolding NAME` here.
+      put_waves-loop-w-preserved known = grind_qf
+
+found 1 error
+INFO: Build succeeded for only 1 of 5 top-level targets
+INFO: Found 5 targets...
+Target //control/waves:waves up-to-date:
+  build/bazel-bin/external/rattle+/library/core/core.rtb
+  build/bazel-bin/external/rattle+/library/os/os.rtb
+  build/bazel-bin/external/rattle+/library/access/access.rtb
+  build/bazel-bin/external/rattle+/library/global/global.rtb
+  build/bazel-bin/external/rattle+/library/alloc/alloc.rtb
+  build/bazel-bin/external/rattle+/library/heap/heap.rtb
+  build/bazel-bin/external/rattle+/library/std/std.rtb
+  build/bazel-bin/control/waves/waves.rtb
+  build/bazel-bin/external/rattle+/library/core/core.rts
+  build/bazel-bin/external/rattle+/library/os/os.rts
+  build/bazel-bin/external/rattle+/library/access/access.rts
+  build/bazel-bin/external/rattle+/library/global/global.rts
+  build/bazel-bin/external/rattle+/library/alloc/alloc.rts
+  build/bazel-bin/external/rattle+/library/heap/heap.rts
+  build/bazel-bin/external/rattle+/library/std/std.rts
+  build/bazel-bin/control/waves/waves.rts
+  build/bazel-bin/external/rattle+/library/core/core.rtg
+  build/bazel-bin/external/rattle+/library/os/os.rtg
+  build/bazel-bin/external/rattle+/library/access/access.rtg
+  build/bazel-bin/external/rattle+/library/global/global.rtg
+  build/bazel-bin/external/rattle+/library/alloc/alloc.rtg
+  build/bazel-bin/external/rattle+/library/heap/heap.rtg
+  build/bazel-bin/external/rattle+/library/std/std.rtg
+  build/bazel-bin/control/waves/waves.rtg
+  build/bazel-bin/external/rattle+/library/core/core.rto
+  build/bazel-bin/external/rattle+/library/os/os.rto
+  build/bazel-bin/external/rattle+/library/access/access.rto
+  build/bazel-bin/external/rattle+/library/global/global.rto
+  build/bazel-bin/external/rattle+/library/alloc/alloc.rto
+  build/bazel-bin/external/rattle+/library/heap/heap.rto
+  build/bazel-bin/external/rattle+/library/std/std.rto
+  build/bazel-bin/control/waves/waves.rto
+  build/bazel-bin/control/waves/waves.rti
+  build/bazel-bin/control/waves/waves.rtc
+  build/bazel-bin/external/rattle+/library/core/core.tests.theorem
+  build/bazel-bin/external/rattle+/library/core/core.typing
+  build/bazel-bin/external/rattle+/library/os/os.tests.theorem
+  build/bazel-bin/external/rattle+/library/os/os.typing
+  build/bazel-bin/external/rattle+/library/access/access.tests.theorem
+  build/bazel-bin/external/rattle+/library/access/access.typing
+  build/bazel-bin/external/rattle+/library/global/global.tests.theorem
+  build/bazel-bin/external/rattle+/library/global/global.typing
+  build/bazel-bin/external/rattle+/library/alloc/alloc.tests.theorem
+  build/bazel-bin/external/rattle+/library/alloc/alloc.typing
+  build/bazel-bin/external/rattle+/library/heap/heap.tests.theorem
+  build/bazel-bin/external/rattle+/library/heap/heap.typing
+  build/bazel-bin/external/rattle+/library/std/std.tests.theorem
+  build/bazel-bin/external/rattle+/library/std/std.typing
+  build/bazel-bin/control/waves/waves.tests.theorem
+  build/bazel-bin/control/waves/waves.typing
+Target //emptywave/waves:waves failed to build
+Target //noclash/waves:waves failed to build
+Target //specfalse/waves:waves failed to build
+Target //nodep/waves:waves failed to build
+Use --verbose_failures to see the command lines of failed build steps.
+INFO: Elapsed time: 63.628s, Critical Path: 22.49s
+INFO: 98 processes: 54 disk cache hit, 12 internal, 32 processwrapper-sandbox.
+ERROR: Build did NOT complete successfully

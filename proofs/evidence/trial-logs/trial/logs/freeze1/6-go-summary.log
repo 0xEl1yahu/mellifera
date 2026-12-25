@@ -1,0 +1,26 @@
+large input bytes 5868016
+lean normal: ok|0|1|
+lean refused input: failed exit status 1|
+lean large input: 1200 of 1200 waves right
+lean missing: missing
+bend normal: ok|0|1|
+bend refused input: ok|bad|
+bend large input:  of 1200 waves right
+bend missing: missing
+crash: failed signal: segmentation fault
+hang: timeout
+go exit 0; passed 160 failed 0 skipped 0
+--- PASS: TestAnalyzeShuffledDAGs (1.10s)
+--- PASS: TestEvaluateMatchesGoldens (0.23s)
+--- PASS: TestEvaluateRankAndFailureOrder (0.28s)
+--- PASS: TestEngineFailures (4.05s)
+--- PASS: TestEngineMissing (0.00s)
+ok  	github.com/0xEl1yahu/mellifera/internal/work	6.152s
+--- PASS: TestAreaRuleGolden (0.05s)
+--- PASS: TestCorpus (0.03s)
+--- PASS: TestLoadSpecExample (0.00s)
+--- PASS: TestLoadGood (0.00s)
+--- PASS: TestLoadOptionalLists (0.00s)
+--- PASS: TestLoadBad (0.00s)
+--- PASS: TestLoadCannotRead (0.00s)
+ok  	github.com/0xEl1yahu/mellifera/internal/graph	0.384s

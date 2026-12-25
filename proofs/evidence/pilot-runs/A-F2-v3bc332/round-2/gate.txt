@@ -1,0 +1,9 @@
+SOME PROOFS FAIL
+Error:
+- message  : a parameter or field scrutinee (a match cannot scrutinize a computed value: give it its own def)
+Location:
+356 |     case Con{h, r}:
+357>|       (e1, e2) = sp(at(s, t, h), cov(r, s, t), e)
+    |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+358 |       both(at(x <> s, C.del(t, x), h), cov(r, x <> s, C.del(t, x)), pt(S.mem(s, h), Nat.is_eq(h, x), S.mem(t, h), S.mem(C.del(t, x), h), e1, z => del_mem(t, x, h, z)), cstep(r, s, t, x, e2))
+--> /tmp/w/PROOF.bend:357:18

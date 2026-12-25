@@ -1,0 +1,20 @@
+@T1_check_sound : ∀ {n : Nat} {E C : List (Nat × Nat)} {W : List (List Nat)}, check n E C W = true → Valid n E C W
+@T2_check_complete : ∀ {n : Nat} {E C : List (Nat × Nat)} {W : List (List Nat)}, Valid n E C W → check n E C W = true
+T3_terminates : ∀ (deps near : Array (List Nat)) (k cur : Nat) (rest : List Nat) (m : Array Nat)
+  (done : List (List Nat)),
+  rest.length < k → loopLimited deps near k cur rest m done = some (loop deps near cur rest m done)
+@T4_schedule_right : ∀ {n : Nat} {E C : List (Nat × Nat)} {P : List Nat} {W : List (List Nat)},
+  schedule n E C P = Result.waves W → Valid n E C W
+@T5_stuck_honest : ∀ {n : Nat} {E C : List (Nat × Nat)} {P : List Nat},
+  schedule n E C P = Result.stuck → ∃ S, Stuck n E S
+@T6_no_pointless_wait : ∀ {n : Nat} {E C : List (Nat × Nat)} {P : List Nat} {W : List (List Nat)},
+  schedule n E C P = Result.waves W → NoPointlessWait E C P W
+'T1_check_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'T2_check_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
+'T3_terminates' depends on axioms: [propext, Classical.choice, Quot.sound]
+'T4_schedule_right' depends on axioms: [propext, Classical.choice, Quot.sound]
+'T5_stuck_honest' depends on axioms: [propext, Classical.choice, Quot.sound]
+'T6_no_pointless_wait' depends on axioms: [propext, Classical.choice, Quot.sound]
+'schedule_bad_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+check.sh: line 40: cannot create temp file for here document: Operation not permitted
+bash shared/sandbox.sh check $t bash check.sh --clean  2.86s user 2.93s system 131% cpu 4.422 total

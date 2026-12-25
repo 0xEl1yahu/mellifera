@@ -1,0 +1,9 @@
+SOME PROOFS FAIL
+Error:
+- message  : a parameter or field scrutinee (a match cannot scrutinize a computed value: give it its own def)
+Location:
+173 |     case Con{+a, +r}:
+174>|       (h1, h2) = split(S.mem(xs, a), S.holds(r, xs), ho)
+    |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+175 |       holds_pick(x, a, xs, S.mem(r, x), Nat.is_eq(x, a), {==}, h1, m,
+--> /tmp/w/PROOF.bend:174:18

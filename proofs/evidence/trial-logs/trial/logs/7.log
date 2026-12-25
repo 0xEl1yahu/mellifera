@@ -1,0 +1,1 @@
+{'200 cases x 20, bend': 7960, '200 cases x 20, lean': 7960, '200 cases x 20, rust': 4000, 'second run, bend': 7899, 'second run, lean': 7899, 'second run, rust': 3988} DIFFERENCES {'rust': 0, 'lean': 0, 'bend': 0} sizes 2-2184; 325s

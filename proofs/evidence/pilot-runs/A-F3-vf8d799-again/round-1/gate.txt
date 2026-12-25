@@ -1,0 +1,9 @@
+SOME PROOFS FAIL
+Error:
+- message  : a declared constructor (unknown: PROOF.Left)
+Location:
+156 |   match w:
+157>|     case Left{p}:
+    |          ^^^^^^^
+158 |       or_l(C.starts(u, v), C.starts(v, u), starts_in(u, v, p))
+--> /tmp/w/PROOF.bend:157:10

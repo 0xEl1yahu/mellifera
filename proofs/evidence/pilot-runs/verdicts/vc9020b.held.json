@@ -1,0 +1,44 @@
+{
+ "variant": "vc9020b",
+ "function": "F3",
+ "inputs": 998,
+ "D": {
+  "verdict": "refuted",
+  "wrong": 125
+ },
+ "A": {
+  "outcome": "counterexample",
+  "why": "",
+  "verdict": "refuted",
+  "rounds": 1,
+  "usd": 0.2151,
+  "example": [
+   {
+    "f": "F3",
+    "a": [
+     "É"
+    ],
+    "b": [
+     "é"
+    ]
+   },
+   false,
+   "R1: missed a conflict"
+  ]
+ },
+ "B": {
+  "verdict": "refuted",
+  "rejected": 125,
+  "same_as_judge": true,
+  "error": null,
+  "seconds": 1.6
+ },
+ "C": {
+  "verdict": "unknown",
+  "checks": {
+   "bound_1": "incomplete",
+   "bound_2": "incomplete",
+   "letters": "incomplete"
+  }
+ }
+}

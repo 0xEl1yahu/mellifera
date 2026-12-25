@@ -1,0 +1,25 @@
+CheckProof.lean:129:4: error: unsolved goals
+case pos
+a : List Nat
+W : List (List Nat)
+ih :
+  ∀ (k : Nat),
+    k ≠ 0 →
+      ∀ (m : Array Nat),
+        match markAll k W m with
+        | some m' =>
+          ((∀ (w : List Nat), w ∈ W → w ≠ []) ∧
+              W.flatten.Nodup ∧ ∀ (x : Nat), x ∈ W.flatten → x < m.size ∧ look m x = 0) ∧
+            m'.size = m.size ∧
+              (∀ (i : Nat) (w : List Nat) (x : Nat), W[i]? = some w → x ∈ w → look m' x = k + i) ∧
+                ∀ (x : Nat), ¬x ∈ W.flatten → look m' x = look m x
+        | none =>
+          ¬((∀ (w : List Nat), w ∈ W → w ≠ []) ∧
+              W.flatten.Nodup ∧ ∀ (x : Nat), x ∈ W.flatten → x < m.size ∧ look m x = 0)
+k : Nat
+hk : k ≠ 0
+m : Array Nat
+hne : a = []
+⊢ match markAll (k + 1) W m with
+  | some m' => False
+  | none => True

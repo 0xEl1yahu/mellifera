@@ -1,0 +1,40 @@
+ghcr.io/rattle-tools/rattle@sha256:9786faaf086caa04caf3fe64127c41d73af601261d56923664b99c30f3c82944: Pulling from rattle-tools/rattle
+4f4fb700ef54: Pulling fs layer
+73df5a4bcdd3: Pulling fs layer
+f33ca7fdb88a: Pulling fs layer
+b81ddb5403e4: Pulling fs layer
+973cd1c1109b: Pulling fs layer
+b9433cf5e65f: Pulling fs layer
+b090c2c1d231: Pulling fs layer
+02686f4f2822: Pulling fs layer
+7f6252d929d1: Pulling fs layer
+4942eb48c1f1: Pulling fs layer
+c7f80592ad89: Pulling fs layer
+aca8a3262129: Pulling fs layer
+4f4fb700ef54: Already exists
+73df5a4bcdd3: Download complete
+f33ca7fdb88a: Download complete
+973cd1c1109b: Download complete
+973cd1c1109b: Pull complete
+aca8a3262129: Download complete
+c7f80592ad89: Download complete
+7f6252d929d1: Download complete
+4942eb48c1f1: Download complete
+b9433cf5e65f: Download complete
+b9433cf5e65f: Pull complete
+b090c2c1d231: Download complete
+b090c2c1d231: Pull complete
+02686f4f2822: Download complete
+02686f4f2822: Pull complete
+73df5a4bcdd3: Pull complete
+7f6252d929d1: Pull complete
+aca8a3262129: Pull complete
+b81ddb5403e4: Download complete
+b81ddb5403e4: Pull complete
+4f4fb700ef54: Pull complete
+f33ca7fdb88a: Pull complete
+c7f80592ad89: Pull complete
+4942eb48c1f1: Pull complete
+Digest: sha256:9786faaf086caa04caf3fe64127c41d73af601261d56923664b99c30f3c82944
+Status: Downloaded newer image for ghcr.io/rattle-tools/rattle@sha256:9786faaf086caa04caf3fe64127c41d73af601261d56923664b99c30f3c82944
+ghcr.io/rattle-tools/rattle@sha256:9786faaf086caa04caf3fe64127c41d73af601261d56923664b99c30f3c82944

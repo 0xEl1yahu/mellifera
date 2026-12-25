@@ -1,0 +1,369 @@
+=== CODE.bend
+import Base
+import ./SPEC.bend as S
+
+# Does x depend on anything?
+def out(es: List<&2, S.Pr>, +x: Nat) -> Bool:
+  match es:
+    case Nil{}:
+      False{}
+    case Con{S.Pr{a, b}, r}:
+      Bool.or(Nat.is_eq(x, a), out(r, x))
+
+# A link can be on a loop only if its source is not ordered and its target has links.
+def keep(+xs: List<&2, Nat>, +g: List<&2, S.Pr>, +a: Nat, +b: Nat) -> Bool:
+  Bool.and(Bool.not(S.mem(xs, a)), out(g, b))
+
+def put(k: Bool, e: S.Pr, r: List<&2, S.Pr>) -> List<&2, S.Pr>:
+  match k:
+    case False{}:
+      r
+    case True{}:
+      e <> r
+
+def sift(es: List<&2, S.Pr>, +xs: List<&2, Nat>, +g: List<&2, S.Pr>) -> List<&2, S.Pr>:
+  match es:
+    case Nil{}:
+      Nil{}
+    case Con{S.Pr{+a, +b}, r}:
+      put(keep(xs, g, a, b), S.Pr{a, b}, sift(r, xs, g))
+
+def peel(+xs: List<&2, Nat>, +g: List<&2, S.Pr>) -> List<&2, S.Pr>:
+  sift(g, xs, g)
+
+def iter(k: Nat, +xs: List<&2, Nat>, +es: List<&2, S.Pr>) -> List<&2, S.Pr>:
+  match k:
+    case 0n:
+      es
+    case 1n+p:
+      peel(xs, iter(p, xs, es))
+
+def nil(es: List<&2, S.Pr>) -> Bool:
+  match es:
+    case Nil{}:
+      True{}
+    case Con{h, t}:
+      False{}
+
+def check(+n: Nat, +es: List<&2, S.Pr>, a: S.Answer) -> Bool:
+  match a:
+    case S.Order{+xs}:
+      Bool.and(S.order(n, es, xs), nil(iter(List.length(&2, S.Pr, es), xs, es)))
+    case S.Loop{xs}:
+      S.loop(es, xs)
+=== PROOF.bend
+import Base
+import ./SPEC.bend as S
+import ./CODE.bend as C
+import ./LAWS.bend as L
+
+# Booleans
+
+def Is(b: Bool) -> Type:
+  {b == True{} : Bool}
+
+def isF(b: Bool) -> Type:
+  match b:
+    case False{}:
+      Unit
+    case True{}:
+      Empty
+
+def ff(e: {False{} == True{} : Bool}) -> Empty:
+  %e : isF(_)
+  Unit{}
+
+def no(-A: Type, e: {False{} == True{} : Bool}) -> A:
+  Empty.absurd(A, ff(e))
+
+def dup(+b: Bool, h: Is(b)) -> Is(b) & Is(b):
+  match b:
+    case False{}:
+      no(Is(False{}) & Is(False{}), h)
+    case True{}:
+      ({==}, {==})
+
+def and2(+a: Bool, +b: Bool, h: Is(Bool.and(a, b))) -> Is(a) & Is(b):
+  match a:
+    case False{}:
+      no(Is(False{}) & Is(b), h)
+    case True{}:
+      ({==}, h)
+
+def mk(+a: Bool, +b: Bool, x: Is(a), y: Is(b)) -> Is(Bool.and(a, b)):
+  match a:
+    case False{}:
+      no(Is(False{}), x)
+    case True{}:
+      y
+
+def orl(+a: Bool, +b: Bool, x: Is(a)) -> Is(Bool.or(a, b)):
+  match a:
+    case False{}:
+      no(Is(b), x)
+    case True{}:
+      {==}
+
+def orr(+a: Bool, +b: Bool, y: Is(b)) -> Is(Bool.or(a, b)):
+  match a:
+    case False{}:
+      y
+    case True{}:
+      {==}
+
+def ormap(+p: Bool, +l: Bool, +o: Bool, h: Is(Bool.or(p, l)), f: Is(l) -> Is(o)) -> Is(Bool.or(p, o)):
+  match p:
+    case False{}:
+      f(h)
+    case True{}:
+      {==}
+
+def orand(+p: Bool, +q: Bool, +l: Bool, +o: Bool, h: Is(Bool.or(Bool.and(p, q), l)), f: Is(l) -> Is(o)) -> Is(Bool.or(p, o)):
+  match p:
+    case False{}:
+      f(h)
+    case True{}:
+      {==}
+
+def orf(+p: Bool, h: Is(Bool.or(p, False{}))) -> Is(p):
+  match p:
+    case False{}:
+      h
+    case True{}:
+      {==}
+
+def idem(+p: Bool, +m: Bool, h: Is(Bool.or(p, Bool.or(p, m)))) -> Is(Bool.or(p, m)):
+  match p:
+    case False{}:
+      h
+    case True{}:
+      {==}
+
+def imp(+p: Bool, +q: Bool, x: Is(p), h: Is(Bool.or(Bool.not(p), q))) -> Is(q):
+  match p:
+    case False{}:
+      no(Is(q), x)
+    case True{}:
+      h
+
+def contra(+b: Bool, y: Is(b), n: Is(Bool.not(b))) -> Empty:
+  match b:
+    case False{}:
+      ff(y)
+    case True{}:
+      ff(n)
+
+def ni(+c: Bool, f: Is(c) -> Empty) -> Is(Bool.not(c)):
+  match c:
+    case False{}:
+      {==}
+    case True{}:
+      Empty.absurd(Is(False{}), f({==}))
+
+def nn(+m: Bool, d: Is(Bool.not(Bool.and(Bool.not(m), True{})))) -> Is(m):
+  match m:
+    case False{}:
+      d
+    case True{}:
+      {==}
+
+def nor(+p: Bool, +m: Bool, +w: Bool, n: Is(Bool.not(Bool.or(p, m))), f: Is(Bool.not(m)) -> Is(Bool.not(w))) -> Is(Bool.not(Bool.or(p, w))):
+  match p:
+    case False{}:
+      f(n)
+    case True{}:
+      n
+
+def nor2(+p: Bool, +m: Bool, n: Is(Bool.not(Bool.or(p, m)))) -> Is(Bool.not(p)) & Is(Bool.not(m)):
+  match p:
+    case False{}:
+      ({==}, n)
+    case True{}:
+      no(Is(False{}) & Is(Bool.not(m)), n)
+
+# Naturals
+
+def suc(+a: Nat, +b: Nat, e: {a == b : Nat}) -> {1n+a == 1n+b : Nat}:
+  %e : {1n+a == 1n+_ : Nat}
+  {==}
+
+def eqn(+a: Nat, +b: Nat, h: Is(Nat.is_eq(a, b))) -> {a == b : Nat}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+q:
+      no({0n == 1n+q : Nat}, h)
+    case 1n+p 0n:
+      no({1n+p == 0n : Nat}, h)
+    case 1n+p 1n+q:
+      suc(p, q, eqn(p, q, h))
+
+def rfl(+a: Nat) -> Is(Nat.is_eq(a, a)):
+  match a:
+    case 0n:
+      {==}
+    case 1n+p:
+      rfl(p)
+
+def symb(+a: Nat, +b: Nat, h: Is(Nat.is_eq(a, b))) -> Is(Nat.is_eq(b, a)):
+  %eqn(a, b, h) : Is(Nat.is_eq(_, a))
+  rfl(a)
+
+def le(a: Nat, b: Nat) -> Bool:
+  match a b:
+    case 0n _:
+      True{}
+    case 1n+p 0n:
+      False{}
+    case 1n+p 1n+q:
+      le(p, q)
+
+def nle(+k: Nat, h: Is(le(1n+k, k))) -> Empty:
+  match k:
+    case 0n:
+      ff(h)
+    case 1n+p:
+      nle(p, h)
+
+def tole(+m: Nat, +n: Nat, +k: Nat, e: {m == n : Nat}, h: Is(le(m, k))) -> Is(le(n, k)):
+  %e : Is(le(_, k))
+  h
+
+# Links and sources
+
+def lout(+es: List<&2, S.Pr>, +x: Nat, +y: Nat, h: Is(S.linked(es, x, y))) -> Is(C.out(es, x)):
+  match es:
+    case Nil{}:
+      no(Is(False{}), h)
+    case Con{S.Pr{a, b}, r}:
+      orand(Nat.is_eq(x, a), Nat.is_eq(y, b), S.linked(r, x, y), C.out(r, x), h, k => lout(r, x, y, k))
+
+def Suc(es: List<&2, S.Pr>, x: Nat) -> Type:
+  &y: Nat -> Is(S.linked(es, x, y))
+
+def outl1(+a: Nat, +b: Nat, +r: List<&2, S.Pr>, +x: Nat, +c: Bool, e: {Nat.is_eq(x, a) == c : Bool}, h: Is(Bool.or(c, C.out(r, x))), f: Is(C.out(r, x)) -> Suc(r, x)) -> Suc(Con{S.Pr{a, b}, r}, x):
+  match c:
+    case False{}:
+      (+y, l) = f(h)
+      (y, orr(Bool.and(Nat.is_eq(x, a), Nat.is_eq(y, b)), S.linked(r, x, y), l))
+    case True{}:
+      (b, orl(Bool.and(Nat.is_eq(x, a), Nat.is_eq(b, b)), S.linked(r, x, b), mk(Nat.is_eq(x, a), Nat.is_eq(b, b), e, rfl(b))))
+
+def outl(+es: List<&2, S.Pr>, +x: Nat, h: Is(C.out(es, x))) -> Suc(es, x):
+  match es:
+    case Nil{}:
+      no(Suc(Nil{}, x), h)
+    case Con{S.Pr{a, b}, r}:
+      outl1(a, b, r, x, Nat.is_eq(x, a), {==}, h, k => outl(r, x, k))
+
+# Sifting
+
+def sub1(+a: Nat, +b: Nat, +q: List<&2, S.Pr>, +r: List<&2, S.Pr>, +x: Nat, +y: Nat, +c: Bool, h: Is(S.linked(C.put(c, S.Pr{a, b}, q), x, y)), f: Is(S.linked(q, x, y)) -> Is(S.linked(r, x, y))) -> Is(S.linked(Con{S.Pr{a, b}, r}, x, y)):
+  match c:
+    case False{}:
+      orr(Bool.and(Nat.is_eq(x, a), Nat.is_eq(y, b)), S.linked(r, x, y), f(h))
+    case True{}:
+      ormap(Bool.and(Nat.is_eq(x, a), Nat.is_eq(y, b)), S.linked(q, x, y), S.linked(r, x, y), h, f)
+
+def sift_sub(+es: List<&2, S.Pr>, +xs: List<&2, Nat>, +g: List<&2, S.Pr>, +x: Nat, +y: Nat, h: Is(S.linked(C.sift(es, xs, g), x, y))) -> Is(S.linked(es, x, y)):
+  match es:
+    case Nil{}:
+      h
+    case Con{S.Pr{a, b}, r}:
+      sub1(a, b, C.sift(r, xs, g), r, x, y, C.keep(xs, g, a, b), h, k => sift_sub(r, xs, g, x, y, k))
+
+def kept2(+a: Nat, +b: Nat, +q: List<&2, S.Pr>, +xs: List<&2, Nat>, +g: List<&2, S.Pr>, +x: Nat, +y: Nat, +p: Bool, pe: {Bool.and(Nat.is_eq(x, a), Nat.is_eq(y, b)) == p : Bool}, e: Is(C.keep(xs, g, a, b)), h: Is(Bool.or(p, S.linked(q, x, y))), f: Is(S.linked(q, x, y)) -> Is(C.out(g, y))) -> Is(C.out(g, y)):
+  match p:
+    case False{}:
+      f(h)
+    case True{}:
+      (ex, ey) = and2(Nat.is_eq(x, a), Nat.is_eq(y, b), pe)
+      (nm, ob) = and2(Bool.not(S.mem(xs, a)), C.out(g, b), e)
+      %Equal.sym(Nat, y, b, eqn(y, b, ey)) : Is(C.out(g, _))
+      ob
+
+def kept1(+a: Nat, +b: Nat, +q: List<&2, S.Pr>, +xs: List<&2, Nat>, +g: List<&2, S.Pr>, +x: Nat, +y: Nat, +c: Bool, e: {C.keep(xs, g, a, b) == c : Bool}, h: Is(S.linked(C.put(c, S.Pr{a, b}, q), x, y)), f: Is(S.linked(q, x, y)) -> Is(C.out(g, y))) -> Is(C.out(g, y)):
+  match c:
+    case False{}:
+      f(h)
+    case True{}:
+      kept2(a, b, q, xs, g, x, y, Bool.and(Nat.is_eq(x, a), Nat.is_eq(y, b)), {==}, e, h, f)
+
+def kept(+es: List<&2, S.Pr>, +xs: List<&2, Nat>, +g: List<&2, S.Pr>, +x: Nat, +y: Nat, h: Is(S.linked(C.sift(es, xs, g), x, y))) -> Is(C.out(g, y)):
+  match es:
+    case Nil{}:
+      no(Is(C.out(g, y)), h)
+    case Con{S.Pr{a, b}, r}:
+      kept1(a, b, C.sift(r, xs, g), xs, g, x, y, C.keep(xs, g, a, b), {==}, h, k => kept(r, xs, g, x, y, k))
+
+def putr(+c: Bool, +a: Nat, +b: Nat, +q: List<&2, S.Pr>, +x: Nat, +y: Nat, l: Is(S.linked(q, x, y))) -> Is(S.linked(C.put(c, S.Pr{a, b}, q), x, y)):
+  match c:
+    case False{}:
+      l
+    case True{}:
+      orr(Bool.and(Nat.is_eq(x, a), Nat.is_eq(y, b)), S.linked(q, x, y), l)
+
+def putl(+c: Bool, +a: Nat, +b: Nat, +q: List<&2, S.Pr>, +x: Nat, +y: Nat, k: Is(c), pe: Is(Bool.and(Nat.is_eq(x, a), Nat.is_eq(y, b)))) -> Is(S.linked(C.put(c, S.Pr{a, b}, q), x, y)):
+  match c:
+    case False{}:
+      no(Is(S.linked(q, x, y)), k)
+    case True{}:
+      orl(Bool.and(Nat.is_eq(x, a), Nat.is_eq(y, b)), S.linked(q, x, y), pe)
+
+def same(+xs: List<&2, Nat>, +g: List<&2, S.Pr>, +a: Nat, +b: Nat, +x: Nat, +y: Nat, pe: Is(Bool.and(Nat.is_eq(x, a), Nat.is_eq(y, b))), k: Is(C.keep(xs, g, x, y))) -> Is(C.keep(xs, g, a, b)):
+  (ex, ey) = and2(Nat.is_eq(x, a), Nat.is_eq(y, b), pe)
+  %eqn(x, a, ex) : Is(C.keep(xs, g, _, b))
+  %eqn(y, b, ey) : Is(C.keep(xs, g, x, _))
+  k
+
+def in1(+a: Nat, +b: Nat, +r: List<&2, S.Pr>, +q: List<&2, S.Pr>, +xs: List<&2, Nat>, +g: List<&2, S.Pr>, +x: Nat, +y: Nat, +p: Bool, pe: {Bool.and(Nat.is_eq(x, a), Nat.is_eq(y, b)) == p : Bool}, h: Is(Bool.or(p, S.linked(r, x, y))), k: Is(C.keep(xs, g, x, y)), f: Is(S.linked(r, x, y)) -> Is(C.keep(xs, g, x, y)) -> Is(S.linked(q, x, y))) -> Is(S.linked(C.put(C.keep(xs, g, a, b), S.Pr{a, b}, q), x, y)):
+  match p:
+    case False{}:
+      putr(C.keep(xs, g, a, b), a, b, q, x, y, f(h, k))
+    case True{}:
+      (p1, p2) = dup(Bool.and(Nat.is_eq(x, a), Nat.is_eq(y, b)), pe)
+      putl(C.keep(xs, g, a, b), a, b, q, x, y, same(xs, g, a, b, x, y, p1, k), p2)
+
+def sift_in(+es: List<&2, S.Pr>, +xs: List<&2, Nat>, +g: List<&2, S.Pr>, +x: Nat, +y: Nat, h: Is(S.linked(es, x, y)), k: Is(C.keep(xs, g, x, y))) -> Is(S.linked(C.sift(es, xs, g), x, y)):
+  match es:
+    case Nil{}:
+      h
+    case Con{S.Pr{a, b}, r}:
+      in1(a, b, r, C.sift(r, xs, g), xs, g, x, y, Bool.and(Nat.is_eq(x, a), Nat.is_eq(y, b)), {==}, h, k, u => v => sift_in(r, xs, g, x, y, u, v))
+
+def iter_sub(+k: Nat, +xs: List<&2, Nat>, +es: List<&2, S.Pr>, +x: Nat, +y: Nat, h: Is(S.linked(C.iter(k, xs, es), x, y))) -> Is(S.linked(es, x, y)):
+  match k:
+    case 0n:
+      h
+    case 1n+p:
+      iter_sub(p, xs, es, x, y, sift_sub(C.iter(p, xs, es), xs, C.iter(p, xs, es), x, y, h))
+
+# A link that survives k rounds starts a chain of k more tasks
+
+def outs(+es: List<&2, S.Pr>, xs: List<&2, Nat>) -> Bool:
+  match xs:
+    case Nil{}:
+      True{}
+    case Con{h, t}:
+      Bool.and(C.out(es, h), outs(es, t))
+
+def Long(k: Nat, +es: List<&2, S.Pr>, +a: Nat) -> Type:
+  &t: List<&2, Nat> -> {List.length(&2, Nat, t) == k : Nat} & Is(S.chain(es, Con{a, t})) & Is(outs(es, Con{a, t}))
+
+def long(+k: Nat, +xs: List<&2, Nat>, +es: List<&2, S.Pr>, +a: Nat, h: Is(C.out(C.iter(k, xs, es), a))) -> Long(k, es, a):
+  match k:
+    case 0n:
+      (Nil{}, {==}, {==}, mk(C.out(es, a), True{}, h, {==}))
+    case 1n+p:
+      (+b, l) = outl(C.sift(C.iter(p, xs, es), xs, C.iter(p, xs, es)), a, h)
+      (l1, l2) = dup(S.linked(C.sift(C.iter(p, xs, es), xs, C.iter(p, xs, es)), a, b), l)
+      (+t, len, ch, ou) = long(p, xs, es, b, kept(C.iter(p, xs, es), xs, C.iter(p, xs, es), a, b, l1))
+      (m1, m2) = dup(S.linked(es, a, b), iter_sub(p, xs, es, a, b, sift_sub(C.iter(p, xs, es), xs, C.iter(p, xs, es), a, b, l2)))
+      (Con{b, t}, suc(List.length(&2, Nat, t), p, len), mk(S.linked(es, a, b), S.chain(es, Con{b, t}), m1, ch), mk(C.out(es, a), outs(es, Con{b, t}), lout(es, a, b, m2), ou))
+
+# A chain that repeats a task holds a loop
+
+def cutif(c: Bool, a: Nat, q: List<&2, Nat>) -> List<&2, Nat>:
+  match c:
+    case False{}:
+      Con{a, q}

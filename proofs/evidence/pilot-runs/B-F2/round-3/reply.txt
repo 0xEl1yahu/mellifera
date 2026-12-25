@@ -1,0 +1,292 @@
+=== CODE.bend
+import Base
+import ./SPEC.bend as S
+
+# reach and acyc are slow, but run only when a link starts at a task missing from the order.
+def reach(es: List<&2, S.Pr>, +x: Nat, +y: Nat) -> Bool:
+  match es:
+    case Nil{}:
+      Nat.is_eq(x, y)
+    case Con{S.Pr{+a, +b}, +r}:
+      Bool.or(reach(r, x, y), Bool.and(reach(r, x, a), reach(r, b, y)))
+
+def acyc(es: List<&2, S.Pr>) -> Bool:
+  match es:
+    case Nil{}:
+      True{}
+    case Con{S.Pr{+a, +b}, +r}:
+      Bool.and(Bool.not(reach(r, b, a)), acyc(r))
+
+# Every link starts at a task in xs.
+def srcs(es: List<&2, S.Pr>, +xs: List<&2, Nat>) -> Bool:
+  match es:
+    case Nil{}:
+      True{}
+    case Con{S.Pr{a, b}, r}:
+      Bool.and(S.mem(xs, a), srcs(r, xs))
+
+def alt(+es: List<&2, S.Pr>, b: Bool) -> Bool:
+  match b:
+    case False{}:
+      acyc(es)
+    case True{}:
+      True{}
+
+def both(+es: List<&2, S.Pr>, +xs: List<&2, Nat>, o: Bool) -> Bool:
+  match o:
+    case False{}:
+      False{}
+    case True{}:
+      alt(es, srcs(es, xs))
+
+def check(+n: Nat, +es: List<&2, S.Pr>, a: S.Answer) -> Bool:
+  match a:
+    case S.Order{+xs}:
+      both(es, xs, S.order(n, es, xs))
+    case S.Loop{xs}:
+      S.loop(es, xs)
+=== PROOF.bend
+import Base
+import ./SPEC.bend as S
+import ./CODE.bend as C
+import ./LAWS.bend as L
+
+type E2<-A: Type, -B: Type> is Type:
+  L2{l: A}
+  R2{r: B}
+
+def T(b: Bool) -> Type:
+  {b == True{} : Bool}
+
+def Disc(b: Bool) -> Type:
+  match b:
+    case False{}:
+      Unit
+    case True{}:
+      Empty
+
+def ft(e: {False{} == True{} : Bool}) -> Empty:
+  %e : Disc(_)
+  Unit{}
+
+def dup(-b: Bool, e: T(b)) -> T(b) & T(b):
+  %Equal.sym(Bool, b, True{}, e) : T(_) & T(_)
+  ({==}, {==})
+
+def andE(a: Bool, -b: Bool, e: T(Bool.and(a, b))) -> T(a) & T(b):
+  match a:
+    case False{}:
+      Empty.absurd(T(False{}) & T(b), ft(e))
+    case True{}:
+      ({==}, e)
+
+def andI(-a: Bool, -b: Bool, x: T(a), y: T(b)) -> T(Bool.and(a, b)):
+  %Equal.sym(Bool, a, True{}, x) : T(Bool.and(_, b))
+  y
+
+def and3(a: Bool, b: Bool, -c: Bool, e: T(Bool.and(a, Bool.and(b, c)))) -> T(a) & T(b) & T(c):
+  match a b:
+    case False{} _:
+      Empty.absurd(T(False{}) & T(b) & T(c), ft(e))
+    case True{} False{}:
+      Empty.absurd(T(True{}) & T(False{}) & T(c), ft(e))
+    case True{} True{}:
+      ({==}, {==}, e)
+
+def I3(-a: Bool, -b: Bool, -c: Bool, x: T(a), y: T(b), z: T(c)) -> T(Bool.and(a, Bool.and(b, c))):
+  andI(a, Bool.and(b, c), x, andI(b, c, y, z))
+
+def orL(-a: Bool, -b: Bool, e: T(a)) -> T(Bool.or(a, b)):
+  %Equal.sym(Bool, a, True{}, e) : T(Bool.or(_, b))
+  {==}
+
+def orR(a: Bool, -b: Bool, e: T(b)) -> T(Bool.or(a, b)):
+  match a:
+    case False{}:
+      e
+    case True{}:
+      {==}
+
+def orMap(-A: Type, -B: Type, a: Bool, -b: Bool, f: T(a) -> A, g: T(b) -> B, e: T(Bool.or(a, b))) -> E2<A, B>:
+  match a:
+    case False{}:
+      R2{g(e)}
+    case True{}:
+      L2{f({==})}
+
+def andMap(-A: Type, -B: Type, a: Bool, -b: Bool, f: T(a) -> A, g: T(b) -> B, e: T(Bool.and(a, b))) -> A & B:
+  match a:
+    case False{}:
+      Empty.absurd(A & B, ft(e))
+    case True{}:
+      (f({==}), g(e))
+
+def notE(a: Bool, e: T(Bool.not(a)), t: T(a)) -> Empty:
+  match a:
+    case False{}:
+      ft(t)
+    case True{}:
+      ft(e)
+
+def nt(-a: Bool, e: {a == False{} : Bool}) -> T(Bool.not(a)):
+  %Equal.sym(Bool, a, False{}, e) : T(Bool.not(_))
+  {==}
+
+def mp(a: Bool, -b: Bool, x: T(a), e: T(Bool.or(Bool.not(a), b))) -> T(b):
+  match a:
+    case False{}:
+      Empty.absurd(T(b), ft(x))
+    case True{}:
+      e
+
+def eqN(a: Nat, b: Nat, e: T(Nat.is_eq(a, b))) -> {a == b : Nat}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+q:
+      Empty.absurd({0n == 1n+q : Nat}, ft(e))
+    case 1n+p 0n:
+      Empty.absurd({1n+p == 0n : Nat}, ft(e))
+    case 1n+ +p 1n+ +q:
+      Equal.cong(Nat, Nat, (z => 1n+z), p, q, eqN(p, q, e))
+
+def eqR(a: Nat) -> T(Nat.is_eq(a, a)):
+  match a:
+    case 0n:
+      {==}
+    case 1n+p:
+      eqR(p)
+
+def ebt(x: Nat, -y: Nat, e: {x == y : Nat}) -> T(Nat.is_eq(x, y)):
+  %e : T(Nat.is_eq(x, _))
+  eqR(x)
+
+def tr(-F: Nat -> Type, -a: Nat, -b: Nat, e: {a == b : Nat}, v: F(a)) -> F(b):
+  %e : F(_)
+  v
+
+# Typed forms of mem, linked, reach and walks.
+def M(xs: List<&2, Nat>, +x: Nat) -> Type:
+  match xs:
+    case Nil{}:
+      Empty
+    case Con{h, t}:
+      E2<{x == h : Nat}, M(t, x)>
+
+def Lk(es: List<&2, S.Pr>, +x: Nat, +y: Nat) -> Type:
+  match es:
+    case Nil{}:
+      Empty
+    case Con{S.Pr{a, b}, r}:
+      E2<{a == x : Nat} & {b == y : Nat}, Lk(r, x, y)>
+
+def R(es: List<&2, S.Pr>, +x: Nat, +y: Nat) -> Type:
+  match es:
+    case Nil{}:
+      {x == y : Nat}
+    case Con{S.Pr{+a, +b}, +r}:
+      E2<R(r, x, y), R(r, x, a) & R(r, b, y)>
+
+def P(+es: List<&2, S.Pr>, +x: Nat, t: List<&2, Nat>, +y: Nat) -> Type:
+  match t:
+    case Nil{}:
+      {x == y : Nat}
+    case Con{+b, s}:
+      Lk(es, x, b) & P(es, b, s, y)
+
+def b2M(+xs: List<&2, Nat>, +x: Nat, e: T(S.mem(xs, x))) -> M(xs, x):
+  match xs:
+    case Nil{}:
+      ft(e)
+    case Con{h, t}:
+      orMap({x == h : Nat}, M(t, x), Nat.is_eq(x, h), S.mem(t, x), u => eqN(x, h, u), v => b2M(t, x, v), e)
+
+def b2Lk(+es: List<&2, S.Pr>, +x: Nat, +y: Nat, e: T(S.linked(es, x, y))) -> Lk(es, x, y):
+  match es:
+    case Nil{}:
+      ft(e)
+    case Con{S.Pr{a, b}, r}:
+      orMap({a == x : Nat} & {b == y : Nat}, Lk(r, x, y),
+        Bool.and(Nat.is_eq(x, a), Nat.is_eq(y, b)), S.linked(r, x, y),
+        u => andMap({a == x : Nat}, {b == y : Nat}, Nat.is_eq(x, a), Nat.is_eq(y, b),
+          v => Equal.sym(Nat, x, a, eqN(x, a, v)), w => Equal.sym(Nat, y, b, eqN(y, b, w)), u),
+        v => b2Lk(r, x, y, v), e)
+
+def b2R(+es: List<&2, S.Pr>, +x: Nat, +y: Nat, e: T(C.reach(es, x, y))) -> R(es, x, y):
+  match es:
+    case Nil{}:
+      eqN(x, y, e)
+    case Con{S.Pr{a, b}, r}:
+      orMap(R(r, x, y), R(r, x, a) & R(r, b, y),
+        C.reach(r, x, y), Bool.and(C.reach(r, x, a), C.reach(r, b, y)),
+        u => b2R(r, x, y, u),
+        u => andMap(R(r, x, a), R(r, b, y), C.reach(r, x, a), C.reach(r, b, y),
+          v => b2R(r, x, a, v), w => b2R(r, b, y, w), u),
+        e)
+
+def R2b(+es: List<&2, S.Pr>, +x: Nat, +y: Nat, p: R(es, x, y)) -> T(C.reach(es, x, y)):
+  match es p:
+    case Nil{} q:
+      ebt(x, y, q)
+    case Con{S.Pr{a, b}, r} L2{q}:
+      orL(C.reach(r, x, y), Bool.and(C.reach(r, x, a), C.reach(r, b, y)), R2b(r, x, y, q))
+    case Con{S.Pr{a, b}, r} R2{q}:
+      (i, j) = q
+      orR(C.reach(r, x, y), Bool.and(C.reach(r, x, a), C.reach(r, b, y)),
+        andI(C.reach(r, x, a), C.reach(r, b, y), R2b(r, x, a, i), R2b(r, b, y, j)))
+
+def rfl(+es: List<&2, S.Pr>, +x: Nat) -> R(es, x, x):
+  match es:
+    case Nil{}:
+      {==}
+    case Con{S.Pr{a, b}, r}:
+      L2{rfl(r, x)}
+
+def l2r(+es: List<&2, S.Pr>, +x: Nat, +y: Nat, l: Lk(es, x, y)) -> R(es, x, y):
+  match es l:
+    case Nil{} q:
+      Empty.absurd({x == y : Nat}, q)
+    case Con{S.Pr{a, b}, r} L2{q}:
+      (i, j) = q
+      R2{(tr((z => R(r, z, a)), a, x, i, rfl(r, a)), tr((z => R(r, b, z)), b, y, j, rfl(r, b)))}
+    case Con{S.Pr{a, b}, r} R2{q}:
+      L2{l2r(r, x, y, q)}
+
+def trans(+es: List<&2, S.Pr>, +x: Nat, +y: Nat, +z: Nat, p: R(es, x, y), q: R(es, y, z)) -> R(es, x, z):
+  match es p q:
+    case Nil{} u v:
+      Equal.trans(Nat, x, y, z, u, v)
+    case Con{S.Pr{a, b}, r} L2{u} L2{v}:
+      L2{trans(r, x, y, z, u, v)}
+    case Con{S.Pr{a, b}, r} L2{u} R2{v}:
+      (i, j) = v
+      R2{(trans(r, x, y, a, u, i), j)}
+    case Con{S.Pr{a, b}, r} R2{u} L2{v}:
+      (i, j) = u
+      R2{(i, trans(r, b, y, z, j, v))}
+    case Con{S.Pr{a, b}, r} R2{u} R2{v}:
+      (i, j) = u
+      (k, m) = v
+      R2{(i, m)}
+
+def nope(+r: List<&2, S.Pr>, +a: Nat, +b: Nat, e: T(Bool.not(C.reach(r, b, a))), p: R(r, b, a)) -> Empty:
+  notE(C.reach(r, b, a), e, R2b(r, b, a, p))
+
+def ac(+es: List<&2, S.Pr>, +x: Nat, +z: Nat, e: T(C.acyc(es)), l: Lk(es, x, z), p: R(es, z, x)) -> Empty:
+  match es l p:
+    case Nil{} u v:
+      u
+    case Con{S.Pr{a, b}, r} L2{u} L2{v}:
+      (i, j) = u
+      (e1, e2) = andE(Bool.not(C.reach(r, b, a)), C.acyc(r), e)
+      nope(r, a, b, e1, tr((k => R(r, b, k)), x, a, Equal.sym(Nat, a, x, i),
+        tr((k => R(r, k, x)), z, b, Equal.sym(Nat, b, z, j), v)))
+    case Con{S.Pr{a, b}, r} L2{u} R2{v}:
+      (i, j) = u
+      (v1, v2) = v
+      (e1, e2) = andE(Bool.not(C.reach(r, b, a)), C.acyc(r), e)
+      nope(r, a, b, e1, tr((k => R(r, b, k)), x, a, Equal.sym(Nat, a, x, i), v2))
+    case Con{S.Pr{a, b}, r} R2{u} L2{v}:
+      (e1, e2) = andE(Bool.not(C.reach(r, b, a)), C.acyc(r), e)
+      ac(r, x, z, e2, u, v)
+    case Con{S.

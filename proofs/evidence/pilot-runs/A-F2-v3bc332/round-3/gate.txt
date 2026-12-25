@@ -1,0 +1,10 @@
+SOME PROOFS FAIL
+Error:
+- expected : -A
+- observed : A
+Location: SelT
+11 | 
+12>| def SelT(-A: Type, b: Bool) -> Type:
+   |           ^
+13 |   match b:
+--> /tmp/w/PROOF.bend:12:11

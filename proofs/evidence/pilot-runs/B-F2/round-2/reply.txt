@@ -1,0 +1,234 @@
+=== CODE.bend
+import Base
+import ./SPEC.bend as S
+
+# Is there a walk from a to b? Structural on the links.
+def reach(+es: List<&2, S.Pr>, +a: Nat, +b: Nat) -> Bool:
+  match es:
+    case Nil{}:
+      Nat.is_eq(a, b)
+    case Con{S.Pr{t, d}, r}:
+      Bool.or(reach(r, a, b), Bool.and(reach(r, a, t), reach(r, d, b)))
+
+def acyc(+es: List<&2, S.Pr>) -> Bool:
+  match es:
+    case Nil{}:
+      True{}
+    case Con{S.Pr{t, d}, r}:
+      Bool.and(Bool.not(reach(r, d, t)), acyc(r))
+
+# Every task that depends on something is in xs.
+def covers(+es: List<&2, S.Pr>, +xs: List<&2, Nat>) -> Bool:
+  match es:
+    case Nil{}:
+      True{}
+    case Con{S.Pr{t, d}, r}:
+      Bool.and(S.mem(xs, t), covers(r, xs))
+
+# The exponential search runs only if a link leaves a task outside the order.
+def slow(c: Bool, +es: List<&2, S.Pr>) -> Bool:
+  match c:
+    case False{}:
+      acyc(es)
+    case True{}:
+      True{}
+
+def gate(o: Bool, +es: List<&2, S.Pr>, +xs: List<&2, Nat>) -> Bool:
+  match o:
+    case False{}:
+      False{}
+    case True{}:
+      slow(covers(es, xs), es)
+
+def check(+n: Nat, +es: List<&2, S.Pr>, +a: S.Answer) -> Bool:
+  match a:
+    case S.Order{xs}:
+      gate(S.order(n, es, xs), es, xs)
+    case S.Loop{xs}:
+      S.loop(es, xs)
+=== PROOF.bend
+import Base
+import ./SPEC.bend as S
+import ./CODE.bend as C
+import ./LAWS.bend as L
+
+def Is(b: Bool) -> Type:
+  {b == True{} : Bool}
+
+def disc(b: Bool) -> Type:
+  match b:
+    case False{}:
+      Unit
+    case True{}:
+      Empty
+
+def bot(e: {False{} == True{} : Bool}) -> Empty:
+  %e : disc(_)
+  Unit{}
+
+def no(-P: Type, e: {False{} == True{} : Bool}) -> P:
+  Empty.absurd(P, bot(e))
+
+# Booleans
+def dp(b: Bool, -P: Type, e: Is(b), k: Is(b) -> Is(b) -> P) -> P:
+  match b:
+    case False{}:
+      no(P, e)
+    case True{}:
+      k({==}, {==})
+
+def and_e(a: Bool, -b: Bool, -P: Type, e: Is(Bool.and(a, b)), k: Is(a) -> Is(b) -> P) -> P:
+  match a:
+    case False{}:
+      no(P, e)
+    case True{}:
+      k({==}, e)
+
+def and_i(a: Bool, -b: Bool, x: Is(a), y: Is(b)) -> Is(Bool.and(a, b)):
+  match a:
+    case False{}:
+      x
+    case True{}:
+      y
+
+def or_e(a: Bool, -b: Bool, -P: Type, e: Is(Bool.or(a, b)), f: Is(a) -> P, g: Is(b) -> P) -> P:
+  match a:
+    case False{}:
+      g(e)
+    case True{}:
+      f({==})
+
+def or_k(a: Bool, -b: Bool, -K: Type, -P: Type, e: Is(Bool.or(a, b)), k: K, f: Is(a) -> K -> P, g: Is(b) -> K -> P) -> P:
+  match a:
+    case False{}:
+      g(e, k)
+    case True{}:
+      f({==}, k)
+
+def na(a: Bool, -b: Bool, -K: Type, -P: Type, e: Is(Bool.not(Bool.and(Bool.not(a), b))), k: K, f: Is(a) -> K -> P, g: Is(Bool.not(b)) -> K -> P) -> P:
+  match a:
+    case False{}:
+      g(e, k)
+    case True{}:
+      f({==}, k)
+
+def or_l(a: Bool, -b: Bool, x: Is(a)) -> Is(Bool.or(a, b)):
+  match a:
+    case False{}:
+      no(Is(Bool.or(False{}, b)), x)
+    case True{}:
+      {==}
+
+def or_r(a: Bool, -b: Bool, y: Is(b)) -> Is(Bool.or(a, b)):
+  match a:
+    case False{}:
+      y
+    case True{}:
+      {==}
+
+def orr(a: Bool, b: Bool, -c: Bool, m: Is(Bool.or(Bool.or(a, b), c))) -> Is(Bool.or(b, Bool.or(a, c))):
+  match a b:
+    case False{} False{}:
+      m
+    case False{} True{}:
+      {==}
+    case True{} False{}:
+      {==}
+    case True{} True{}:
+      {==}
+
+def nn(b: Bool, x: Is(b), y: Is(Bool.not(b))) -> Empty:
+  match b:
+    case False{}:
+      bot(x)
+    case True{}:
+      bot(y)
+
+def nt(b: Bool, e: {b == False{} : Bool}) -> Is(Bool.not(b)):
+  match b:
+    case False{}:
+      {==}
+    case True{}:
+      Equal.sym(Bool, True{}, False{}, e)
+
+def byy(b: Bool, k: Is(Bool.not(b)) -> Empty) -> Is(b):
+  match b:
+    case False{}:
+      Empty.absurd(Is(False{}), k({==}))
+    case True{}:
+      {==}
+
+# Numbers
+def nq(a: Nat, b: Nat, e: Is(Nat.is_eq(a, b))) -> {a == b : Nat}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+q:
+      no({0n == 1n+q : Nat}, e)
+    case 1n+p 0n:
+      no({1n+p == 0n : Nat}, e)
+    case 1n+p 1n+q:
+      %nq(p, q, e) : {1n+p == 1n+_ : Nat}
+      {==}
+
+def nr(a: Nat) -> Is(Nat.is_eq(a, a)):
+  match a:
+    case 0n:
+      {==}
+    case 1n+p:
+      nr(p)
+
+def eqs(+a: Nat, +b: Nat, e: Is(Nat.is_eq(a, b))) -> Is(Nat.is_eq(b, a)):
+  %nq(a, b, e) : Is(Nat.is_eq(_, a))
+  nr(a)
+
+def mv(-s: List<&2, Nat>, +b: Nat, +c: Nat, e: Is(Nat.is_eq(b, c)), w: Is(S.mem(s, b))) -> Is(S.mem(s, c)):
+  %nq(b, c, e) : Is(S.mem(s, _))
+  w
+
+def lk(-es: List<&2, S.Pr>, +x: Nat, +h: Nat, -c: Nat, y: Is(Nat.is_eq(x, h)), l: Is(S.linked(es, x, c))) -> Is(S.linked(es, h, c)):
+  %nq(x, h, y) : Is(S.linked(es, _, c))
+  l
+
+def rx(-es: List<&2, S.Pr>, -s: List<&2, Nat>, +x: Nat, +h: Nat, y: Is(Nat.is_eq(x, h)), u: Is(S.ready(es, h, s))) -> Is(S.ready(es, x, s)):
+  %nq(h, x, eqs(x, h, y)) : Is(S.ready(es, _, s))
+  u
+
+def lp_e(+es: List<&2, S.Pr>, +x: Nat, +c: Nat, +r: List<&2, Nat>, -P: Type, l: Is(S.loop(es, Con{x, Con{c, r}})), k: Is(S.ends(Con{c, r}, x)) -> Is(S.linked(es, x, c)) -> Is(S.chain(es, Con{c, r})) -> P) -> P:
+  and_e(S.ends(Con{c, r}, x), Bool.and(S.distinct(Con{c, r}), S.chain(es, Con{x, Con{c, r}})), P, l, a => b =>
+    and_e(S.distinct(Con{c, r}), S.chain(es, Con{x, Con{c, r}}), P, b, d => e =>
+      and_e(S.linked(es, x, c), S.chain(es, Con{c, r}), P, e, u => v => k(a, u, v))))
+
+# A checked order has no loop through its tasks
+def hist(+es: List<&2, S.Pr>, +s: List<&2, Nat>) -> Bool:
+  match s:
+    case Nil{}:
+      True{}
+    case Con{h, t}:
+      Bool.and(S.ready(es, h, t), hist(es, t))
+
+def rdy(+es: List<&2, S.Pr>, +h: Nat, +s: List<&2, Nat>, +c: Nat, r: Is(S.ready(es, h, s)), l: Is(S.linked(es, h, c))) -> Is(S.mem(s, c)):
+  match es:
+    case Nil{}:
+      no(Is(S.mem(s, c)), l)
+    case Con{S.Pr{a, b}, q}:
+      and_e(Bool.or(Bool.not(Nat.is_eq(a, h)), S.mem(s, b)), S.ready(q, h, s), Is(S.mem(s, c)), r, u => v =>
+        or_e(Bool.and(Nat.is_eq(h, a), Nat.is_eq(c, b)), S.linked(q, h, c), Is(S.mem(s, c)), l,
+          x => and_e(Nat.is_eq(h, a), Nat.is_eq(c, b), Is(S.mem(s, c)), x, y => z =>
+            or_e(Bool.not(Nat.is_eq(a, h)), S.mem(s, b), Is(S.mem(s, c)), u,
+              w => Empty.absurd(Is(S.mem(s, c)), nn(Nat.is_eq(a, h), eqs(h, a, y), w)),
+              w => mv(s, b, c, eqs(c, b, z), w))),
+          x => rdy(q, h, s, c, v, x)))
+
+def cls(+es: List<&2, S.Pr>, +s: List<&2, Nat>, +x: Nat, +c: Nat, hh: Is(hist(es, s)), m: Is(S.mem(s, x)), l: Is(S.linked(es, x, c))) -> Is(S.mem(s, c)):
+  match s:
+    case Nil{}:
+      m
+    case Con{h, t}:
+      dp(S.linked(es, x, c), Is(S.mem(Con{h, t}, c)), l, l1 => l2 =>
+        and_e(S.ready(es, h, t), hist(es, t), Is(S.mem(Con{h, t}, c)), hh, u => v =>
+          or_e(Nat.is_eq(x, h), S.mem(t, x), Is(S.mem(Con{h, t}, c)), m,
+            y => or_r(Nat.is_eq(c, h), S.mem(t, c), rdy(es, h, t, c, u, lk(es, x, h, c, y, l1))),
+            y => or_r(Nat.is_eq(c, h), S.mem(t, c), cls(es, t, x, c, v, y, l2)))))
+
+def wlk(+es: List<&2, S.Pr>, +s: List<&2, Nat>, +r: List<&2, Nat>, +c: Nat, +h: Nat,

@@ -1,0 +1,1 @@
+psplib: 2040 graphs, 2040 different, skipped {}; sizes <=10,50,200,1200,more [0, 480, 1560, 0, 0]; tasks 32-122 median 92; max deps 257; with clashes 918, max 2619; {'waves': 2040}; FAILURES {}; 110s

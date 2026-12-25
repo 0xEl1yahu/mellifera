@@ -1,0 +1,289 @@
+=== CODE.bend
+import Base
+import ./SPEC.bend as S
+
+# Is there a walk from x to y? Structural on the links, so no fuel is needed.
+def reach(+es: List<&2, S.Pr>, +x: Nat, +y: Nat) -> Bool:
+  match es:
+    case Nil{}:
+      Nat.is_eq(x, y)
+    case Con{S.Pr{+t, +d}, +r}:
+      Bool.or(reach(r, x, y), Bool.and(reach(r, x, t), reach(r, d, y)))
+
+# No link of es closes a walk in g.
+def nocyc(+es: List<&2, S.Pr>, +g: List<&2, S.Pr>) -> Bool:
+  match es:
+    case Nil{}:
+      True{}
+    case Con{S.Pr{+t, +d}, +r}:
+      Bool.and(Bool.not(reach(g, d, t)), nocyc(r, g))
+
+# Every task with a dependency is in xs.
+def covered(+es: List<&2, S.Pr>, +xs: List<&2, Nat>) -> Bool:
+  match es:
+    case Nil{}:
+      True{}
+    case Con{S.Pr{+t, +d}, +r}:
+      Bool.and(S.mem(xs, t), covered(r, xs))
+
+# The search is exponential, and only runs when a link leaves a task outside xs.
+def clear(cov: Bool, +es: List<&2, S.Pr>) -> Bool:
+  match cov:
+    case False{}:
+      nocyc(es, es)
+    case True{}:
+      True{}
+
+def check(+n: Nat, +es: List<&2, S.Pr>, +a: S.Answer) -> Bool:
+  match a:
+    case S.Order{+xs}:
+      Bool.and(S.order(n, es, xs), clear(covered(es, xs), es))
+    case S.Loop{+xs}:
+      S.loop(es, xs)
+=== PROOF.bend
+import Base
+import ./SPEC.bend as S
+import ./CODE.bend as C
+import ./LAWS.bend as L
+
+def T(b: Bool) -> Type:
+  {b == True{} : Bool}
+
+def NL(g: List<&2, S.Pr>) -> Type:
+  @p: List<&2, Nat> -> T(S.loop(g, p)) -> Empty
+
+def K(g: List<&2, S.Pr>, x: Nat, z: Nat) -> Type:
+  @l: List<&2, Nat> -> T(S.chain(g, x <> l)) -> T(S.ends(x <> l, z)) -> Empty
+
+def disc(b: Bool) -> Type:
+  match b:
+    case False{}:
+      Unit
+    case True{}:
+      Empty
+
+def ff(e: {False{} == True{} : Bool}) -> Empty:
+  %e : disc(_)
+  Unit{}
+
+def bad(-A: Type, e: {False{} == True{} : Bool}) -> A:
+  Empty.absurd(A, ff(e))
+
+def and_k(-A: Type, a: Bool, -b: Bool, e: T(Bool.and(a, b)), k: T(a) -> T(b) -> A) -> A:
+  match a:
+    case False{}:
+      bad(A, e)
+    case True{}:
+      k({==}, e)
+
+def or_k(-A: Type, a: Bool, -b: Bool, e: T(Bool.or(a, b)), f: T(a) -> A, g: T(b) -> A) -> A:
+  match a:
+    case False{}:
+      g(e)
+    case True{}:
+      f({==})
+
+def or_h(-A: Type, -H: Type, a: Bool, -b: Bool, e: T(Bool.or(a, b)), h: H, f: T(a) -> H -> A, g: T(b) -> H -> A) -> A:
+  match a:
+    case False{}:
+      g(e, h)
+    case True{}:
+      f({==}, h)
+
+def em2(-A: Type, -H: Type, -J: Type, b: Bool, h: H, j: J, f: T(b) -> H -> J -> A, g: T(Bool.not(b)) -> H -> J -> A) -> A:
+  match b:
+    case False{}:
+      g({==}, h, j)
+    case True{}:
+      f({==}, h, j)
+
+def dup_k(-A: Type, b: Bool, e: T(b), k: T(b) -> T(b) -> A) -> A:
+  match b:
+    case False{}:
+      bad(A, e)
+    case True{}:
+      k({==}, {==})
+
+def app4(-A: Type, -B: Type, -D: Type, -E: Type, f: A -> B -> D -> E -> Empty, a: A, b: B, d: D, e: E) -> Empty:
+  f(a, b, d, e)
+
+def and_i(a: Bool, -b: Bool, x: T(a), y: T(b)) -> T(Bool.and(a, b)):
+  match a:
+    case False{}:
+      x
+    case True{}:
+      y
+
+def or_l(a: Bool, -b: Bool, x: T(a)) -> T(Bool.or(a, b)):
+  match a:
+    case False{}:
+      bad(T(b), x)
+    case True{}:
+      {==}
+
+def or_r(a: Bool, -b: Bool, y: T(b)) -> T(Bool.or(a, b)):
+  match a:
+    case False{}:
+      y
+    case True{}:
+      {==}
+
+def no(b: Bool, x: T(Bool.not(b)), y: T(b)) -> Empty:
+  match b:
+    case False{}:
+      ff(y)
+    case True{}:
+      ff(x)
+
+def nand(a: Bool, -b: Bool, h: T(Bool.not(Bool.and(Bool.not(a), b)))) -> T(Bool.or(a, Bool.not(b))):
+  match a:
+    case False{}:
+      h
+    case True{}:
+      {==}
+
+def orperm(a: Bool, b: Bool, -c: Bool, e: T(Bool.or(Bool.or(a, b), c))) -> T(Bool.or(b, Bool.or(a, c))):
+  match a b:
+    case False{} False{}:
+      e
+    case False{} True{}:
+      {==}
+    case True{} False{}:
+      {==}
+    case True{} True{}:
+      {==}
+
+def nat_eq(a: Nat, b: Nat, e: T(Nat.is_eq(a, b))) -> {a == b : Nat}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+q:
+      bad({0n == 1n+q : Nat}, e)
+    case 1n+p 0n:
+      bad({1n+p == 0n : Nat}, e)
+    case 1n+p 1n+q:
+      %nat_eq(p, q, e) : {1n+p == 1n+_ : Nat}
+      {==}
+
+def nrefl(a: Nat) -> T(Nat.is_eq(a, a)):
+  match a:
+    case 0n:
+      {==}
+    case 1n+p:
+      nrefl(p)
+
+def eqsym(a: Nat, b: Nat, e: T(Nat.is_eq(a, b))) -> T(Nat.is_eq(b, a)):
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+q:
+      e
+    case 1n+p 0n:
+      e
+    case 1n+p 1n+q:
+      eqsym(p, q, e)
+
+def moveR(-P: Nat -> Type, -x: Nat, -y: Nat, e: {x == y : Nat}, p: P(x)) -> P(y):
+  %e : P(_)
+  p
+
+def moveL(-P: Nat -> Type, -x: Nat, -y: Nat, e: {x == y : Nat}, p: P(y)) -> P(x):
+  %Equal.sym(Nat, x, y, e) : P(_)
+  p
+
+# Part 1: a sorted list that covers every source leaves no loop.
+def V(+es: List<&2, S.Pr>, +s: List<&2, Nat>) -> Bool:
+  match s:
+    case Nil{}:
+      True{}
+    case Con{+h, +t}:
+      Bool.and(S.ready(es, h, t), V(es, t))
+
+def rl1(+h: Nat, +t: Nat, +b: Nat, +d: Nat, +s: List<&2, Nat>, q1: T(Nat.is_eq(h, t)), q2: T(Nat.is_eq(b, d)), e: T(Bool.or(Bool.not(Nat.is_eq(t, h)), S.mem(s, d)))) -> T(S.mem(s, b)):
+  moveL(w => T(S.mem(s, w)), b, d, nat_eq(b, d, q2),
+    or_k(T(S.mem(s, d)), Bool.not(Nat.is_eq(t, h)), S.mem(s, d), e,
+      x => Empty.absurd(T(S.mem(s, d)), no(Nat.is_eq(t, h), x, eqsym(h, t, q1))),
+      m => m))
+
+def ready_l(+es: List<&2, S.Pr>, +h: Nat, +b: Nat, +s: List<&2, Nat>, e: T(S.ready(es, h, s)), l: T(S.linked(es, h, b))) -> T(S.mem(s, b)):
+  match es:
+    case Nil{}:
+      bad(T(S.mem(s, b)), l)
+    case Con{S.Pr{+t, +d}, +r}:
+      and_k(T(S.mem(s, b)), Bool.or(Bool.not(Nat.is_eq(t, h)), S.mem(s, d)), S.ready(r, h, s), e, e1 => e2 =>
+        or_k(T(S.mem(s, b)), Bool.and(Nat.is_eq(h, t), Nat.is_eq(b, d)), S.linked(r, h, b), l,
+          q => and_k(T(S.mem(s, b)), Nat.is_eq(h, t), Nat.is_eq(b, d), q, q1 => q2 => rl1(h, t, b, d, s, q1, q2, e1)),
+          q => ready_l(r, h, b, s, e2, q)))
+
+def closed(+es: List<&2, S.Pr>, +s: List<&2, Nat>, +a: Nat, +b: Nat, v: T(V(es, s)), m: T(S.mem(s, a)), l: T(S.linked(es, a, b))) -> T(S.mem(s, b)):
+  match s:
+    case Nil{}:
+      bad(T(False{}), m)
+    case Con{+h, +t}:
+      or_r(Nat.is_eq(b, h), S.mem(t, b),
+        and_k(T(S.mem(t, b)), S.ready(es, h, t), V(es, t), v, v1 => v2 =>
+          or_h(T(S.mem(t, b)), T(S.linked(es, a, b)), Nat.is_eq(a, h), S.mem(t, a), m, l,
+            q => l1 => ready_l(es, h, b, t, v1, moveR(w => T(S.linked(es, w, b)), a, h, nat_eq(a, h, q), l1)),
+            m2 => l1 => closed(es, t, a, b, v2, m2, l1))))
+
+def stays(+es: List<&2, S.Pr>, +s: List<&2, Nat>, +t: List<&2, Nat>, +a: Nat, +x: Nat, v: T(V(es, s)), m: T(S.mem(s, a)), c: T(S.chain(es, a <> t)), e: T(S.ends(a <> t, x))) -> T(S.mem(s, x)):
+  match t:
+    case Nil{}:
+      moveR(w => T(S.mem(s, w)), a, x, nat_eq(a, x, e), m)
+    case Con{+b, +r}:
+      dup_k(T(S.mem(s, x)), V(es, s), v, v1 => v2 =>
+        and_k(T(S.mem(s, x)), S.linked(es, a, b), S.chain(es, b <> r), c, c1 => c2 =>
+          stays(es, s, r, b, x, v1, closed(es, s, a, b, v2, m, c1), c2, e)))
+
+def enter(+es: List<&2, S.Pr>, +s: List<&2, Nat>, +t: List<&2, Nat>, +a: Nat, +h: Nat, q: T(Nat.is_eq(a, h)), v1: T(S.ready(es, h, s)), v2: T(V(es, s)), c: T(S.chain(es, a <> t)), e: T(S.ends(t, a))) -> T(S.mem(s, a)):
+  match t:
+    case Nil{}:
+      bad(T(S.mem(s, a)), e)
+    case Con{+b, +r}:
+      and_k(T(S.mem(s, a)), S.linked(es, a, b), S.chain(es, b <> r), c, c1 => c2 =>
+        stays(es, s, r, b, a, v2,
+          ready_l(es, h, b, s, v1, moveR(w => T(S.linked(es, w, b)), a, h, nat_eq(a, h, q), c1)), c2, e))
+
+def noloop(+es: List<&2, S.Pr>, +s: List<&2, Nat>, +a: Nat, +t: List<&2, Nat>, v: T(V(es, s)), m: T(S.mem(s, a)), c: T(S.chain(es, a <> t)), e: T(S.ends(t, a))) -> Empty:
+  match s:
+    case Nil{}:
+      ff(m)
+    case Con{+h, +u}:
+      and_k(Empty, S.ready(es, h, u), V(es, u), v, v1 => v2 =>
+        dup_k(Empty, V(es, u), v2, v3 => v4 =>
+          dup_k(Empty, S.chain(es, a <> t), c, c1 => c2 =>
+            dup_k(Empty, S.ends(t, a), e, e1 => e2 =>
+              noloop(es, u, a, t, v3,
+                or_k(T(S.mem(u, a)), Nat.is_eq(a, h), S.mem(u, a), m,
+                  q => enter(es, u, t, a, h, q, v1, v4, c1, e1),
+                  m2 => m2),
+                c2, e2)))))
+
+def rev(+xs: List<&2, Nat>, +seen: List<&2, Nat>) -> List<&2, Nat>:
+  match xs:
+    case Nil{}:
+      seen
+    case Con{+h, +t}:
+      rev(t, h <> seen)
+
+def revV(+es: List<&2, S.Pr>, +xs: List<&2, Nat>, +seen: List<&2, Nat>, hs: T(S.sorted(es, xs, seen)), v: T(V(es, seen))) -> T(V(es, rev(xs, seen))):
+  match xs:
+    case Nil{}:
+      v
+    case Con{+h, +t}:
+      and_k(T(V(es, rev(t, h <> seen))), S.ready(es, h, seen), S.sorted(es, t, h <> seen), hs, a => b =>
+        revV(es, t, h <> seen, b, and_i(S.ready(es, h, seen), V(es, seen), a, v)))
+
+def revM(+xs: List<&2, Nat>, +seen: List<&2, Nat>, +a: Nat, m: T(Bool.or(S.mem(xs, a), S.mem(seen, a)))) -> T(S.mem(rev(xs, seen), a)):
+  match xs:
+    case Nil{}:
+      m
+    case Con{+h, +t}:
+      revM(t, h <> seen, a, orperm(Nat.is_eq(a, h), S.mem(t, a), S.mem(seen, a), m))
+
+def cov(+es: List<&2, S.Pr>, +xs: List<&2, Nat>, +a: Nat, +b: Nat, h: T(C.covered(es, xs)), l: T(S.linked(es, a, b))) -> T(S.mem(xs, a)):
+  match es:
+    case Nil{}:
+      bad(T(S.mem(xs, a)), l)
+    case Con{S.Pr{+t, +d}, +r}:
+      and_k(T(S.mem(xs, a)), S.mem(xs, t), C.covered(r, x

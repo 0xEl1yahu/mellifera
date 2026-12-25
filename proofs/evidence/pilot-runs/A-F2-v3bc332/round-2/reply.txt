@@ -1,0 +1,247 @@
+.not(S.mem(t, h))), e: T(sep(t, acc, i))) -> T(sep(t, h <> acc, i)):
+  match t:
+    case Nil{}:
+      {==}
+    case Con{y, r}:
+      (a, b) = nor(Nat.is_eq(h, y), S.mem(r, h), notf(Bool.or(Nat.is_eq(h, y), S.mem(r, h)), n))
+      (e1, e2) = sp(Bool.or(Nat.is_eq(i, y), Bool.not(S.mem(acc, y))), sep(r, acc, i), e)
+      both(Bool.or(Nat.is_eq(i, y), Bool.not(S.mem(h <> acc, y))), sep(r, h <> acc, i), el(Nat.is_eq(i, y), Nat.is_eq(y, h), S.mem(acc, y), e1, eqs(h, y, a)), sepp(r, h, acc, i, fnot(S.mem(r, h), b), e2))
+
+def s0(a: Bool, c: Bool, k: F(a) -> F(c)) -> T(Bool.or(a, Bool.not(Bool.or(c, False{})))):
+  match a c:
+    case False{} False{}:
+      {==}
+    case False{} True{}:
+      bad2(T(False{}), k({==}))
+    case True{} False{}:
+      {==}
+    case True{} True{}:
+      {==}
+
+def sep0(+rp: List<&2, Nat>, +i: Nat) -> T(sep(rp, i <> Nil{}, i)):
+  match rp:
+    case Nil{}:
+      {==}
+    case Con{h, t}:
+      both(Bool.or(Nat.is_eq(i, h), Bool.not(S.mem(i <> Nil{}, h))), sep(t, i <> Nil{}, i), s0(Nat.is_eq(i, h), Nat.is_eq(h, i), z => eqs(i, h, z)), sep0(t, i))
+
+def ch(b: Bool, +h: Nat, +t: List<&2, Nat>, +es: List<&2, S.Pr>, +i: Nat, +c: Nat, +r: List<&2, Nat>, eb: {Nat.is_eq(i, h) == b : Bool}, m: T(Bool.or(b, S.mem(t, i))), k: T(S.linked(es, h, c)), s: T(Bool.or(b, Bool.not(S.mem(c <> r, h)))), e: T(S.ends(c <> r, i)), q: T(S.distinct(c <> r)), w: T(S.chain(es, c <> r)), ih: T(S.mem(t, i)) -> T(S.distinct(h <> c <> r)) -> T(S.chain(es, h <> c <> r)) -> T(S.ends(c <> r, i)) -> T(S.loop(es, C.cut(t, i, h <> c <> r)))) -> T(S.loop(es, Bool.pick(List<&2, Nat>, b, h <> c <> r, C.cut(t, i, h <> c <> r)))):
+  match b:
+    case False{}:
+      ih(m, both(Bool.not(S.mem(c <> r, h)), S.distinct(c <> r), s, q), both(S.linked(es, h, c), S.chain(es, c <> r), k, w), e)
+    case True{}:
+      both(S.ends(c <> r, h), Bool.and(S.distinct(c <> r), S.chain(es, h <> c <> r)), trs(y => T(S.ends(c <> r, y)), i, h, eb, e), both(S.distinct(c <> r), S.chain(es, h <> c <> r), q, both(S.linked(es, h, c), S.chain(es, c <> r), k, w)))
+
+def ct(+rp: List<&2, Nat>, +es: List<&2, S.Pr>, +i: Nat, +c: Nat, +r: List<&2, Nat>, m: T(S.mem(rp, i)), d: T(S.distinct(rp)), k: T(rch(es, rp, c)), s: T(sep(rp, c <> r, i)), e: T(S.ends(c <> r, i)), q: T(S.distinct(c <> r)), w: T(S.chain(es, c <> r))) -> T(S.loop(es, C.cut(rp, i, c <> r))):
+  match rp:
+    case Nil{}:
+      bad(T(S.loop(es, c <> r)), m)
+    case Con{h, t}:
+      (d1, d2) = sp(Bool.not(S.mem(t, h)), S.distinct(t), d)
+      (k1, k2) = sp(S.linked(es, h, c), rch(es, t, h), k)
+      (s1, s2) = sp(Bool.or(Nat.is_eq(i, h), Bool.not(S.mem(c <> r, h))), sep(t, c <> r, i), s)
+      ch(Nat.is_eq(i, h), h, t, es, i, c, r, {==}, m, k1, s1, e, q, w, a => b => g => f => ct(t, es, i, h, c <> r, a, d2, k2, sepp(t, h, c <> r, i, d1, s2), f, b, g))
+
+def ct0(+rp: List<&2, Nat>, +es: List<&2, S.Pr>, +i: Nat, m: T(S.mem(rp, i)), d: T(S.distinct(rp)), k: T(rch(es, rp, i))) -> T(S.loop(es, C.cut(rp, i, i <> Nil{}))):
+  ct(rp, es, i, i, Nil{}, m, d, k, sep0(rp, i), eqr(i), {==}, {==})
+
+# The walk
+def df(-b: Bool, e: F(b)) -> F(b) & F(b):
+  dup(Bool, b, False{}, e)
+
+def app(xs: List<&2, Nat>, ys: List<&2, Nat>) -> List<&2, Nat>:
+  List.append(&2, Nat, xs, ys)
+
+def jf(a: Bool, -b: Bool, p: F(a), q: F(b)) -> F(Bool.or(a, b)):
+  match a:
+    case False{}:
+      q
+    case True{}:
+      p
+
+def apm(+rp: List<&2, Nat>, +sn: List<&2, Nat>, +i: Nat, p: F(S.mem(rp, i)), q: F(S.mem(sn, i))) -> F(S.mem(app(rp, sn), i)):
+  match rp:
+    case Nil{}:
+      q
+    case Con{h, t}:
+      (a, b) = nor(Nat.is_eq(i, h), S.mem(t, i), p)
+      jf(Nat.is_eq(i, h), S.mem(app(t, sn), i), a, apm(t, sn, i, b, q))
+
+def inrem(+n: Nat, +s: List<&2, Nat>, +rem: List<&2, Nat>, +i: Nat, u: F(S.mem(s, i)), li: T(Nat.is_lt(i, n)), hc: T(cov(List.range(n), s, rem))) -> T(S.mem(rem, i)):
+  orn(S.mem(s, i), S.mem(rem, i), u, look(List.range(n), s, rem, i, hc, inr(n, i, li)))
+
+def wk(fuel: Nat, +es: List<&2, S.Pr>, +n: Nat, +todo: List<&2, Nat>, +sn: List<&2, Nat>, +rem: List<&2, Nat>, +rp: List<&2, Nat>, +i: Nat, m: Bool, em: {S.mem(rp, i) == m : Bool}, hf: T(S.fits(es, n)), he: {C.find(todo, es, sn) == None{} : Maybe<&2, Nat>}, h0: T(cov(List.range(n), sn, todo)), ui: F(S.mem(sn, i)), li: T(Nat.is_lt(i, n)), d: T(S.distinct(rp)), c: T(rch(es, rp, i)), hc: T(cov(List.range(n), app(rp, sn), rem)), hl: {len(rem) == fuel : Nat}) -> T(S.loop(es, C.walk(fuel, es, sn, rp, i, m))):
+  match fuel m:
+    case 0n True{}:
+      ct0(rp, es, i, em, d, c)
+    case 0n False{}:
+      badn(T(S.loop(es, C.walk(0n, es, sn, rp, i, False{}))), len(C.del(rem, i)), Equal.trans(Nat, 0n, len(rem), 1n+len(C.del(rem, i)), Equal.sym(Nat, len(rem), 0n, hl), del_len(rem, i, inrem(n, app(rp, sn), rem, i, apm(rp, sn, i, em, ui), li, hc))))
+    case 1n+f True{}:
+      ct0(rp, es, i, em, d, c)
+    case 1n+f False{}:
+      (he1, he2) = dup(Maybe<&2, Nat>, C.find(todo, es, sn), None{}, he)
+      (h1, h2) = dt(cov(List.range(n), sn, todo), h0)
+      (li1, li2) = dt(Nat.is_lt(i, n), li)
+      (ui1, ui2) = df(S.mem(sn, i), ui)
+      (em1, em2) = df(S.mem(rp, i), em)
+      (hc1, hc2) = dt(cov(List.range(n), app(rp, sn), rem), hc)
+      (hf1, hf2) = dt(S.fits(es, n), hf)
+      (lk, uj) = pick_ok(es, i, sn, fnone(todo, es, sn, i, he1, inrem(n, sn, todo, i, ui1, li1, h1)))
+      (lk1, lk2) = dt(S.linked(es, i, C.pick(es, i, sn)), lk)
+      (la, lj) = fl(es, n, i, C.pick(es, i, sn), hf1, lk1)
+      wk(f, es, n, todo, sn, C.del(rem, i), i <> rp, C.pick(es, i, sn), S.mem(i <> rp, C.pick(es, i, sn)), {==}, hf2, he2, h2, uj, lj, both(Bool.not(S.mem(rp, i)), S.distinct(rp), fnot(S.mem(rp, i), em1), d), both(S.linked(es, i, C.pick(es, i, sn)), rch(es, rp, i), lk2, c), cstep(List.range(n), app(rp, sn), rem, i, hc1), prd(len(rem), len(C.del(rem, i)), f, del_len(rem, i, inrem(n, app(rp, sn), rem, i, apm(rp, sn, i, em2, ui2), li2, hc2)), hl))
+
+# Waiting tasks exist, are unplaced, and do not repeat.
+def ok(xs: List<&2, Nat>, +n: Nat, +sn: List<&2, Nat>) -> Bool:
+  match xs:
+    case Nil{}:
+      True{}
+    case Con{+h, +t}:
+      Bool.and(Nat.is_lt(h, n), Bool.and(Bool.not(S.mem(sn, h)), Bool.and(Bool.not(S.mem(t, h)), ok(t, n, sn))))
+
+def nj(a: Bool, -b: Bool, p: F(a), q: T(Bool.not(b))) -> T(Bool.not(Bool.or(a, b))):
+  match a:
+    case False{}:
+      q
+    case True{}:
+      bad2(T(False{}), p)
+
+def okj(+h: Nat, +t: List<&2, Nat>, +n: Nat, +sn: List<&2, Nat>, a: T(Nat.is_lt(h, n)), b: T(Bool.not(S.mem(sn, h))), c: T(Bool.not(S.mem(t, h))), d: T(ok(t, n, sn))) -> T(ok(h <> t, n, sn)):
+  both(Nat.is_lt(h, n), Bool.and(Bool.not(S.mem(sn, h)), Bool.and(Bool.not(S.mem(t, h)), ok(t, n, sn))), a, both(Bool.not(S.mem(sn, h)), Bool.and(Bool.not(S.mem(t, h)), ok(t, n, sn)), b, both(Bool.not(S.mem(t, h)), ok(t, n, sn), c, d)))
+
+def okw(+t: List<&2, Nat>, +n: Nat, +sn: List<&2, Nat>, +x: Nat, nm: T(Bool.not(S.mem(t, x))), o: T(ok(t, n, sn))) -> T(ok(t, n, x <> sn)):
+  match t:
+    case Nil{}:
+      {==}
+    case Con{h, r}:
+      (a, b) = nor(Nat.is_eq(x, h), S.mem(r, x), notf(Bool.or(Nat.is_eq(x, h), S.mem(r, x)), nm))
+      (o1, p1) = sp(Nat.is_lt(h, n), Bool.and(Bool.not(S.mem(sn, h)), Bool.and(Bool.not(S.mem(r, h)), ok(r, n, sn))), o)
+      (o2, p2) = sp(Bool.not(S.mem(sn, h)), Bool.and(Bool.not(S.mem(r, h)), ok(r, n, sn)), p1)
+      (o3, o4) = sp(Bool.not(S.mem(r, h)), ok(r, n, sn), p2)
+      okj(h, r, n, x <> sn, o1, nj(Nat.is_eq(h, x), S.mem(sn, h), eqs(x, h, a), o2), o3, okw(r, n, sn, x, fnot(S.mem(r, x), b), o4))
+
+def ndh(b: Bool, +a: Nat, +r: List<&2, Nat>, +x: Nat, +h: Nat, p: F(Nat.is_eq(h, a)), q: T(Bool.not(S.mem(r, h))), ih: T(Bool.not(S.mem(r, h))) -> T(Bool.not(S.mem(C.del(r, x), h)))) -> T(Bool.not(S.mem(Bool.pick(List<&2, Nat>, b, r, a <> C.del(r, x)), h))):
+  match b:
+    case False{}:
+      nj(Nat.is_eq(h, a), S.mem(C.del(r, x), h), p, ih(q))
+    case True{}:
+      q
+
+def nd(+t: List<&2, Nat>, +x: Nat, +h: Nat, e: T(Bool.not(S.mem(t, h)))) -> T(Bool.not(S.mem(C.del(t, x), h))):
+  match t:
+    case Nil{}:
+      {==}
+    case Con{a, r}:
+      (p, q) = nor(Nat.is_eq(h, a), S.mem(r, h), notf(Bool.or(Nat.is_eq(h, a), S.mem(r, h)), e))
+      ndh(Nat.is_eq(x, a), a, r, x, h, p, fnot(S.mem(r, h), q), z => nd(r, x, h, z))
+
+def okh(b: Bool, +h: Nat, +t: List<&2, Nat>, +x: Nat, +n: Nat, +sn: List<&2, Nat>, eb: {Nat.is_eq(x, h) == b : Bool}, o1: T(Nat.is_lt(h, n)), o2: T(Bool.not(S.mem(sn, h))), o3: T(Bool.not(S.mem(t, h))), o4: T(ok(t, n, sn)), ih: T(ok(t, n, sn)) -> T(ok(C.del(t, x), n, x <> sn))) -> T(ok(Bool.pick(List<&2, Nat>, b, t, h <> C.del(t, x)), n, x <> sn)):
+  match b:
+    case False{}:
+      okj(h, C.del(t, x), n, x <> sn, o1, nj(Nat.is_eq(h, x), S.mem(sn, h), eqs(x, h, eb), o2), nd(t, x, h, o3), ih(o4))
+    case True{}:
+      okw(t, n, sn, x, tr(z => T(Bool.not(S.mem(t, z))), x, h, eb, o3), o4)
+
+def okd(+xs: List<&2, Nat>, +x: Nat, +n: Nat, +sn: List<&2, Nat>, o: T(ok(xs, n, sn))) -> T(ok(C.del(xs, x), n, x <> sn)):
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{h, t}:
+      (o1, p1) = sp(Nat.is_lt(h, n), Bool.and(Bool.not(S.mem(sn, h)), Bool.and(Bool.not(S.mem(t, h)), ok(t, n, sn))), o)
+      (o2, p2) = sp(Bool.not(S.mem(sn, h)), Bool.and(Bool.not(S.mem(t, h)), ok(t, n, sn)), p1)
+      (o3, o4) = sp(Bool.not(S.mem(t, h)), ok(t, n, sn), p2)
+      okh(Nat.is_eq(x, h), h, t, x, n, sn, {==}, o1, o2, o3, o4, z => okd(t, x, n, sn, z))
+
+# The first waiting list is fine.
+def ltp(y: Nat, p: Nat, e: T(Bool.not(Nat.is_lt(y, 1n+p)))) -> F(Nat.is_eq(p, y)) & T(Bool.not(Nat.is_lt(y, p))):
+  match y p:
+    case 0n 0n:
+      bad(F(Nat.is_eq(0n, 0n)) & T(Bool.not(Nat.is_lt(0n, 0n))), e)
+    case 0n 1n+q:
+      bad(F(Nat.is_eq(1n+q, 0n)) & T(Bool.not(Nat.is_lt(0n, 1n+q))), e)
+    case 1n+z 0n:
+      ({==}, {==})
+    case 1n+z 1n+q:
+      ltp(z, q, e)
+
+def lep(p: Nat, n: Nat, e: T(Nat.is_le(1n+p, n))) -> T(Nat.is_lt(p, n)) & T(Nat.is_le(p, n)):
+  match p n:
+    case 0n 0n:
+      bad(T(Nat.is_lt(0n, 0n)) & T(Nat.is_le(0n, 0n)), e)
+    case 0n 1n+m:
+      ({==}, {==})
+    case 1n+q 0n:
+      bad(T(Nat.is_lt(1n+q, 0n)) & T(Nat.is_le(1n+q, 0n)), e)
+    case 1n+q 1n+m:
+      lep(q, m, e)
+
+def ler(n: Nat) -> T(Nat.is_le(n, n)):
+  match n:
+    case 0n:
+      {==}
+    case 1n+p:
+      ler(p)
+
+def irr(n: Nat) -> T(Bool.not(Nat.is_lt(n, n))):
+  match n:
+    case 0n:
+      {==}
+    case 1n+p:
+      irr(p)
+
+def abv(xs: List<&2, Nat>, +k: Nat) -> Bool:
+  match xs:
+    case Nil{}:
+      True{}
+    case Con{h, t}:
+      Bool.and(Bool.not(Nat.is_lt(h, k)), abv(t, k))
+
+def abm(+xs: List<&2, Nat>, +p: Nat, e: T(abv(xs, 1n+p))) -> T(Bool.not(S.mem(xs, p))) & T(abv(xs, p)):
+  match xs:
+    case Nil{}:
+      ({==}, {==})
+    case Con{h, r}:
+      (e1, e2) = sp(Bool.not(Nat.is_lt(h, 1n+p)), abv(r, 1n+p), e)
+      (a, b) = ltp(h, p, e1)
+      (c, d) = abm(r, p, e2)
+      (nj(Nat.is_eq(p, h), S.mem(r, p), a, c), both(Bool.not(Nat.is_lt(h, p)), abv(r, p), b, d))
+
+def okr(+k: Nat, +acc: List<&2, Nat>, +n: Nat, le: T(Nat.is_le(k, n)), ab: T(abv(acc, k)), o: T(ok(acc, n, Nil{}))) -> T(ok(List.range.go(k, acc), n, Nil{})):
+  match k:
+    case 0n:
+      o
+    case 1n+p:
+      (a, b) = lep(p, n, le)
+      (c, d) = abm(acc, p, ab)
+      okr(p, p <> acc, n, b, both(Bool.not(Nat.is_lt(p, p)), abv(acc, p), irr(p), d), okj(p, acc, n, Nil{}, a, {==}, c, o))
+
+# The answer when nothing more is ready
+def dn(+todo: List<&2, Nat>, +n: Nat, +es: List<&2, S.Pr>, +sn: List<&2, Nat>, hf: T(S.fits(es, n)), hc: T(cov(List.range(n), sn, todo)), hs: T(rs(es, sn)), ho: T(ok(todo, n, sn)), hl: {tally(sn, len(todo)) == n : Nat}, he: {C.find(todo, es, sn) == None{} : Maybe<&2, Nat>}) -> S.Good(n, es, C.done(todo, es, sn)):
+  match todo:
+    case Nil{}:
+      (hc1, hc2) = dt(cov(List.range(n), sn, Nil{}), hc)
+      (hs1, hs2) = dt(rs(es, sn), hs)
+      (both(Nat.is_eq(len(rev(sn, Nil{})), n), Bool.and(S.holds(List.range(n), rev(sn, Nil{})), S.sorted(es, rev(sn, Nil{}), Nil{})), teq(len(rev(sn, Nil{})), n, Equal.trans(Nat, len(rev(sn, Nil{})), tally(sn, 0n), n, rev_l(sn, Nil{}), hl)), both(S.holds(List.range(n), rev(sn, Nil{})), S.sorted(es, rev(sn, Nil{}), Nil{}), rev_h(List.range(n), sn, hc1), rev_s(sn, es, Nil{}, hs1, {==}))), p => l => acyc(p, n, es, sn, hf, hc2, hs2, l))
+    case Con{h, t}:
+      (hc1, hc2) = dt(cov(List.range(n), sn, h <> t), hc)
+      (o1, p1) = sp(Nat.is_lt(h, n), Bool.and(Bool.not(S.mem(sn, h)), Bool.and(Bool.not(S.mem(t, h)), ok(t, n, sn))), ho)
+      (o2, p2) = sp(Bool.not(S.mem(sn, h)), Bool.and(Bool.not(S.mem(t, h)), ok(t, n, sn)), p1)
+      wk(len(h <> t), es, n, h <> t, sn, h <> t, Nil{}, h, False{}, {==}, hf, he, hc1, notf(S.mem(sn, h), o2), o1, {==}, {==}, hc2, {==})
+
+def kh(fuel: Nat, +es: List<&2, S.Pr>, +todo: List<&2, Nat>, +sn: List<&2, Nat>, m: Maybe<&2, Nat>, +n: Nat, em: {C.find(todo, es, sn) == m : Maybe<&2, Nat>}, hf: T(S.fits(es, n)), hc: T(cov(List.range(n), sn, todo)), hs: T(rs(es, sn)), ho: T(ok(todo, n, sn)), hl: {tally(sn, len(todo)) == n : Nat}, hz: {len(todo) == fuel : Nat}) -> S.Good(n, es, C.kahn(fuel, es, todo, sn, m)):
+  match fuel m:
+    case 0n None{}:
+      dn(todo, n, es, sn, hf, hc, hs, ho, hl, em)
+    case 0n Some{+x}:
+      (mx, rx) = fsome(todo, es, sn, x, em)
+      badn(S.Good(n, es, C.kahn(0n, es, todo, sn, Some{x})), len(C.del(todo, x)), Equal.trans(Nat, 0n, len(todo), 1n+len(C.del(todo, x)), Equal.sym(Nat, len(todo), 0n, hz), del_len(todo, x, mx)))
+    case 1n+f None{}:
+      dn(todo, n, es, sn, hf, hc, hs, ho, hl, em)
+    case 1n+f Some{+x}:
+      (mx, rx) = fsome(todo, es, sn, x, em)
+      (m1, m2) = dt(S.mem(todo, x), mx)
+      kh(f, es, C.del(todo, x), x <> sn, C.find(C.del(todo, x), es, x <> sn), n, {==}, hf, cstep(List.range(n), sn, todo, x, hc), both(S.ready(es, x, sn), rs(es, sn), rx, hs), okd(todo, x, n, sn, ho), Equal.trans(Nat, tally(sn, 1n+len(C.del(todo, x))), tally(sn, len(todo)), n, Equal.sym(Nat, tally(sn, len(todo)), tally(sn, 1n+len(C.del(todo, x))), Equal.cong(Nat, Nat, z => tally(sn, z), len(todo), 1n+len(C.del(todo, x)), del_len(todo, x, m1))), hl), prd(len(todo), len(C.del(todo, x)), f, del_len(todo, x, m2), hz))
+
+def L.right(n, es, h):
+  kh(len(List.range(n)), es, List.range(n), Nil{}, C.find(List.range(n), es, Nil{}), n, {==}, h, cself(List.range(n)), {==}, okr(n, Nil{}, n, ler(n), {==}, {==}), Equal.trans(Nat, len(List.range(n)), Nat.add(n, 0n), n, rl(n, Nil{}), az(n)), {==})
+=== END

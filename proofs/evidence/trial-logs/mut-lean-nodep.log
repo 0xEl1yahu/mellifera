@@ -1,0 +1,96 @@
+ScheduleProof.lean:93:10: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  if (isDue deps m cur t && isFree near m cur t) = true then ?m.434 else ?m.435
+in the target expression
+  PassInv n E C T f cur []
+    (if isFree near m cur t = true then pass deps near cur ts (m.setIfInBounds t cur) (t :: placed) left
+      else pass deps near cur ts m placed (t :: left)).fst
+    (if isFree near m cur t = true then pass deps near cur ts (m.setIfInBounds t cur) (t :: placed) left
+        else pass deps near cur ts m placed (t :: left)).snd.fst
+    (if isFree near m cur t = true then pass deps near cur ts (m.setIfInBounds t cur) (t :: placed) left
+        else pass deps near cur ts m placed (t :: left)).snd.snd
+
+case pos
+n : Nat
+E C : List (Nat × Nat)
+deps near : Array (List Nat)
+T : List Nat
+f : Nat → Nat
+cur : Nat
+hd : ∀ (t : Nat), t < n → ∀ (a : Nat), a ∈ deps.getD t [] ↔ (a, t) ∈ E
+hc : ∀ (t : Nat), t < n → ∀ (u : Nat), u ∈ near.getD t [] ↔ Clash C u t
+hT : ∀ (x : Nat), x ∈ T → x < n ∧ f x = 0
+hnd : T.Nodup
+hf : ∀ (x : Nat), f x < cur
+t : Nat
+ts : List Nat
+ih :
+  ∀ (m : Array Nat) (placed left : List Nat),
+    PassInv n E C T f cur ts m placed left →
+      PassInv n E C T f cur [] (pass deps near cur ts m placed left).fst (pass deps near cur ts m placed left).snd.fst
+        (pass deps near cur ts m placed left).snd.snd
+m : Array Nat
+placed left : List Nat
+I : PassInv n E C T f cur (t :: ts) m placed left
+htT : t ∈ T
+htn : t < n
+hft : f t = 0
+htp : ¬t ∈ placed
+hcur : 0 < cur
+due : isDue deps m cur t = true ↔ ∀ (d : Nat), (d, t) ∈ E → 0 < f d ∧ f d < cur
+free : isFree near m cur t = true ↔ ∀ (u : Nat), u ∈ placed → ¬Clash C u t
+hgo : (isDue deps m cur t && isFree near m cur t) = true
+⊢ PassInv n E C T f cur []
+    (if isFree near m cur t = true then pass deps near cur ts (m.setIfInBounds t cur) (t :: placed) left
+      else pass deps near cur ts m placed (t :: left)).fst
+    (if isFree near m cur t = true then pass deps near cur ts (m.setIfInBounds t cur) (t :: placed) left
+        else pass deps near cur ts m placed (t :: left)).snd.fst
+    (if isFree near m cur t = true then pass deps near cur ts (m.setIfInBounds t cur) (t :: placed) left
+        else pass deps near cur ts m placed (t :: left)).snd.snd
+ScheduleProof.lean:135:10: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  if (isDue deps m cur t && isFree near m cur t) = true then ?m.439 else ?m.440
+in the target expression
+  PassInv n E C T f cur []
+    (if isFree near m cur t = true then pass deps near cur ts (m.setIfInBounds t cur) (t :: placed) left
+      else pass deps near cur ts m placed (t :: left)).fst
+    (if isFree near m cur t = true then pass deps near cur ts (m.setIfInBounds t cur) (t :: placed) left
+        else pass deps near cur ts m placed (t :: left)).snd.fst
+    (if isFree near m cur t = true then pass deps near cur ts (m.setIfInBounds t cur) (t :: placed) left
+        else pass deps near cur ts m placed (t :: left)).snd.snd
+
+case neg
+n : Nat
+E C : List (Nat × Nat)
+deps near : Array (List Nat)
+T : List Nat
+f : Nat → Nat
+cur : Nat
+hd : ∀ (t : Nat), t < n → ∀ (a : Nat), a ∈ deps.getD t [] ↔ (a, t) ∈ E
+hc : ∀ (t : Nat), t < n → ∀ (u : Nat), u ∈ near.getD t [] ↔ Clash C u t
+hT : ∀ (x : Nat), x ∈ T → x < n ∧ f x = 0
+hnd : T.Nodup
+hf : ∀ (x : Nat), f x < cur
+t : Nat
+ts : List Nat
+ih :
+  ∀ (m : Array Nat) (placed left : List Nat),
+    PassInv n E C T f cur ts m placed left →
+      PassInv n E C T f cur [] (pass deps near cur ts m placed left).fst (pass deps near cur ts m placed left).snd.fst
+        (pass deps near cur ts m placed left).snd.snd
+m : Array Nat
+placed left : List Nat
+I : PassInv n E C T f cur (t :: ts) m placed left
+htT : t ∈ T
+htn : t < n
+hft : f t = 0
+htp : ¬t ∈ placed
+hcur : 0 < cur
+due : isDue deps m cur t = true ↔ ∀ (d : Nat), (d, t) ∈ E → 0 < f d ∧ f d < cur
+free : isFree near m cur t = true ↔ ∀ (u : Nat), u ∈ placed → ¬Clash C u t
+hgo : ¬(isDue deps m cur t && isFree near m cur t) = true
+⊢ PassInv n E C T f cur []
+    (if isFree near m cur t = true then pass deps near cur ts (m.setIfInBounds t cur) (t :: placed) left
+      else pass deps near cur ts m placed (t :: left)).fst
+    (if isFree near m cur t = true then pass deps near cur ts (m.setIfInBounds t cur) (t :: placed) left
+        else pass deps near cur ts m placed (t :: left)).snd.fst
+    (if isFree near m cur t = true then pass deps near cur ts (m.setIfInBounds t cur) (t :: placed) left
+        else pass deps near cur ts m placed (t :: left)).snd.snd

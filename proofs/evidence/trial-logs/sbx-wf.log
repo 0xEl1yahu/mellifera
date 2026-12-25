@@ -1,0 +1,1 @@
+wf: 368 graphs, 340 different, skipped {}; sizes <=10,50,200,1200,more [2, 40, 85, 188, 53]; tasks 5-9805 median 401; max deps 24027; with clashes 0, max 0; {'waves': 340}; FAILURES {}; 61s

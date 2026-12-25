@@ -1,0 +1,61 @@
+chain|10|9|rust                                  runs 100  median       6.2 ms  p95       7.2 ms  memory median     1.9 max     1.9 MB 
+chain|10|9|lean                                  runs 100  median       6.9 ms  p95       8.1 ms  memory median     3.7 max     3.7 MB 
+chain|10|9|bend                                  runs 100  median       6.3 ms  p95       7.3 ms  memory median     1.7 max     1.7 MB 
+chain|100|99|rust                                runs 100  median       6.5 ms  p95       7.9 ms  memory median     2.4 max     2.4 MB 
+chain|100|99|lean                                runs 100  median       7.0 ms  p95       8.4 ms  memory median     3.8 max     3.8 MB 
+chain|100|99|bend                                runs 100  median       6.7 ms  p95       7.6 ms  memory median     1.7 max     1.7 MB 
+chain|1200|1199|rust                             runs 100  median      29.3 ms  p95      30.6 ms  memory median    21.0 max    21.1 MB 
+chain|1200|1199|lean                             runs 100  median      10.7 ms  p95      11.8 ms  memory median     4.0 max     4.0 MB 
+chain|1200|1199|bend                             runs 100  median      54.3 ms  p95      57.1 ms  memory median     2.3 max     2.3 MB 
+chain|5000|4999|rust                             runs 100  median     393.1 ms  p95     411.9 ms  memory median   238.2 max   241.3 MB 
+chain|5000|4999|lean                             runs 100  median      79.5 ms  p95      83.2 ms  memory median     4.9 max     4.9 MB 
+chain|5000|4999|bend                             runs 100  median     869.2 ms  p95     876.9 ms  memory median     4.7 max     4.7 MB 
+no dependencies|10|0|rust                        runs 100  median       6.2 ms  p95       7.2 ms  memory median     1.9 max     1.9 MB 
+no dependencies|10|0|lean                        runs 100  median       6.9 ms  p95       8.1 ms  memory median     3.7 max     3.7 MB 
+no dependencies|10|0|bend                        runs 100  median       6.3 ms  p95       7.4 ms  memory median     1.7 max     1.7 MB 
+no dependencies|100|0|rust                       runs 100  median       6.4 ms  p95       7.5 ms  memory median     2.2 max     2.2 MB 
+no dependencies|100|0|lean                       runs 100  median       7.0 ms  p95       8.0 ms  memory median     3.7 max     3.7 MB 
+no dependencies|100|0|bend                       runs 100  median       6.5 ms  p95       7.5 ms  memory median     1.7 max     1.7 MB 
+no dependencies|1200|0|rust                      runs 100  median       8.2 ms  p95       9.2 ms  memory median     4.7 max     4.7 MB 
+no dependencies|1200|0|lean                      runs 100  median       7.1 ms  p95       8.1 ms  memory median     4.0 max     4.0 MB 
+no dependencies|1200|0|bend                      runs 100  median      31.3 ms  p95      33.3 ms  memory median     1.9 max     1.9 MB 
+no dependencies|5000|0|rust                      runs 100  median      13.8 ms  p95      15.0 ms  memory median    10.6 max    10.7 MB 
+no dependencies|5000|0|lean                      runs 100  median       7.4 ms  p95       8.5 ms  memory median     4.5 max     4.5 MB 
+no dependencies|5000|0|bend                      runs 100  median     436.4 ms  p95     442.9 ms  memory median     2.8 max     2.8 MB 
+random, some clashes|10|12|rust                  runs 100  median       6.2 ms  p95       7.3 ms  memory median     1.9 max     1.9 MB 
+random, some clashes|10|12|lean                  runs 100  median       7.0 ms  p95       8.1 ms  memory median     3.7 max     3.7 MB 
+random, some clashes|10|12|bend                  runs 100  median       6.3 ms  p95       7.5 ms  memory median     1.7 max     1.7 MB 
+random, some clashes|100|127|rust                runs 100  median       6.6 ms  p95       7.3 ms  memory median     2.2 max     2.3 MB 
+random, some clashes|100|127|lean                runs 100  median       6.9 ms  p95       8.2 ms  memory median     3.8 max     3.8 MB 
+random, some clashes|100|127|bend                runs 100  median       6.5 ms  p95       7.3 ms  memory median     1.7 max     1.7 MB 
+random, some clashes|1200|1753|rust              runs 100  median       9.2 ms  p95      10.3 ms  memory median     5.3 max     5.4 MB 
+random, some clashes|1200|1753|lean              runs 100  median       7.3 ms  p95       8.4 ms  memory median     4.2 max     4.2 MB 
+random, some clashes|1200|1753|bend              runs 100  median      40.8 ms  p95      42.8 ms  memory median     2.6 max     2.6 MB 
+random, some clashes|5000|7533|rust              runs 100  median      21.4 ms  p95      22.3 ms  memory median    14.9 max    18.0 MB 
+random, some clashes|5000|7533|lean              runs 100  median       9.1 ms  p95      10.4 ms  memory median     5.3 max     5.3 MB 
+random, some clashes|5000|7533|bend              runs 100  median     623.0 ms  p95     631.0 ms  memory median     6.6 max     6.6 MB 
+every task clashes|10|0|rust                     runs 100  median       6.3 ms  p95       7.4 ms  memory median     1.9 max     1.9 MB 
+every task clashes|10|0|lean                     runs 100  median       6.8 ms  p95       8.0 ms  memory median     3.7 max     3.7 MB 
+every task clashes|10|0|bend                     runs 100  median       6.4 ms  p95       7.3 ms  memory median     1.7 max     1.7 MB 
+every task clashes|100|0|rust                    runs 100  median       6.6 ms  p95       7.8 ms  memory median     2.7 max     2.7 MB 
+every task clashes|100|0|lean                    runs 100  median       7.8 ms  p95       9.0 ms  memory median     4.5 max     4.5 MB 
+every task clashes|100|0|bend                    runs 100  median      12.6 ms  p95      13.9 ms  memory median     2.8 max     2.8 MB 
+every task clashes|1200|0|rust                   runs 100  median      26.1 ms  p95      27.5 ms  memory median    59.4 max    59.4 MB 
+every task clashes|1200|0|lean                   runs  30  median    2090.3 ms  p95    2133.6 ms  memory median    88.3 max    88.3 MB 
+every task clashes|1200|0|bend                   runs  30  median   12714.2 ms  p95   13402.0 ms  memory median   231.2 max   231.2 MB 
+real workflow|5|4|rust                           runs 100  median       6.3 ms  p95       7.5 ms  memory median     1.9 max     1.9 MB 
+real workflow|5|4|lean                           runs 100  median       7.0 ms  p95       8.0 ms  memory median     3.7 max     3.7 MB 
+real workflow|5|4|bend                           runs 100  median       6.4 ms  p95       7.5 ms  memory median     1.7 max     1.7 MB 
+real workflow|428|1235|rust                      runs 100  median       8.1 ms  p95       9.1 ms  memory median     4.0 max     4.0 MB 
+real workflow|428|1235|lean                      runs 100  median       7.1 ms  p95       8.2 ms  memory median     3.9 max     3.9 MB 
+real workflow|428|1235|bend                      runs 100  median      11.8 ms  p95      12.9 ms  memory median     2.1 max     2.1 MB 
+real workflow|9805|24027|rust                    runs 100  median     125.0 ms  p95     129.8 ms  memory median    93.6 max    93.8 MB 
+real workflow|9805|24027|lean                    runs 100  median      10.1 ms  p95      11.3 ms  memory median     7.3 max     7.3 MB 
+real workflow|9805|24027|bend                    runs  30  median    2978.3 ms  p95    3006.7 ms  memory median    13.1 max    13.1 MB 
+launch|no sandbox                                runs 100  median       1.5 ms  p95       2.0 ms  memory median     1.2 max     1.2 MB 
+launch|sandbox                                   runs 100  median       5.8 ms  p95       6.8 ms  memory median     1.2 max     1.2 MB 
+proofs|lean|from scratch                         runs  20  median    3200.7 ms  p95    3264.2 ms  memory median  1217.3 max  1363.3 MB 
+proofs|lean|after an edit                        runs  20  median    3185.0 ms  p95    3238.5 ms  memory median  1216.2 max  1376.4 MB 
+proofs|bend|from scratch                         runs  20  median     319.8 ms  p95     326.8 ms  memory median   149.5 max   154.5 MB 
+proofs|bend|after an edit                        runs  20  median     320.2 ms  p95     326.5 ms  memory median   149.8 max   154.7 MB 
+kernel|bend|rebuild and check                    runs   3  median   10748.0 ms  p95   10750.4 ms  memory median  1034.7 max  1040.1 MB 

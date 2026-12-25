@@ -1,0 +1,10 @@
+PASS  path rule: clean: 27/27
+PASS  path rule: inside: 29/29
+PASS  path rule: blank: 10/10
+PASS  path rule: our clashes = the worker's, every pair of paths: 990/990
+PASS  round trip: record -> JSON -> record: 3988/3988
+PASS  round trip: record -> numbers -> record: 3988/3988
+PASS  worker refuses bad requests: 80/80
+PASS  worker plans good requests: 4/4
+PASS  output read back: empty, one, 5000 waves, one wave of 5000, mixed: 5/5
+PASS  output has exactly the documented form: 5/5

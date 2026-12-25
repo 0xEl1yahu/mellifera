@@ -1,0 +1,9 @@
+SOME PROOFS FAIL
+Error:
+- message  : a declared constructor (unknown: PROOF.Left)
+Location:
+145 |   match o:
+146>|     case Left{c}:
+    |          ^^^^^^^
+147 |       or_l(C.under(x, y), C.under(y, x), under_always(x, y, c))
+--> /tmp/w/PROOF.bend:146:10

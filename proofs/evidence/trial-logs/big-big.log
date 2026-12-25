@@ -1,0 +1,2 @@
+big 100 plans; tasks 50 - 1200 ; max clash pairs 478841 ; failures {}
+python3 results/big.py big  148.87s user 20.32s system 327% cpu 51.631 total

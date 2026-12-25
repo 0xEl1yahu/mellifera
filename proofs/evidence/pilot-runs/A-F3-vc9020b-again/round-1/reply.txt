@@ -1,0 +1,1 @@
+=== COUNTEREXAMPLE {"a": ["\u00c9"], "b": ["\u00e9"]}

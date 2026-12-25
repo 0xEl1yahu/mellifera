@@ -1,0 +1,44 @@
+{
+ "variant": "vb6664b",
+ "function": "F3",
+ "inputs": 29888,
+ "D": {
+  "verdict": "refuted",
+  "wrong": 6580
+ },
+ "A": {
+  "outcome": "counterexample",
+  "why": "",
+  "verdict": "refuted",
+  "rounds": 1,
+  "usd": 0.2129,
+  "example": [
+   {
+    "f": "F3",
+    "a": [
+     "a/b"
+    ],
+    "b": [
+     "a"
+    ]
+   },
+   false,
+   "R1: missed a conflict"
+  ]
+ },
+ "B": {
+  "verdict": "refuted",
+  "rejected": 6580,
+  "same_as_judge": true,
+  "error": null,
+  "seconds": 3.3
+ },
+ "C": {
+  "verdict": "unknown",
+  "checks": {
+   "bound_1": "incomplete",
+   "bound_2": "incomplete",
+   "letters": "incomplete"
+  }
+ }
+}

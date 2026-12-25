@@ -1,0 +1,50 @@
+{
+ "variant": "vb3a20c",
+ "function": "F2",
+ "inputs": 4898,
+ "D": {
+  "verdict": "refuted",
+  "wrong": 194
+ },
+ "A": {
+  "outcome": "counterexample",
+  "why": "",
+  "verdict": "refuted",
+  "rounds": 1,
+  "usd": 0.1927,
+  "example": [
+   {
+    "f": "F2",
+    "n": 1,
+    "links": [
+     [
+      0,
+      0
+     ]
+    ]
+   },
+   [
+    "order",
+    [
+     0
+    ]
+   ],
+   "R1: accepted a plan with a loop"
+  ]
+ },
+ "B": {
+  "verdict": "refuted",
+  "rejected": 194,
+  "same_as_judge": true,
+  "error": null,
+  "seconds": 1.6
+ },
+ "C": {
+  "verdict": "unknown",
+  "checks": {
+   "bound_1": "incomplete",
+   "bound_2": "incomplete",
+   "bound_3": "incomplete"
+  }
+ }
+}

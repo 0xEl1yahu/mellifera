@@ -1,0 +1,5 @@
+info: downloading https://releases.lean-lang.org/lean4/v4.37.1/lean-4.37.1-darwin_aarch64.tar.zst
+info: installing /Users/elibelilty/Projects/go-harnesstool/.worktrees/toolchains/elan/toolchains/leanprover--lean4---v4.37.1
+
+leanprover/lean4:v4.37.1 installed - Lean (version 4.37.1, arm64-apple-darwin24.6.0, commit 6be762c4573d467cf3159beda61a8e74cc269a36, Release)
+

@@ -1,0 +1,25 @@
+proof.bend: SOME PROOFS FAIL
+Error:
+- expected : {Bool.not(K.meets(w, fs)) == True{} : Bool}
+- observed : {True{} == True{} : Bool}
+Context:
+- fs : List<&2, Nat>
+- w  : List<&2, Nat>
+- h  : {True{} == True{} : Bool}
+Location: fits_meets
+980 |     case Nil{}:
+981>|       not_f(K.meets(w, fs), h)
+    |                             ^
+982 |     case Con{_, _}:
+--> /Users/elibelilty/Projects/go-harnesstool/.worktrees/mut-bend-noclash/proofs/bend/proof.bend:981:29
+examples.bend: SOME PROOFS FAIL
+Error:
+- expected : K.Waves{[[2n, 0n], [1n]]}
+- observed : K.Waves{[[2n], [0n], [1n]]}
+Location: ex_schedule
+67 | def ex_schedule() -> {K.schedule(3n, ab(), [S.Pr{0n, 2n}], [2n, 0n, 1n]) == K.Waves{[[2n], [0n], [1n]]} : K.Out}:
+68>|   {==}
+   |   ^^^^
+69 | 
+Note: the left side of the equality is the expected, the right side is the observed.
+--> /Users/elibelilty/Projects/go-harnesstool/.worktrees/mut-bend-noclash/proofs/bend/examples.bend:68:3

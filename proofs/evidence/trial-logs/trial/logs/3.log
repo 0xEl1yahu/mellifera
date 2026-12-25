@@ -1,0 +1,14 @@
+bend full check: exit 0 | examples.bend: ALL PROOFS CHECK
+lean full check: exit 0 | all proofs checked
+bend-control: ACCEPTED
+lean-spec-false: rejected | CheckProof.lean:50:30: error: Application type mismatch: The argument
+lean-check-emptywave: rejected | CheckProof.lean:129:4: error: unsolved goals
+lean-noclash: rejected | ScheduleProof.lean:93:10: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+lean-nodep: rejected | ScheduleProof.lean:93:10: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+lean-control: ACCEPTED
+bend-nodep: rejected | proof.bend: SOME PROOFS FAIL
+bend-noclash: rejected | proof.bend: SOME PROOFS FAIL
+bend-spec-false: rejected | proof.bend: SOME PROOFS FAIL
+bend-check-emptywave: rejected | proof.bend: SOME PROOFS FAIL
+escape hatches in source (want none):
+end
