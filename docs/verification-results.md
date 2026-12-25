@@ -44,7 +44,7 @@ to trim, so the pilot's rules kept today's behaviour.
 | Check all proofs from scratch | 3.2 s | 0.3 s | 59 s |
 | Proved all six wave rules | Yes | Yes | Yes |
 | Rejected 4 planted bugs | 4 of 4 | 4 of 4 | 4 of 4 |
-| Kept as | `proof/lean`, `840a360` | `proof/bend`, `23fcc7d` | Uncommitted, in its worktree |
+| Kept as | `proof/lean`, `840a360` | `proof/bend`, `23fcc7d` | `proof/rattle` |
 
 Bend's time assumes its kernel is already built; with that, it takes 10.7 s. Rattle was left out of the later trials.
 
@@ -199,6 +199,6 @@ Four versions each, stopped at 10 minutes. None finished, and none found a count
 | Pilot write-up, and changes after the freeze | `proofs/two-layer/RESULTS.md`, `AMENDMENTS.md` |
 | Pilot evidence: verdicts, proofs, spending | `proofs/two-layer/results/` |
 | Pilot plan | `docs/superpowers/plans/2026-12-24-two-layer-verification.md` |
-| Controlled trial, in full | Main checkout, not committed: `reports/Lean and Bend sandboxed trial.md` |
-| Research | Main checkout, not committed: `reports/Rattle Lean and Bend for Mellifera.md` |
+| Controlled trial, in full | `reports/Lean and Bend sandboxed trial.md` |
+| Research | `reports/Rattle Lean and Bend for Mellifera.md` |
 | Raw trial logs | `.worktrees/results/`, not committed |
