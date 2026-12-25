@@ -1,0 +1,103 @@
+//! Reads one question from standard input, and prints the answer of `waves::check` or `waves::schedule`.
+//! Reading and printing are proved safe but not right. The two functions, and that `schedule` only gets what it
+//! requires, are proved.
+
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+
+use std::io::Read;
+
+struct Input {
+    bytes: Vec<u8>,
+    at: usize,
+}
+
+impl Input {
+    /// The next number. A panic on anything else.
+    fn number(&mut self) -> usize {
+        while self.at < self.bytes.len() && self.bytes[self.at].is_ascii_whitespace() {
+            self.at += 1;
+        }
+        assert!(self.at < self.bytes.len(), "a number is missing");
+        let mut n = 0;
+        while self.at < self.bytes.len() && !self.bytes[self.at].is_ascii_whitespace() {
+            let digit = self.bytes[self.at];
+            assert!(digit >= 48 && digit <= 57, "not a number");
+            n = n * 10 + (digit - 48) as usize;
+            self.at += 1;
+        }
+        n
+    }
+
+    fn numbers(&mut self, count: usize) -> Vec<usize> {
+        let mut out = Vec::new();
+        for _ in 0..count {
+            out.push(self.number());
+        }
+        out
+    }
+
+    fn pairs(&mut self, count: usize) -> Vec<(usize, usize)> {
+        let mut out = Vec::new();
+        for _ in 0..count {
+            let a = self.number();
+            let b = self.number();
+            out.push((a, b));
+        }
+        out
+    }
+}
+
+fn print_waves(waves: &Vec<Vec<usize>>) {
+    let mut text = String::new();
+    for w in waves {
+        let mut first = true;
+        for t in w {
+            if !first {
+                text.push(' ');
+            }
+            first = false;
+            text.push_str(&t.to_string());
+        }
+        text.push('\n');
+    }
+    print!("{}", text);
+}
+
+fn main() {
+    let mut bytes = Vec::new();
+    std::io::stdin().read_to_end(&mut bytes).unwrap();
+    let mut input = Input { bytes, at: 0 };
+
+    let question = input.number();
+    let n = input.number();
+    let m = input.number();
+    let c = input.number();
+    if question == 0 {
+        let k = input.number();
+        let edges = input.pairs(m);
+        let clashes = input.pairs(c);
+        let mut plan = Vec::new();
+        for _ in 0..k {
+            let len = input.number();
+            plan.push(input.numbers(len));
+        }
+        if waves::check(n, &edges, &clashes, &plan) {
+            println!("valid");
+        } else {
+            println!("invalid");
+        }
+    } else {
+        let edges = input.pairs(m);
+        let clashes = input.pairs(c);
+        let order = input.numbers(n);
+        if !waves::fits(n, &edges, &clashes, &order) {
+            println!("bad");
+            return;
+        }
+        match waves::schedule(n, &edges, &clashes, &order) {
+            Some(plan) => print_waves(&plan),
+            None => println!("stuck"),
+        }
+    }
+}

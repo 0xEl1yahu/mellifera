@@ -1,0 +1,321 @@
+-- The plan so far is right, stays right with each wave, and is valid at the end. A pass that places nothing leaves a
+-- stuck set.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, length, ltb, not, refl, true, ℕ,
+    ◌&&◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
+from Rattle.waves.specs use
+    Apart, Before, Below, Clash, Fits, NoneEmpty, Once, Ordered, Prompt, Stuck, Valid, tasks, wave
+from Rattle.waves.specs.Model use
+    all_marked, fill, get, hold_clashing, hold_late, in_order, keep_apart, put_all, put_waves, then, unmarked
+from native.List use
+    get_elem?, get_or, get_or-append, get_or-append_right, get_or-eq_default, get_or-replicate, get_or-set-ne, get_or-set_same,
+    length-append, length-replicate, length-set, replicate, set
+from std.List use
+    Mem, Mem-prop, Nodup, Nodup-append, Nodup-cons, Nodup-nil, Perm, append-nil, append_assoc, eq-or-mem_of_mem-cons,
+    flatten, mem-append, mem-append_left, mem-append_right, mem-cons_of_mem, mem-cons_self, mem_of_ne_of_mem,
+    not-mem-nil, perm_ext_iff_of_Nodup
+use std.List.Perm
+use std.Logic.Or
+from native.Bridge use le_prop
+from std.HLevel use ×_prop, ⊥_prop
+from std.Path use ap, subst, subst⁻¹, sym, ◌∙◌
+from Rattle.waves.crate.proofs.Checker use all-marked, once-if-marked
+from Rattle.waves.crate.proofs.Filling use Filling, Late, fills, some-unmarked, unmarked-first
+from Rattle.waves.crate.proofs.Holding use late-free, late-long, late-why
+from Rattle.waves.crate.proofs.Lists use below-task, mem-other, task-below
+from Rattle.waves.crate.proofs.Marks use
+    Placed, at-front, at-last, get-low, nothing, start, unmarked-at-first, where-is
+
+abbrev pub Due : List (ℕ × ℕ) → List (List ℕ) → ℕ → ℕ → Type 0
+Due E W t j = (d : ℕ) → Mem (d, t) E → (a : ℕ) × (a < j) × Mem d (wave W a)
+
+pub record Going (n : ℕ) (E C : List (ℕ × ℕ)) (P : List ℕ) (W : List (List ℕ)) (at : List ℕ) : Type 0 where
+  pub placed : Placed W at
+  pub long : length at ≡ n
+  pub early : (d t : ℕ) → Mem (d, t) E → 0 < get at t → (0 < get at d) × (get at d < get at t)
+  pub apart : Apart C W
+  pub filled : ¬ Mem [] W
+  pub count : length W + unmarked at ≤ n
+  pub prompt : (t j : ℕ) → t < n → j < length W → (get at t ≡ 0) ⊎ (suc j < get at t) → Due E W t j
+      → (x : ℕ) × Mem x (wave W j) × Clash C x t × Before P x t
+
+pub find : (P : List ℕ) (t : ℕ) → Mem t P → (b : ℕ) × (get_elem? P b ≡ Some t)
+find [] t m = absurd (not-mem-nil m)
+find (x ∷ P) t m =
+    elim (same_or_not t x) [
+      | inl same ↦ (0, ap (λ z. Some z) (sym same))
+      | inr differs ↦ let (b, e) = find P t (mem_of_ne_of_mem differs m) in (suc b, e)
+    ]
+
+in-bound : (W : List (List ℕ)) (a : ℕ) {t : ℕ} → Mem t (wave W a) → a < length W
+in-bound W a {t} m =
+    let side : (a < length W) ⊎ (length W ≤ a) = omega in
+    elim side [
+      | inl low ↦ low
+      | inr high ↦ absurd (not-mem-nil (subst (Mem t) (get_or-eq_default W [] high) m))
+    ]
+
+non-empty : (l : List ℕ) → l ≢ [] → 0 < length l
+non-empty [] some = absurd (some refl)
+non-empty (x ∷ l) some = omega
+
+pub going-first : (n : ℕ) (E C : List (ℕ × ℕ)) (P : List ℕ) → Going n E C P [] (replicate n 0)
+going-first n E C P = record {
+  placed = nothing n;
+  long = length-replicate n 0;
+  early = λ d t m some. let none = unmarked-at-first n t in absurd (omega only (some, none));
+  apart = λ a i j mi. absurd (not-mem-nil mi);
+  filled = not-mem-nil;
+  count = let all = unmarked-first n in omega only all;
+  prompt = λ t j low none. absurd omega;
+}
+
+mod _ {n : ℕ} {E C : List (ℕ × ℕ)} {P : List ℕ} {W : List (List ℕ)} {at0 : List ℕ} where
+  pub begin-wave : Going n E C P W at0 → Filling n E C W at0 [] at0 (hold_late E at0 (replicate n 0)) []
+  begin-wave g = record {
+    placed = start W at0 g.placed;
+    long = g.long;
+    long-held = late-long E at0 (replicate n 0) ∙ length-replicate n 0;
+    count = omega only;
+    ready = λ d t m. absurd (not-mem-nil m);
+    apart = λ i j m. absurd (not-mem-nil m);
+    free = λ t low none.
+      ( (late-free E at0 (replicate n 0) t (subst⁻¹ (λ k. t < k) (length-replicate n 0) low) none).1
+      , λ x m. absurd (not-mem-nil m));
+    why = λ t some. elim (late-why E at0 (replicate n 0) t some) [
+      | inl old ↦ let none = unmarked-at-first n t in absurd (omega only (old, none))
+      | inr late ↦ inl late
+    ];
+    waits = λ t b e. absurd (cc only e);
+  }
+
+  mod _ {at held w : List ℕ} (g : Going n E C P W at0) (f : Filling n E C W at0 P at held w) where
+    same-mark : (t : ℕ) → 0 < get at0 t → get at t ≡ get at0 t
+    same-mark t some =
+        let e : get at0 t ≡ suc (get at0 t - 1) = omega only some in
+        f.placed.here (get at0 t - 1) t (at-front W w (get at0 t - 1) (g.placed.back (get at0 t - 1) t e)) ∙ sym e
+
+    old-bound : (t : ℕ) → get at0 t ≤ length W
+    old-bound t =
+        let side : (get at0 t ≡ 0) ⊎ (get at0 t ≡ suc (get at0 t - 1)) = omega in
+        elim side [
+          | inl none ↦ omega only none
+          | inr e ↦ let low = in-bound W (get at0 t - 1) (g.placed.back (get at0 t - 1) t e) in omega only (low, e)
+        ]
+
+    old-mark : (t : ℕ) → 0 < get at t → (0 < get at0 t) ⊎ ((get at t ≡ suc (length W)) × Mem t w)
+    old-mark t some =
+        let e : get at t ≡ suc (get at t - 1) = omega only some in
+        elim (where-is W w (get at t - 1) (f.placed.back (get at t - 1) t e)) [
+          | inl (_, front) ↦ let e0 = g.placed.here (get at t - 1) t front in inl (omega only e0)
+          | inr (last, m) ↦ inr (omega only (e, last), m)
+        ]
+
+    pub next-wave : Perm P (tasks n) → w ≢ [] → Going n E C P (W ++ [ w ]) at
+    next-wave perm some-placed = record {
+      placed = f.placed;
+      long = f.long;
+      early = λ d t m some. elim (old-mark t some) [
+        | inl old ↦
+            let (more, less) = g.early d t m old in
+            let ed = same-mark d more in
+            let et = same-mark t old in
+            (omega only (more, ed), omega only (less, ed, et))
+        | inr (own, mw) ↦
+            let more = f.ready d t mw m in
+            let ed = same-mark d more in
+            let bound = old-bound d in
+            (omega only (more, ed), omega only (bound, ed, own))
+      ];
+      apart = λ a i j mi mj differs clash. elim (where-is W w a mi) [
+        | inl (low, one) ↦ elim (where-is W w a mj) [
+            | inl (_, two) ↦ g.apart a i j one two differs clash
+            | inr (last, _) ↦ absurd (omega only (low, last))
+          ]
+        | inr (last, one) ↦ elim (where-is W w a mj) [
+            | inl (low, _) ↦ absurd (omega only (low, last))
+            | inr (_, two) ↦ f.apart i j one two differs clash
+          ]
+      ];
+      filled = λ m. g.filled (mem-other W (λ e. some-placed (sym e)) m);
+      count =
+        let some : 0 < length w = non-empty w some-placed in
+        let long = length-append W [ w ] in
+        let before = g.count in
+        let now = f.count in
+        omega only (some, long, before, now);
+      prompt = λ t j low before state due.
+        let long = length-append W [ w ] in
+        let side : (j < length W) ⊎ (j ≡ length W) = omega only (before, long) in
+        elim side [
+          | inl early ↦
+              let marks : (get at0 t ≡ 0) ⊎ (0 < get at0 t) = omega in
+              let state0 : (get at0 t ≡ 0) ⊎ (suc j < get at0 t) =
+                elim marks [
+                  | inl none ↦ inl none
+                  | inr some ↦
+                      let e = same-mark t some in
+                      elim state [
+                        | inl gone ↦ absurd (omega only (gone, e, some))
+                        | inr later ↦ inr (omega only (later, e))
+                      ]
+                ] in
+              let due0 : Due E W t j =
+                λ d m.
+                  let (a, less, there) = due d m in
+                  elim (where-is W w a there) [
+                    | inl (_, front) ↦ (a, less, front)
+                    | inr (last, _) ↦ absurd (omega only (last, less, early))
+                  ] in
+              let (x, m, clash, first) = g.prompt t j low early state0 due0 in
+              (x, at-front W w j m, clash, first)
+          | inr last ↦
+              let gone : get at t ≡ 0 =
+                elim state [
+                  | inl none ↦ none
+                  | inr later ↦
+                      let bound = in-bound (W ++ [ w ]) (get at t - 1) (f.placed.back (get at t - 1) t (omega only later)) in
+                      absurd (omega only (later, last, bound, long))
+                ] in
+              let (b, e) = find P t ((Perm.mem_iff perm).1 (task-below n low)) in
+              elim (f.waits t b e gone) [
+                | inl (d, m, none) ↦
+                    let (a, less, there) = due d m in
+                    elim (where-is W w a there) [
+                      | inl (_, front) ↦ let e' = g.placed.here a d front in absurd (omega only (e', none))
+                      | inr (last', _) ↦ absurd (omega only (last', less, last))
+                    ]
+                | inr (x, m, clash, first) ↦
+                    (x, subst⁻¹ (λ k. Mem x (wave (W ++ [ w ]) k)) last (at-last W w m), clash, first)
+              ]
+        ];
+    }
+
+-- ---- T4 and T6
+
+pub finished : {n : ℕ} {E C : List (ℕ × ℕ)} {P : List ℕ} {W : List (List ℕ)} {at : List ℕ}
+    → Fits n E C P → Going n E C P W at → all_marked at ≡ true → Valid n E C W
+finished {n} {E} {C} {P} {W} {at} (_, below, _) g full =
+    ( once-if-marked n W at g.placed g.long full
+    , λ d t m.
+        let some = all-marked at full t (subst⁻¹ (λ k. t < k) g.long (below d t m).1) in
+        let (more, less) = g.early d t m some in
+        ( get at d - 1, get at t - 1, omega only (more, less), g.placed.back (get at d - 1) d (omega only more)
+        , g.placed.back (get at t - 1) t (omega only some))
+    , g.apart
+    , g.filled)
+
+pub no-waiting : {n : ℕ} {E C : List (ℕ × ℕ)} {P : List ℕ} {W : List (List ℕ)} {at : List ℕ}
+    → Going n E C P W at → Prompt E C P W
+no-waiting {W} {at} g t j k less m due =
+    let e = g.placed.here k t m in
+    let low = subst (λ z. t < z) g.long (get-low at t (omega only e)) in
+    let bound = in-bound W k m in
+    g.prompt t j low (omega only (less, bound)) (inr (omega only (e, less))) due
+
+-- ---- T5
+
+-- The tasks below n that aren't placed.
+abbrev pub left : ℕ → List ℕ → List ℕ
+left zero at = []
+left (suc n) at = cond (eqb (get at n) 0) (left n at ++ [ n ]) (left n at)
+
+left-cases : (n : ℕ) (at : List ℕ)
+    → ((get at n ≡ 0) × (left (suc n) at ≡ left n at ++ [ n ])) ⊎ ((0 < get at n) × (left (suc n) at ≡ left n at))
+left-cases n at =
+    let side : (get at n ≡ 0) ⊎ (0 < get at n) = omega in
+    elim side [
+      | inl none ↦ inl (none, ap (λ b. cond b (left n at ++ [ n ]) (left n at)) (is-zero none))
+      | inr some ↦ inr (some, ap (λ b. cond b (left n at ++ [ n ]) (left n at)) (is-some some))
+    ]
+  where
+    is-zero : get at n ≡ 0 → eqb (get at n) 0 ≡ true
+    is-zero none = grind only (none)
+    is-some : 0 < get at n → eqb (get at n) 0 ≡ false
+    is-some some = grind only (some)
+
+is-left : (n : ℕ) (at : List ℕ) (t : ℕ) → t < n → get at t ≡ 0 → Mem t (left n at)
+is-left zero at t low none = absurd omega
+is-left (suc n) at t low none =
+    elim (left-cases n at) [
+      | inl (_, is) ↦ subst⁻¹ (Mem t) is
+          (elim (same_or_not t n) [
+            | inl same ↦ subst⁻¹ (λ z. Mem z (left n at ++ [ n ])) same (mem-append_right (left n at) mem-cons_self)
+            | inr differs ↦ mem-append_left [ n ] (is-left n at t (omega only (low, differs)) none)
+          ])
+      | inr (some, is) ↦ subst⁻¹ (Mem t) is
+          (elim (same_or_not t n) [
+            | inl same ↦ let none' = sym (ap (get at) same) ∙ none in absurd (omega only (some, none'))
+            | inr differs ↦ is-left n at t (omega only (low, differs)) none
+          ])
+    ]
+
+of-left : (n : ℕ) (at : List ℕ) (t : ℕ) → Mem t (left n at) → (t < n) × (get at t ≡ 0)
+of-left zero at t m = absurd (not-mem-nil m)
+of-left (suc n) at t m =
+    elim (left-cases n at) [
+      | inl (none, is) ↦ elim (same_or_not t n) [
+          | inl same ↦ (omega only same, ap (get at) same ∙ none)
+          | inr differs ↦
+              let (low, none') = of-left n at t (mem-other (left n at) differs (subst (Mem t) is m)) in
+              (omega only low, none')
+        ]
+      | inr (_, is) ↦
+          let (low, none') = of-left n at t (subst (Mem t) is m) in (omega only low, none')
+    ]
+
+pub is-stuck : {n : ℕ} {E C : List (ℕ × ℕ)} {P : List ℕ} {W : List (List ℕ)} {at0 at held : List ℕ}
+    → Fits n E C P → Going n E C P W at0 → Filling n E C W at0 P at held [] → all_marked at0 ≡ false
+    → (S : List ℕ) × Stuck n E S
+is-stuck {n} {E} {C} {P} {W} {at0} {at} (perm, below, _) g f some-left =
+    (left n at0,
+    ( (λ e.
+        let (t, low, none) = some-unmarked at0 some-left in
+        not-mem-nil (subst (Mem t) e (is-left n at0 t (subst (λ k. t < k) g.long low) none)))
+    , (λ t m. (of-left n at0 t m).0)
+    , λ t m.
+        let (low, none) = of-left n at0 t m in
+        let (b, e) = find P t ((Perm.mem_iff perm).1 (task-below n low)) in
+        elim (f.waits t b e (still t none)) [
+          | inl (d, dep, gone) ↦ (d, dep, is-left n at0 d (below d t dep).0 gone)
+          | inr (_, m', _, _) ↦ absurd (not-mem-nil m')
+        ]))
+  where
+    still : (t : ℕ) → get at0 t ≡ 0 → get at t ≡ 0
+    still t none =
+        let side : (get at t ≡ 0) ⊎ (0 < get at t) = omega in
+        elim side [
+          | inl same ↦ same
+          | inr some ↦ elim (old-mark g f t some) [
+              | inl old ↦ absurd (omega only (old, none))
+              | inr (_, m) ↦ absurd (not-mem-nil m)
+            ]
+        ]
+
+-- ---- One round of the loop, from what the code knows
+
+pub filling : {n : ℕ} {E C : List (ℕ × ℕ)} {P : List ℕ} {W : List (List ℕ)} {at0 held0 held after w : List ℕ} {s s' : ℕ}
+    → Fits n E C P → Going n E C P W at0 → s ≡ length W → s' ≡ s + 1
+    → held0 ≡ replicate n 0 → held ≡ hold_late E at0 held0
+    → fill P C s' at0 held [] ≡ (after, w)
+    → (held' : List ℕ) × Filling n E C W at0 P after held' w
+filling {n} {E} {C} {P} {W} {at0} (perm, _, _) g numbered next first late e =
+    let mark : suc (length W) ≡ _ = omega only (numbered, next) in
+    let marks = late ∙ ap (hold_late E at0) first in
+    fills P (begin-wave g) (λ t m. below-task n ((Perm.mem_iff perm).0 m))
+      (ap (λ (z : ℕ × List ℕ). fill P C z.0 at0 z.1 []) (λ i. (mark i, sym marks i)) ∙ e)
+
+pub fewer : {n : ℕ} {E C : List (ℕ × ℕ)} {P : List ℕ} {W : List (List ℕ)} {at0 at held w : List ℕ}
+    → Filling n E C W at0 P at held w → w ≢ [] → unmarked at < unmarked at0
+fewer {w} f some =
+    let count = f.count in
+    let one = non-empty w some in
+    omega only (count, one)
+
+pub nothing-due : {n : ℕ} {E C : List (ℕ × ℕ)} {P : List ℕ} {W : List (List ℕ)} {at0 at held w : List ℕ}
+    → Fits n E C P → Going n E C P W at0 → Filling n E C W at0 P at held w → w ≡ [] → all_marked at0 ≡ false
+    → (S : List ℕ) × Stuck n E S
+nothing-due {n} {E} {C} {P} {W} {at0} {at} {held} fits g f none =
+    is-stuck fits g (subst (Filling n E C W at0 P at held) none f)

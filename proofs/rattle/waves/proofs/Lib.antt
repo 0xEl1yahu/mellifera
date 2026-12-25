@@ -1,0 +1,168 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Checker
+pub mod Filling
+pub mod Fitting
+pub mod Holding
+pub mod Lists
+pub mod Marks
+pub mod Scheduler
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use List, None, Some, [], cond, false, inl, inr, refl, length, true, ℕ, ◌∷◌, ◌≡◌, ◌≢◌
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.waves.crate.needs use
+    check-returns-clause-complete-goal, check-returns-clause-sound-goal,
+    check-returns-then-not-all_marked-clause-complete-goal, check-returns-then-not-in_order-clause-complete-goal,
+    check-returns-then-not-put_waves-clause-complete-goal,
+    fits-returns-clause-complete-goal, fits-returns-clause-sound-goal,
+    fits-returns-then-not-all_marked-clause-complete-goal, fits-returns-then-not-pairs_below-clause-complete-goal,
+    fits-returns-then-not-put_all-clause-complete-goal,
+    put-returns-goal, schedule-loop-at-init-goal, schedule-loop-at-preserved-goal, schedule-loop-at-smaller-goal,
+    schedule-returns-clause-prompt-goal, schedule-returns-clause-right-goal,
+    schedule-returns-then-len-eq0-clause-honest-goal
+from Rattle.waves.crate.proofs.Checker use complete, puts, sound
+from Rattle.waves.crate.proofs.Fitting use fits-if, fits-marks, fits-puts
+from Rattle.waves.crate.proofs.Scheduler use
+    Going, fewer, filling, finished, going-first,  next-wave, no-waiting, nothing-due
+from Rattle.waves.specs.Model use put_all, put_waves
+from native.List use length-append, replicate, set_of_length-le
+from Rattle.core.specs.Lemmas.Unsafe.Elements use is_nil
+from Rattle.waves.specs use Prompt, Valid
+from std.Path use ap, subst, subst⁻¹, sym, ◌∙◌
+
+pub ruleset default_tactic = (with_elements)
+
+-- ---- check: T1 is `sound` and T2 is `complete`
+
+pub check-returns-then-not-put_waves-clause-complete {𝓁} : check-returns-then-not-put_waves-clause-complete-goal {𝓁}
+check-returns-then-not-put_waves-clause-complete known valid =
+    let refused : put_waves known.args.waves.now 0 (replicate known.args.n 0) ≡ None =
+      grind_qf only (known.put_waves.ensures.value, known.vec!from_zero-at.ensures.elements, known.if-not-put_waves.is) in
+    absurd (puts _ _ _ _ valid refused)
+
+pub check-returns-then-not-all_marked-clause-complete {𝓁} : check-returns-then-not-all_marked-clause-complete-goal {𝓁}
+check-returns-then-not-all_marked-clause-complete known valid =
+    let put : put_waves known.args.waves.now 0 (replicate known.args.n 0) ≡ Some known.borrow-put_waves.new =
+      grind_qf only (known.put_waves.ensures.value, known.vec!from_zero-at.ensures.elements, known.if-not-put_waves.is) in
+    sym known.if-not-all_marked.is ∙ known.all_marked.ensures.value ∙ (complete _ _ _ _ _ valid put).0
+
+pub check-returns-then-not-in_order-clause-complete {𝓁} : check-returns-then-not-in_order-clause-complete-goal {𝓁}
+check-returns-then-not-in_order-clause-complete known valid =
+    let put : put_waves known.args.waves.now 0 (replicate known.args.n 0) ≡ Some known.borrow-put_waves.new =
+      grind_qf only (known.put_waves.ensures.value, known.vec!from_zero-at.ensures.elements, known.if-not-put_waves.is) in
+    sym known.if-not-in_order.is ∙ known.in_order.ensures.value ∙ (complete _ _ _ _ _ valid put).1
+
+pub check-returns-clause-sound {𝓁} : check-returns-clause-sound-goal {𝓁}
+check-returns-clause-sound known said =
+    let put : put_waves known.args.waves.now 0 (replicate known.args.n 0) ≡ Some known.borrow-put_waves.new =
+      grind_qf only (known.put_waves.ensures.value, known.vec!from_zero-at.ensures.elements, known.if-not-put_waves.is) in
+    sound _ _ _ _ _ put (sym known.all_marked.ensures.value ∙ known.if-not-all_marked.is)
+      (sym known.in_order.ensures.value ∙ known.if-not-in_order.is) (sym known.keep_apart.ensures.value ∙ said)
+
+pub check-returns-clause-complete {𝓁} : check-returns-clause-complete-goal {𝓁}
+check-returns-clause-complete known valid =
+    let put : put_waves known.args.waves.now 0 (replicate known.args.n 0) ≡ Some known.borrow-put_waves.new =
+      grind_qf only (known.put_waves.ensures.value, known.vec!from_zero-at.ensures.elements, known.if-not-put_waves.is) in
+    known.keep_apart.ensures.value ∙ (complete _ _ _ _ _ valid put).2
+
+-- ---- schedule
+
+pub put-returns {𝓁} : put-returns-goal {𝓁}
+put-returns known = elim known.if-i-len.branch [
+  | inl way ↦ grind_qf
+  | inr way ↦ way.end-xs ∙ sym (set_of_length-le known.args.xs.old known.args.i known.args.v (omega (way.if-i-len.is, known.len.ensures.value)))
+]
+
+pub schedule-loop-at-init {𝓁} : schedule-loop-at-init-goal {𝓁}
+schedule-loop-at-init known =
+    let args = known.args in
+    let start = going-first args.n args.edges.now args.clashes.now args.order.now in
+    ( subst⁻¹ (λ (z : List (List ℕ) × List ℕ). Going args.n args.edges.now args.clashes.now args.order.now z.0 z.1)
+        (λ i. (known.new-waves.ensures.value i, known.vec!from_zero-at.ensures.elements i)) start
+    , sym (ap length known.new-waves.ensures.value))
+
+-- T4 is `finished`
+pub schedule-returns-clause-right {𝓁} : schedule-returns-clause-right-goal {𝓁}
+schedule-returns-clause-right known W e =
+    let same : known.loop-at.waves ≡ W = cc only e in
+    subst (Valid known.args.n known.args.edges.now known.args.clashes.now) same
+      (finished known.requires known.loop-at.invariant.0 (sym known.all_marked.ensures.value ∙ known.loop-at-test.is))
+
+-- T6 is `no-waiting`
+pub schedule-returns-clause-prompt {𝓁} : schedule-returns-clause-prompt-goal {𝓁}
+schedule-returns-clause-prompt known W e =
+    let same : known.loop-at.waves ≡ W = cc only e in
+    subst (Prompt known.args.edges.now known.args.clashes.now known.args.order.now) same
+      (no-waiting known.loop-at.invariant.0)
+
+-- T5 is `nothing-due`
+pub schedule-returns-then-len-eq0-clause-honest {𝓁} : schedule-returns-then-len-eq0-clause-honest-goal {𝓁}
+schedule-returns-then-len-eq0-clause-honest known _ =
+    let g = known.loop-at.invariant in
+    let (held, f) =
+      filling known.requires g.0 g.1 known.s.is known.vec!from_zero-held.ensures.elements known.hold_late.ensures.value
+        known.fill-w.ensures.value in
+    let none : known.fill-w.result ≡ [] = is_nil _ (sym known.len.ensures.value ∙ known.if-len-eq0.is) in
+    nothing-due known.requires g.0 f none
+      (sym known.all_marked.ensures.value ∙ known.loop-at-test.is)
+
+pub schedule-loop-at-preserved {𝓁} : schedule-loop-at-preserved-goal {𝓁}
+schedule-loop-at-preserved known =
+    let args = known.args in
+    let g = known.loop-at.invariant in
+    let (held, f) =
+      filling known.requires g.0 g.1 known.s.is known.vec!from_zero-held.ensures.elements known.hold_late.ensures.value
+        known.fill-w.ensures.value in
+    let some : known.fill-w.result ≢ [] = λ e. known.if-len-eq0.is (known.len.ensures.value ∙ ap length e) in
+    let pushed = known.push.ensures.value in
+    ( subst⁻¹ (λ W. Going args.n args.edges.now args.clashes.now args.order.now W known.borrow-fill.new) pushed
+        (next-wave g.0 f known.requires.0 some)
+    , let long = ap length pushed ∙ length-append known.loop-at.waves [ known.fill-w.result ] in
+      let numbered = g.1 in
+      let next = known.s.is in
+      omega only (long, numbered, next))
+
+-- T3: each round leaves fewer tasks
+pub schedule-loop-at-smaller {𝓁} : schedule-loop-at-smaller-goal {𝓁}
+schedule-loop-at-smaller known =
+    let g = known.loop-at.invariant in
+    let (held, f) =
+      filling known.requires g.0 g.1 known.s.is known.vec!from_zero-held.ensures.elements known.hold_late.ensures.value
+        known.fill-w.ensures.value in
+    fewer f λ e. known.if-len-eq0.is (known.len.ensures.value ∙ ap length e)
+
+-- ---- fits
+
+pub fits-returns-then-not-put_all-clause-complete {𝓁} : fits-returns-then-not-put_all-clause-complete-goal {𝓁}
+fits-returns-then-not-put_all-clause-complete known given =
+    let refused : put_all known.args.order.now 1 (replicate known.args.n 0) ≡ None =
+      grind_qf only (known.put_all.ensures.value, known.vec!from_zero-at.ensures.elements, known.if-not-put_all.is) in
+    absurd (fits-puts given refused)
+
+pub fits-returns-then-not-all_marked-clause-complete {𝓁} : fits-returns-then-not-all_marked-clause-complete-goal {𝓁}
+fits-returns-then-not-all_marked-clause-complete known given =
+    let put : put_all known.args.order.now 1 (replicate known.args.n 0) ≡ Some known.borrow-put_all.new =
+      grind_qf only (known.put_all.ensures.value, known.vec!from_zero-at.ensures.elements, known.if-not-put_all.is) in
+    sym known.if-not-all_marked.is ∙ known.all_marked.ensures.value ∙ (fits-marks given put).0
+
+pub fits-returns-then-not-pairs_below-clause-complete {𝓁} : fits-returns-then-not-pairs_below-clause-complete-goal {𝓁}
+fits-returns-then-not-pairs_below-clause-complete known given =
+    let put : put_all known.args.order.now 1 (replicate known.args.n 0) ≡ Some known.borrow-put_all.new =
+      grind_qf only (known.put_all.ensures.value, known.vec!from_zero-at.ensures.elements, known.if-not-put_all.is) in
+    sym known.if-not-pairs_below.is ∙ known.pairs_below.ensures.value ∙ (fits-marks given put).1
+
+pub fits-returns-clause-complete {𝓁} : fits-returns-clause-complete-goal {𝓁}
+fits-returns-clause-complete known given =
+    let put : put_all known.args.order.now 1 (replicate known.args.n 0) ≡ Some known.borrow-put_all.new =
+      grind_qf only (known.put_all.ensures.value, known.vec!from_zero-at.ensures.elements, known.if-not-put_all.is) in
+    known.pairs_below-2.ensures.value ∙ (fits-marks given put).2
+
+pub fits-returns-clause-sound {𝓁} : fits-returns-clause-sound-goal {𝓁}
+fits-returns-clause-sound known given =
+    let put : put_all known.args.order.now 1 (replicate known.args.n 0) ≡ Some known.borrow-put_all.new =
+      grind_qf only (known.put_all.ensures.value, known.vec!from_zero-at.ensures.elements, known.if-not-put_all.is) in
+    fits-if put (sym known.all_marked.ensures.value ∙ known.if-not-all_marked.is)
+      (sym known.pairs_below.ensures.value ∙ known.if-not-pairs_below.is)
+      (sym known.pairs_below-2.ensures.value ∙ given)

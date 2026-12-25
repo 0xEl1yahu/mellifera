@@ -1,0 +1,142 @@
+-- The mark list agrees with the waves so far, and each new mark keeps it so.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, length, ltb, not, refl, true, ℕ,
+    ◌&&◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
+from Rattle.waves.specs use
+    Apart, Below, Clash, Fits, NoneEmpty, Once, Ordered, Stuck, Valid, tasks, wave
+from Rattle.waves.specs.Model use
+    all_marked, get, in_order, keep_apart, put_all, put_waves, then
+from native.List use
+    get_or, get_or-append, get_or-append_right, get_or-eq_default, get_or-replicate, get_or-set-ne, get_or-set_same,
+    length-append, length-replicate, length-set, replicate, set
+from std.List use
+    Mem, Mem-prop, Nodup, Nodup-append, Nodup-cons, Nodup-nil, Perm, append-nil, append_assoc, eq-or-mem_of_mem-cons,
+    flatten, mem-append, mem-append_left, mem-append_right, mem-cons_of_mem, mem-cons_self, mem_of_ne_of_mem,
+    not-mem-nil, perm_ext_iff_of_Nodup
+use std.List.Perm
+use std.Logic.Or
+from std.HLevel use ⊥_prop
+from std.Path use ap, subst, subst⁻¹, sym, ◌∙◌
+from Rattle.waves.crate.proofs.Lists use
+    flatten-snoc, in-flatten, mem-last, mem-other, nodup-snoc, not-in-append, not-in-flatten, wave-front, wave-last,
+    wave-past
+
+-- No task is in the waves twice, and `at` has a + 1 for the tasks of wave a, and 0 for the others.
+pub record Placed (W : List (List ℕ)) (at : List ℕ) : Type 0 where
+  pub once : Nodup (flatten W)
+  pub here : (a t : ℕ) → Mem t (wave W a) → get at t ≡ suc a
+  pub back : (a t : ℕ) → get at t ≡ suc a → Mem t (wave W a)
+
+pub get-same : (at : List ℕ) (t s : ℕ) → t < length at → get (set at t s) t ≡ s
+get-same at t s low = get_or-set_same at t s 0 low
+
+pub get-other : (at : List ℕ) (t s x : ℕ) → x ≢ t → get (set at t s) x ≡ get at x
+get-other at t s x differs = get_or-set-ne at t x s 0 λ e. differs (sym e)
+
+pub get-low : (at : List ℕ) (t : ℕ) → 0 < get at t → t < length at
+get-low at t some =
+    let side : (t < length at) ⊎ (length at ≤ t) = omega in
+    elim side [
+      | inl low ↦ low
+      | inr high ↦ let gone = get_or-eq_default at 0 high in absurd (omega only (gone, some))
+    ]
+
+-- Where a task of W ++ [ w ] is.
+pub at-last : (W : List (List ℕ)) (w : List ℕ) {t : ℕ} → Mem t w → Mem t (wave (W ++ [ w ]) (length W))
+at-last W w {t} m = subst⁻¹ (Mem t) (wave-last W w) m
+
+pub at-front : (W : List (List ℕ)) (w : List ℕ) (a : ℕ) {t : ℕ} → Mem t (wave W a) → Mem t (wave (W ++ [ w ]) a)
+at-front W w a {t} m =
+    let side : (a < length W) ⊎ (length W ≤ a) = omega in
+    elim side [
+      | inl low ↦ subst⁻¹ (Mem t) (wave-front W [ w ] a low) m
+      | inr high ↦ absurd (not-mem-nil (subst (Mem t) (get_or-eq_default W [] high) m))
+    ]
+
+pub where-is : (W : List (List ℕ)) (w : List ℕ) (a : ℕ) {t : ℕ}
+    → Mem t (wave (W ++ [ w ]) a) → ((a < length W) × Mem t (wave W a)) ⊎ ((a ≡ length W) × Mem t w)
+where-is W w a {t} m =
+    let side : (a < length W) ⊎ (a ≡ length W) ⊎ (length W < a) = omega in
+    elim side [
+      | inl low ↦ inl (low, subst (Mem t) (wave-front W [ w ] a low) m)
+      | inr (inl last) ↦
+          inr (last, subst (Mem t) (ap (wave (W ++ [ w ])) last ∙ wave-last W w) m)
+      | inr (inr high) ↦ absurd (not-mem-nil (subst (Mem t) (wave-past W w a high) m))
+    ]
+
+-- A new wave starts empty.
+pub start : (W : List (List ℕ)) (at : List ℕ) → Placed W at → Placed (W ++ [ [] ]) at
+start W at placed = record {
+  once = subst⁻¹ Nodup (flatten-snoc W [] ∙ append-nil (flatten W)) placed.once;
+  here = λ a t m. elim (where-is W [] a m) [
+    | inl (_, front) ↦ placed.here a t front
+    | inr (_, none) ↦ absurd (not-mem-nil none)
+  ];
+  back = λ a t e. at-front W [] a (placed.back a t e);
+}
+
+-- What isn't marked is in no wave.
+pub unmarked : (W : List (List ℕ)) (at : List ℕ) (t : ℕ) → Placed W at → get at t ≡ 0 → ¬ Mem t (flatten W)
+unmarked W at t placed none =
+    not-in-flatten W λ a m. let e = placed.here a t m in absurd (omega only (e, none))
+
+-- What is marked is in a wave.
+pub marked : (W : List (List ℕ)) (at : List ℕ) (t : ℕ) → Placed W at → 0 < get at t → Mem t (flatten W)
+marked W at t placed some = in-flatten W (get at t - 1) (placed.back (get at t - 1) t omega)
+
+-- One more task goes into the last wave.
+pub place : (W : List (List ℕ)) (w at : List ℕ) (t : ℕ) → Placed (W ++ [ w ]) at → t < length at → get at t ≡ 0
+    → Placed (W ++ [ w ++ [ t ] ]) (set at t (suc (length W)))
+place W w at t placed low none = record {
+  once =
+    subst⁻¹ Nodup (flatten-snoc W (w ++ [ t ]) ∙ sym (append_assoc (flatten W) w [ t ]))
+      (nodup-snoc (flatten W ++ w) t (subst Nodup (flatten-snoc W w) placed.once)
+        (subst (λ l. ¬ Mem t l) (flatten-snoc W w) (unmarked (W ++ [ w ]) at t placed none)));
+  here = λ a x m. elim (same_or_not x t) [
+    | inl same ↦ elim (where-is W (w ++ [ t ]) a m) [
+        | inl (_, front) ↦
+            let e = placed.here a x (at-front W w a front) in
+            let e' = ap (get at) same in
+            absurd (omega only (e, e', none))
+        | inr (last, _) ↦ ap (get (set at t (suc (length W)))) same ∙ get-same at t (suc (length W)) low ∙ ap suc (sym last)
+      ]
+    | inr differs ↦
+        get-other at t (suc (length W)) x differs
+        ∙ elim (where-is W (w ++ [ t ]) a m) [
+            | inl (_, front) ↦ placed.here a x (at-front W w a front)
+            | inr (last, there) ↦
+                placed.here a x (subst⁻¹ (λ b. Mem x (wave (W ++ [ w ]) b)) last (at-last W w (mem-other w differs there)))
+          ]
+  ];
+  back = λ a x e. elim (same_or_not x t) [
+    | inl same ↦
+        let own = ap (get (set at t (suc (length W)))) same ∙ get-same at t (suc (length W)) low in
+        let last : a ≡ length W = omega only (e, own) in
+        subst⁻¹ (λ (z : ℕ × ℕ). Mem z.0 (wave (W ++ [ w ++ [ t ] ]) z.1)) (λ i. (same i, last i))
+          (at-last W (w ++ [ t ]) (mem-last w t))
+    | inr differs ↦
+        elim (where-is W w a (placed.back a x (sym (get-other at t (suc (length W)) x differs) ∙ e))) [
+          | inl (_, front) ↦ at-front W (w ++ [ t ]) a front
+          | inr (last, there) ↦
+              subst⁻¹ (λ b. Mem x (wave (W ++ [ w ++ [ t ] ]) b)) last (at-last W (w ++ [ t ]) (mem-append_left [ t ] there))
+        ]
+  ];
+}
+
+pub unmarked-at-first : (n t : ℕ) → get (replicate n 0) t ≡ 0
+unmarked-at-first n t =
+    let side : (t < n) ⊎ (n ≤ t) = omega in
+    elim side [
+      | inl low ↦ get_or-replicate 0 0 n low
+      | inr high ↦ get_or-eq_default (replicate n 0) 0 (omega (length-replicate {A = ℕ} n 0))
+    ]
+
+pub nothing : (n : ℕ) → Placed [] (replicate n 0)
+unfolding flatten
+nothing n = record {
+  once = Nodup-nil;
+  here = λ a t m. absurd (not-mem-nil m);
+  back = λ a t e. let e' = unmarked-at-first n t in absurd (omega only (e, e'));
+}
