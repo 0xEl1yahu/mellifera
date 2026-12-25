@@ -1,0 +1,188 @@
+-- One pass over the tasks fills one wave well.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, length, ltb, not, refl, true, ℕ,
+    ◌&&◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
+from Rattle.waves.specs use
+    Apart, Before, Below, Clash, Fits, NoneEmpty, Once, Ordered, Stuck, Valid, tasks, wave
+from Rattle.waves.specs.Model use
+    all_marked, fill, get, hold_clashing, hold_late, in_order, keep_apart, put_all, put_waves, then, unmarked
+from native.List use
+    get_elem?, get_or, get_or-append, get_or-append_right, get_or-eq_default, get_or-replicate, get_or-set-ne, get_or-set_same,
+    length-append, length-replicate, length-set, replicate, set
+from std.List use
+    Mem, Mem-prop, Nodup, Nodup-append, Nodup-cons, Nodup-nil, Perm, append-nil, append_assoc, eq-or-mem_of_mem-cons,
+    flatten, mem-append, mem-append_left, mem-append_right, mem-cons_of_mem, mem-cons_self, mem_of_ne_of_mem,
+    not-mem-nil, perm_ext_iff_of_Nodup
+use std.List.Perm
+use std.Logic.Or
+from native.Bridge use le_prop
+from std.HLevel use ×_prop, ⊥_prop
+from std.Path use ap, subst, subst⁻¹, sym, ◌∙◌
+from Rattle.waves.crate.proofs.Marks use get-other, get-same
+
+-- ---- Holding
+
+-- What it means that an entry is written with 1.
+written : (held : List ℕ) (j y : ℕ) → 0 < get (set held j 1) y → (y ≡ j) ⊎ (0 < get held y)
+written held j y some =
+    elim (same_or_not y j) [
+      | inl same ↦ inl same
+      | inr differs ↦ inr (subst (λ n. 0 < n) (get-other held j 1 y differs) some)
+    ]
+
+unwritten : (held : List ℕ) (j y : ℕ) → y < length held → get (set held j 1) y ≡ 0
+    → (y ≢ j) × (get held y ≡ 0)
+unwritten held j y low none =
+    elim (same_or_not y j) [
+      | inl same ↦
+          let own = get-same held j 1 (subst (λ n. n < length held) same low) in
+          let moved = ap (get (set held j 1)) same in
+          absurd (omega only (own, moved, none))
+      | inr differs ↦ (differs, sym (get-other held j 1 y differs) ∙ none)
+    ]
+
+late-cases : (at : List ℕ) (e : ℕ × ℕ) (held : List ℕ)
+    → ((get at e.0 ≡ 0) × (cond (eqb (get at e.0) 0) (set held e.1 1) held ≡ set held e.1 1))
+      ⊎ ((0 < get at e.0) × (cond (eqb (get at e.0) 0) (set held e.1 1) held ≡ held))
+late-cases at e held =
+    let side : (get at e.0 ≡ 0) ⊎ (0 < get at e.0) = omega in
+    elim side [
+      | inl none ↦ inl (none, grind only (none))
+      | inr some ↦ inr (some, grind only (some))
+    ]
+
+pub late-long : (E : List (ℕ × ℕ)) (at held : List ℕ) → length (hold_late E at held) ≡ length held
+late-long [] at held = refl
+late-long (e ∷ E) at held =
+    late-long E at (cond (eqb (get at e.0) 0) (set held e.1 1) held)
+    ∙ elim (late-cases at e held) [
+        | inl (_, is) ↦ ap length is ∙ length-set held e.1 1
+        | inr (_, is) ↦ ap length is
+      ]
+
+pub late-why : (E : List (ℕ × ℕ)) (at held : List ℕ) (y : ℕ) → 0 < get (hold_late E at held) y
+    → (0 < get held y) ⊎ ((d : ℕ) × Mem (d, y) E × (get at d ≡ 0))
+late-why [] at held y some = inl some
+late-why (e ∷ E) at held y some =
+    elim (late-why E at (cond (eqb (get at e.0) 0) (set held e.1 1) held) y some) [
+      | inr (d, m, none) ↦ inr (d, mem-cons_of_mem e m, none)
+      | inl before ↦ elim (late-cases at e held) [
+          | inl (none, is) ↦ elim (written held e.1 y (subst (λ l. 0 < get l y) is before)) [
+              | inl same ↦ inr (e.0, subst⁻¹ (λ z. Mem (e.0, z) (e ∷ E)) same mem-cons_self, none)
+              | inr old ↦ inl old
+            ]
+          | inr (_, is) ↦ inl (subst (λ l. 0 < get l y) is before)
+        ]
+    ]
+
+pub late-free : (E : List (ℕ × ℕ)) (at held : List ℕ) (y : ℕ) → y < length held → get (hold_late E at held) y ≡ 0
+    → (get held y ≡ 0) × ((d : ℕ) → Mem (d, y) E → 0 < get at d)
+late-free [] at held y low none = (none, λ d m. absurd (not-mem-nil m))
+late-free (e ∷ E) at held y low none =
+    elim (late-cases at e held) [
+      | inl (gone, is) ↦
+          let low' = subst⁻¹ (λ l. y < length l) is (subst⁻¹ (λ n. y < n) (length-set held e.1 1) low) in
+          let (own, rest) = late-free E at _ y low' none in
+          let (differs, old) = unwritten held e.1 y low (subst (λ l. get l y ≡ 0) is own) in
+          (old, λ d m. rest d (mem_of_ne_of_mem (λ same. differs (ap (λ (z : ℕ × ℕ). z.1) same)) m))
+      | inr (some, is) ↦
+          let (own, rest) = late-free E at _ y (subst⁻¹ (λ l. y < length l) is low) none in
+          (subst (λ l. get l y ≡ 0) is own, λ d m.
+            Or.elim le_prop (eq-or-mem_of_mem-cons m)
+              (λ same. subst⁻¹ (λ (z : ℕ × ℕ). 0 < get at z.0) same some) λ m'. rest d m')
+    ]
+
+-- Writes 1 at j if x is t.
+when : ℕ → ℕ → ℕ → List ℕ → List ℕ
+when x t j held = cond (eqb x t) (set held j 1) held
+
+when-cases : (x t j : ℕ) (held : List ℕ)
+    → ((x ≡ t) × (when x t j held ≡ set held j 1)) ⊎ ((x ≢ t) × (when x t j held ≡ held))
+unfolding when
+when-cases x t j held =
+    elim (same_or_not x t) [
+      | inl same ↦ inl (same, grind only (same))
+      | inr differs ↦ inr (differs, grind only (differs))
+    ]
+
+when-long : (x t j : ℕ) (held : List ℕ) → length (when x t j held) ≡ length held
+when-long x t j held =
+    elim (when-cases x t j held) [
+      | inl (_, is) ↦ ap length is ∙ length-set held j 1
+      | inr (_, is) ↦ ap length is
+    ]
+
+when-why : (x t j : ℕ) (held : List ℕ) (y : ℕ) → 0 < get (when x t j held) y
+    → (0 < get held y) ⊎ ((x ≡ t) × (y ≡ j))
+when-why x t j held y some =
+    elim (when-cases x t j held) [
+      | inl (same, is) ↦ elim (written held j y (subst (λ l. 0 < get l y) is some)) [
+          | inl own ↦ inr (same, own)
+          | inr old ↦ inl old
+        ]
+      | inr (_, is) ↦ inl (subst (λ l. 0 < get l y) is some)
+    ]
+
+when-free : (x t j : ℕ) (held : List ℕ) (y : ℕ) → y < length held → get (when x t j held) y ≡ 0
+    → (get held y ≡ 0) × (x ≡ t → y ≢ j)
+when-free x t j held y low none =
+    elim (when-cases x t j held) [
+      | inl (_, is) ↦
+          let (differs, old) = unwritten held j y low (subst (λ l. get l y ≡ 0) is none) in (old, λ _. differs)
+      | inr (differs, is) ↦ (subst (λ l. get l y ≡ 0) is none, λ same. absurd (differs same))
+    ]
+
+clashing-step : (c : ℕ × ℕ) (C : List (ℕ × ℕ)) (t : ℕ) (held : List ℕ)
+    → hold_clashing (c ∷ C) t held ≡ hold_clashing C t (when c.1 t c.0 (when c.0 t c.1 held))
+unfolding when
+clashing-step c C t held = refl
+
+pub clashing-long : (C : List (ℕ × ℕ)) (t : ℕ) (held : List ℕ) → length (hold_clashing C t held) ≡ length held
+clashing-long [] t held = refl
+clashing-long (c ∷ C) t held =
+    ap length (clashing-step c C t held) ∙ clashing-long C t (when c.1 t c.0 (when c.0 t c.1 held))
+    ∙ when-long c.1 t c.0 (when c.0 t c.1 held) ∙ when-long c.0 t c.1 held
+
+more-clash : (c : ℕ × ℕ) (C : List (ℕ × ℕ)) {i j : ℕ} → Clash C i j → Clash (c ∷ C) i j
+more-clash c C clash = elim clash [ inl m ↦ inl (mem-cons_of_mem c m) | inr m ↦ inr (mem-cons_of_mem c m) ]
+
+pub clashing-why : (C : List (ℕ × ℕ)) (t : ℕ) (held : List ℕ) (y : ℕ) → 0 < get (hold_clashing C t held) y
+    → (0 < get held y) ⊎ Clash C t y
+clashing-why [] t held y some = inl some
+clashing-why (c ∷ C) t held y some =
+    elim (clashing-why C t (when c.1 t c.0 (when c.0 t c.1 held)) y
+        (subst (λ l. 0 < get l y) (clashing-step c C t held) some)) [
+      | inr clash ↦ inr (more-clash c C clash)
+      | inl before ↦ elim (when-why c.1 t c.0 (when c.0 t c.1 held) y before) [
+          | inr (two, one) ↦
+              inr (inr (subst (λ (z : ℕ × ℕ). Mem z (c ∷ C)) (λ i. (sym one i, two i)) mem-cons_self))
+          | inl before' ↦ elim (when-why c.0 t c.1 held y before') [
+              | inr (one, two) ↦
+                  inr (inl (subst (λ (z : ℕ × ℕ). Mem z (c ∷ C)) (λ i. (one i, sym two i)) mem-cons_self))
+              | inl old ↦ inl old
+            ]
+        ]
+    ]
+
+pub clashing-free : (C : List (ℕ × ℕ)) (t : ℕ) (held : List ℕ) (y : ℕ) → y < length held
+    → get (hold_clashing C t held) y ≡ 0 → (get held y ≡ 0) × ¬ Clash C t y
+clashing-free [] t held y low none =
+    (none, λ clash. elim clash [ inl m ↦ not-mem-nil m | inr m ↦ not-mem-nil m ])
+clashing-free (c ∷ C) t held y low none =
+    let first = when c.0 t c.1 held in
+    let both = when c.1 t c.0 first in
+    let low1 : y < length first = subst⁻¹ (λ n. y < n) (when-long c.0 t c.1 held) low in
+    let low2 : y < length both = subst⁻¹ (λ n. y < n) (when-long c.1 t c.0 first) low1 in
+    let (after, rest) = clashing-free C t both y low2 (subst (λ l. get l y ≡ 0) (clashing-step c C t held) none) in
+    let (middle, two) = when-free c.1 t c.0 first y low1 after in
+    let (old, one) = when-free c.0 t c.1 held y low middle in
+    (old, λ clash. elim clash [
+      | inl m ↦
+          rest (inl (mem_of_ne_of_mem
+            (λ same. one (ap (λ (z : ℕ × ℕ). z.0) (sym same)) (ap (λ (z : ℕ × ℕ). z.1) same)) m))
+      | inr m ↦
+          rest (inr (mem_of_ne_of_mem
+            (λ same. two (ap (λ (z : ℕ × ℕ). z.1) (sym same)) (ap (λ (z : ℕ × ℕ). z.0) same)) m))
+    ])

@@ -1,0 +1,226 @@
+-- The scheduler keeps a plan that is right so far. A pass that places nothing leaves a stuck set.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, length, ltb, not, refl, true, ℕ,
+    ◌&&◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
+from Rattle.waves.specs use
+    Apart, Before, Below, Clash, Fits, NoneEmpty, Once, Ordered, Prompt, Stuck, Valid, tasks, wave
+from Rattle.waves.specs.Model use
+    all_marked, fill, get, hold_clashing, hold_late, in_order, keep_apart, put_all, put_waves, then, unmarked
+from native.List use
+    get_elem?, get_or, get_or-append, get_or-append_right, get_or-eq_default, get_or-replicate, get_or-set-ne, get_or-set_same,
+    length-append, length-replicate, length-set, replicate, set
+from std.List use
+    Mem, Mem-prop, Nodup, Nodup-append, Nodup-cons, Nodup-nil, Perm, append-nil, append_assoc, eq-or-mem_of_mem-cons,
+    flatten, mem-append, mem-append_left, mem-append_right, mem-cons_of_mem, mem-cons_self, mem_of_ne_of_mem,
+    not-mem-nil, perm_ext_iff_of_Nodup
+use std.List.Perm
+use std.Logic.Or
+from native.Bridge use le_prop
+from std.HLevel use ×_prop, ⊥_prop
+from std.Path use ap, subst, subst⁻¹, sym, ◌∙◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front
+from Rattle.waves.crate.proofs.Checker use bool-cases, once-if-marked
+from Rattle.waves.crate.proofs.Holding use
+    clashing-free, clashing-long, clashing-why, late-free, late-long, late-why
+from Rattle.waves.crate.proofs.Lists use below-task, flatten-snoc, in-flatten, mem-last, mem-other, task-below
+from Rattle.waves.crate.proofs.Marks use
+    Placed, at-front, at-last, get-low, get-other, get-same, nothing, place, start, where-is
+
+pub flip : {C : List (ℕ × ℕ)} {i j : ℕ} → Clash C i j → Clash C j i
+flip clash = elim clash [ inl m ↦ inr m | inr m ↦ inl m ]
+
+-- ---- Counting what is left
+
+pub unmarked-set : (at : List ℕ) (t s : ℕ) → t < length at → get at t ≡ 0 → 0 < s
+    → suc (unmarked (set at t s)) ≡ unmarked at
+unmarked-set [] t s low none some = absurd omega
+unmarked-set (x ∷ at) zero s low none some = grind only (none, some)
+unmarked-set (x ∷ at) (suc t) s low none some =
+    let rest = unmarked-set at t s (omega only low) none some in omega only rest
+
+pub unmarked-first : (n : ℕ) → unmarked (replicate n 0) ≡ n
+unfolding replicate
+unmarked-first zero = refl
+unmarked-first (suc n) = let rest = unmarked-first n in omega only rest
+
+pub some-unmarked : (at : List ℕ) → all_marked at ≡ false → (t : ℕ) × (t < length at) × (get at t ≡ 0)
+some-unmarked [] e = absurd (cc only e)
+some-unmarked (s ∷ at) e =
+    let side : (s ≡ 0) ⊎ (0 < s) = omega in
+    elim side [
+      | inl none ↦ (0, omega, none)
+      | inr some ↦
+          let later : all_marked at ≡ false = grind only (some, e) in
+          let (t, low, none) = some-unmarked at later in
+          (suc t, omega only low, none)
+    ]
+
+pub unmarked-some : (at : List ℕ) (t : ℕ) → t < length at → get at t ≡ 0 → 0 < unmarked at
+unmarked-some [] t low none = absurd omega
+unmarked-some (s ∷ at) zero low none = grind only (none)
+unmarked-some (s ∷ at) (suc t) low none =
+    let rest = unmarked-some at t (omega only low) none in omega only rest
+
+-- ---- One wave
+
+-- d is placed too late for t, if at all.
+abbrev pub Late : List (ℕ × ℕ) → List ℕ → ℕ → Type 0
+Late E at t = (d : ℕ) × Mem (d, t) E × (get at d ≡ 0)
+
+-- After the tasks p of the order: `at0` is from before the wave, `at` is now, and w is the wave so far.
+pub record Filling (n : ℕ) (E C : List (ℕ × ℕ)) (W : List (List ℕ)) (at0 p at held w : List ℕ) : Type 0 where
+  pub placed : Placed (W ++ [ w ]) at
+  pub long : length at ≡ n
+  pub long-held : length held ≡ n
+  pub count : unmarked at + length w ≡ unmarked at0
+  pub ready : (d t : ℕ) → Mem t w → Mem (d, t) E → 0 < get at0 d
+  pub apart : (i j : ℕ) → Mem i w → Mem j w → i ≢ j → ¬ Clash C i j
+  pub free : (t : ℕ) → t < n → get held t ≡ 0
+      → ((d : ℕ) → Mem (d, t) E → 0 < get at0 d) × ((x : ℕ) → Mem x w → ¬ Clash C x t)
+  pub why : (t : ℕ) → 0 < get held t
+      → Late E at0 t ⊎ ((x : ℕ) × (a : ℕ) × (get_elem? p a ≡ Some x) × Mem x w × Clash C x t)
+  pub waits : (t b : ℕ) → get_elem? p b ≡ Some t → get at t ≡ 0
+      → Late E at0 t ⊎ ((x : ℕ) × Mem x w × Clash C x t × Before p x t)
+
+further : (p : List ℕ) (a : ℕ) {x : ℕ} (t : ℕ) → get_elem? p a ≡ Some x → get_elem? (p ++ [ t ]) a ≡ Some x
+further p a t e = at_front p [ t ] a (at_bound p a e) ∙ e
+
+last-or-before : (p : List ℕ) (t b x : ℕ) → get_elem? (p ++ [ t ]) b ≡ Some x
+    → ((b ≡ length p) × (x ≡ t)) ⊎ (get_elem? p b ≡ Some x)
+last-or-before p t b x e =
+    let bound = at_bound (p ++ [ t ]) b e in
+    let long = length-append p [ t ] in
+    let side : (b < length p) ⊎ (b ≡ length p) = omega only (bound, long) in
+    elim side [
+      | inl low ↦ inr (sym (at_front p [ t ] b low) ∙ e)
+      | inr last ↦
+          let own : Some t ≡ Some x = sym (at_end p t) ∙ sym (ap (get_elem? (p ++ [ t ])) last) ∙ e in
+          inl (last, sym (cc only own))
+    ]
+
+before-further : {p : List ℕ} {x y : ℕ} (t : ℕ) → Before p x y → Before (p ++ [ t ]) x y
+before-further {p} t (a, b, less, one, two) = (a, b, less, further p a t one, further p b t two)
+
+mod _ {n : ℕ} {E C : List (ℕ × ℕ)} {W : List (List ℕ)} {at0 : List ℕ} where
+  -- The next task is placed already, or held.
+  skip : {p at held w : List ℕ} (t : ℕ) → Filling n E C W at0 p at held w
+      → (0 < get at t) ⊎ (0 < get held t) → Filling n E C W at0 (p ++ [ t ]) at held w
+  skip {p} {at} {held} {w} t f cause = record {
+    placed = f.placed;
+    long = f.long;
+    long-held = f.long-held;
+    count = f.count;
+    ready = f.ready;
+    apart = f.apart;
+    free = f.free;
+    why = λ x some. elim (f.why x some) [
+      | inl late ↦ inl late
+      | inr (y, a, e, m, clash) ↦ inr (y, a, further p a t e, m, clash)
+    ];
+    waits = λ x b e none. elim (last-or-before p t b x e) [
+      | inr before ↦ elim (f.waits x b before none) [
+          | inl late ↦ inl late
+          | inr (y, m, clash, first) ↦ inr (y, m, clash, before-further t first)
+        ]
+      | inl (last, same) ↦
+          let none' : get at t ≡ 0 = sym (ap (get at) same) ∙ none in
+          let some : 0 < get held t = elim cause [ inl marked ↦ absurd (omega only (marked, none')) | inr some ↦ some ] in
+          elim (f.why x (subst⁻¹ (λ z. 0 < get held z) same some)) [
+            | inl late ↦ inl late
+            | inr (y, a, e', m, clash) ↦
+                inr (y, m, clash, (a, b, subst⁻¹ (λ z. a < z) last (at_bound p a e'), further p a t e', e))
+          ]
+    ];
+  }
+
+  -- The next task goes into the wave.
+  take : {p at held w : List ℕ} (t : ℕ) → Filling n E C W at0 p at held w
+      → t < n → get at t ≡ 0 → get held t ≡ 0
+      → Filling n E C W at0 (p ++ [ t ]) (set at t (suc (length W))) (hold_clashing C t held) (w ++ [ t ])
+  take {p} {at} {held} {w} t f low none spare =
+      let s = suc (length W) in
+      let low' : t < length at = subst⁻¹ (λ k. t < k) f.long low in
+      let (deps, clear) = f.free t low spare in
+      record {
+        placed = place W w at t f.placed low' none;
+        long = length-set at t s ∙ f.long;
+        long-held = clashing-long C t held ∙ f.long-held;
+        count =
+          let fewer = unmarked-set at t s low' none omega in
+          let more = length-append w [ t ] in
+          let count = f.count in
+          omega only (fewer, more, count);
+        ready = λ d x m dep. elim (same_or_not x t) [
+          | inl same ↦ deps d (subst (λ z. Mem (d, z) E) same dep)
+          | inr differs ↦ f.ready d x (mem-other w differs m) dep
+        ];
+        apart = λ i j mi mj differs clash. elim (same_or_not i t) [
+          | inl one ↦ elim (same_or_not j t) [
+              | inl two ↦ differs (one ∙ sym two)
+              | inr two ↦ clear j (mem-other w two mj) (flip (subst (λ z. Clash C z j) one clash))
+            ]
+          | inr one ↦ elim (same_or_not j t) [
+              | inl two ↦ clear i (mem-other w one mi) (subst (λ z. Clash C i z) two clash)
+              | inr two ↦ f.apart i j (mem-other w one mi) (mem-other w two mj) differs clash
+            ]
+        ];
+        free = λ y low-y spare-y.
+          let (old, apart-t) = clashing-free C t held y (subst⁻¹ (λ k. y < k) f.long-held low-y) spare-y in
+          let (deps-y, clear-y) = f.free y low-y old in
+          (deps-y, λ x m clash. elim (same_or_not x t) [
+            | inl same ↦ apart-t (subst (λ z. Clash C z y) same clash)
+            | inr differs ↦ clear-y x (mem-other w differs m) clash
+          ]);
+        why = λ y some. elim (clashing-why C t held y some) [
+          | inr clash ↦ inr (t, length p, at_end p t, mem-last w t, clash)
+          | inl old ↦ elim (f.why y old) [
+              | inl late ↦ inl late
+              | inr (x, a, e, m, clash) ↦ inr (x, a, further p a t e, mem-append_left [ t ] m, clash)
+            ]
+        ];
+        waits = λ y b e gone. elim (same_or_not y t) [
+          | inl same ↦
+              let own = ap (get (set at t s)) same ∙ get-same at t s low' in absurd (omega only (own, gone))
+          | inr differs ↦ elim (last-or-before p t b y e) [
+              | inl (_, same) ↦ absurd (differs same)
+              | inr before ↦ elim (f.waits y b before (sym (get-other at t s y differs) ∙ gone)) [
+                  | inl late ↦ inl late
+                  | inr (x, m, clash, first) ↦ inr (x, mem-append_left [ t ] m, clash, before-further t first)
+                ]
+            ]
+        ];
+      }
+
+  -- The whole pass.
+  pub fills : (r : List ℕ) {p at held w : List ℕ} {after wave' : List ℕ} → Filling n E C W at0 p at held w
+      → ((t : ℕ) → Mem t r → t < n)
+      → fill r C (suc (length W)) at held w ≡ (after, wave')
+      → (held' : List ℕ) × Filling n E C W at0 (p ++ r) after held' wave'
+  fills [] {p} {at} {held} {w} f low e =
+      (held,
+        subst (λ (z : List ℕ × List ℕ). Filling n E C W at0 (p ++ []) z.0 held z.1) e
+          (subst⁻¹ (λ l. Filling n E C W at0 l at held w) (append-nil p) f))
+  fills (t ∷ r) {p} {at} {held} {w} {after} {wave'} f low e =
+      let s = suc (length W) in
+      let step = λ (b : Bool).
+        cond {A = List ℕ × List ℕ} b (fill r C s (set at t s) (hold_clashing C t held) (w ++ [ t ])) (fill r C s at held w) in
+      let go = λ (held' : List ℕ). subst (λ l. Filling n E C W at0 l after held' wave') (append_assoc p [ t ] r) in
+      let low' = λ (x : ℕ) (m : Mem x r). low x (mem-cons_of_mem t m) in
+      let skipped : (0 < get at t) ⊎ (0 < get held t) → (eqb (get at t) 0 && eqb (get held t) 0) ≡ false
+          → (held' : List ℕ) × Filling n E C W at0 (p ++ t ∷ r) after held' wave' =
+        λ cause test.
+        let (held', all) = fills r (skip t f cause) low' (sym (ap step test) ∙ e) in (held', go held' all) in
+      let one : (get at t ≡ 0) ⊎ (0 < get at t) = omega in
+      let two : (get held t ≡ 0) ⊎ (0 < get held t) = omega in
+      elim one [
+        | inr marked ↦ skipped (inl marked) (grind only (marked))
+        | inl none ↦ elim two [
+            | inr some ↦ skipped (inr some) (grind only (some))
+            | inl spare ↦
+                let test : (eqb (get at t) 0 && eqb (get held t) 0) ≡ true = grind only (none, spare) in
+                let (held', all) = fills r (take t f (low t mem-cons_self) none spare) low' (sym (ap step test) ∙ e) in
+                (held', go held' all)
+          ]
+      ]

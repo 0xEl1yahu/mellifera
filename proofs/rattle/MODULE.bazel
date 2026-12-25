@@ -1,0 +1,3 @@
+module(name = "verified_waves")
+
+bazel_dep(name = "rattle")

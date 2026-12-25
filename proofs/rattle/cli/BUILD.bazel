@@ -1,0 +1,13 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+# `o3` optimizes, and `whole_program` lets it inline across the two crates. Neither turns a proof off.
+rattle_binary(
+    name = "cli",
+    o3 = True,
+    tags = ["no-cache"],
+    whole_program = True,
+    deps = [
+        "//waves",
+        "@rattle//library/std",
+    ],
+)

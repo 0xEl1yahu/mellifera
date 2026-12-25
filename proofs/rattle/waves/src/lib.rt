@@ -1,0 +1,228 @@
+//! A checker for plans of waves and Mellifera's greedy scheduler, with proofs. `specs/Lib.antt` defines the words.
+
+#![targets("x86_64-linux")]
+#![total]
+
+/// Entry `i`, or 0 past the end.
+fn get(xs: &Vec<usize>, i: usize) -> usize
+    ensures { result ≡ specs.model.get xs.now i }
+{
+    if i < xs.len() { xs[i] } else { 0 }
+}
+
+/// Marks a wave's tasks with `s`. False if one is no task, or is marked already.
+fn put_all(w: &Vec<usize>, s: usize, at: &mut Vec<usize>) -> bool
+    ensures { specs.model.put_all w.now s at.old ≡ cond result (Some at.new) None }
+{
+    for &t in w {
+        if t >= at.len() {
+            return false;
+        }
+        if at[t] != 0 {
+            return false;
+        }
+        at[t] = s;
+    }
+    true
+}
+
+fn put_waves(waves: &Vec<Vec<usize>>, at: &mut Vec<usize>) -> bool
+    ensures { specs.model.put_waves waves.now 0 at.old ≡ cond result (Some at.new) None }
+{
+    let mut s = 0;
+    for w in waves {
+        if w.len() == 0 {
+            return false;
+        }
+        s += 1;
+        if !put_all(w, s, at) {
+            return false;
+        }
+    }
+    true
+}
+
+fn all_marked(at: &Vec<usize>) -> bool
+    ensures { result ≡ specs.model.all_marked at.now }
+{
+    for &s in at {
+        if s == 0 {
+            return false;
+        }
+    }
+    true
+}
+
+fn in_order(edges: &Vec<(usize, usize)>, at: &Vec<usize>) -> bool
+    ensures { result ≡ specs.model.in_order edges.now at.now }
+{
+    for &(d, t) in edges {
+        let before = get(at, d);
+        if before == 0 {
+            return false;
+        }
+        if before >= get(at, t) {
+            return false;
+        }
+    }
+    true
+}
+
+fn keep_apart(clashes: &Vec<(usize, usize)>, at: &Vec<usize>) -> bool
+    ensures { result ≡ specs.model.keep_apart clashes.now at.now }
+{
+    for &(i, j) in clashes {
+        if i != j {
+            let place = get(at, i);
+            if place != 0 {
+                if place == get(at, j) {
+                    return false;
+                }
+            }
+        }
+    }
+    true
+}
+
+/// Whether the waves are a valid plan.
+pub fn check(
+    n: usize,
+    edges: &Vec<(usize, usize)>,
+    clashes: &Vec<(usize, usize)>,
+    waves: &Vec<Vec<usize>>,
+) -> bool
+    ensures sound { result ≡ true → specs.Valid n edges.now clashes.now waves.now }
+    ensures complete { specs.Valid n edges.now clashes.now waves.now → result ≡ true }
+{
+    let mut at = vec![0; n];
+    if !put_waves(waves, &mut at) {
+        return false;
+    }
+    if !all_marked(&at) {
+        return false;
+    }
+    if !in_order(edges, &at) {
+        return false;
+    }
+    keep_apart(clashes, &at)
+}
+
+/// Writes entry `i`, if there is one.
+fn put(xs: &mut Vec<usize>, i: usize, v: usize)
+    ensures { xs.new ≡ specs.model.set xs.old i v }
+{
+    if i < xs.len() {
+        xs[i] = v;
+    }
+}
+
+fn hold_late(edges: &Vec<(usize, usize)>, at: &Vec<usize>, held: &mut Vec<usize>)
+    ensures { held.new ≡ specs.model.hold_late edges.now at.now held.old }
+{
+    for &(d, t) in edges {
+        if get(at, d) == 0 {
+            put(held, t, 1);
+        }
+    }
+}
+
+fn hold_clashing(clashes: &Vec<(usize, usize)>, t: usize, held: &mut Vec<usize>)
+    ensures { held.new ≡ specs.model.hold_clashing clashes.now t held.old }
+{
+    for &(i, j) in clashes {
+        if i == t {
+            put(held, j, 1);
+        }
+        if j == t {
+            put(held, i, 1);
+        }
+    }
+}
+
+/// Fills one wave, whose mark is `s`, with the tasks that may go into it.
+fn fill(
+    order: &Vec<usize>,
+    clashes: &Vec<(usize, usize)>,
+    s: usize,
+    at: &mut Vec<usize>,
+    held: &mut Vec<usize>,
+) -> Vec<usize>
+    ensures { specs.model.fill order.now clashes.now s at.old held.old [] ≡ (at.new, result) }
+{
+    let mut w = Vec::new();
+    for &t in order {
+        if get(at, t) == 0 {
+            if get(held, t) == 0 {
+                put(at, t, s);
+                hold_clashing(clashes, t, held);
+                w.push(t);
+            }
+        }
+    }
+    w
+}
+
+/// Mellifera's greedy rule. `None` means that some tasks wait for each other.
+pub fn schedule(
+    n: usize,
+    edges: &Vec<(usize, usize)>,
+    clashes: &Vec<(usize, usize)>,
+    order: &Vec<usize>,
+) -> Option<Vec<Vec<usize>>>
+    requires { specs.Fits n edges.now clashes.now order.now }
+    ensures right { (W : _) → result ≡ Some W → specs.Valid n edges.now clashes.now W }
+    ensures honest { result ≡ None → (S : List ℕ) × specs.Stuck n edges.now S }
+    ensures prompt { (W : _) → result ≡ Some W → specs.Prompt edges.now clashes.now order.now W }
+{
+    let mut at = vec![0; n];
+    let mut waves = Vec::new();
+    let mut s = 0;
+    while !all_marked(&at) {
+        s += 1;
+        let mut held = vec![0; n];
+        hold_late(edges, &at, &mut held);
+        let w = fill(order, clashes, s, &mut at, &mut held);
+        if w.len() == 0 {
+            return None;
+        }
+        waves.push(w);
+    }
+    Some(waves)
+}
+
+fn pairs_below(pairs: &Vec<(usize, usize)>, n: usize) -> bool
+    ensures { result ≡ specs.model.pairs_below pairs.now n }
+{
+    for &(i, j) in pairs {
+        if i >= n {
+            return false;
+        }
+        if j >= n {
+            return false;
+        }
+    }
+    true
+}
+
+/// Whether the input is what `schedule` requires.
+pub fn fits(
+    n: usize,
+    edges: &Vec<(usize, usize)>,
+    clashes: &Vec<(usize, usize)>,
+    order: &Vec<usize>,
+) -> bool
+    ensures sound { result ≡ true → specs.Fits n edges.now clashes.now order.now }
+    ensures complete { specs.Fits n edges.now clashes.now order.now → result ≡ true }
+{
+    let mut at = vec![0; n];
+    if !put_all(order, 1, &mut at) {
+        return false;
+    }
+    if !all_marked(&at) {
+        return false;
+    }
+    if !pairs_below(edges, n) {
+        return false;
+    }
+    pairs_below(clashes, n)
+}

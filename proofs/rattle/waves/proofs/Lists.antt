@@ -1,0 +1,87 @@
+-- Facts on lists: the members of the waves, of the waves joined together, and of [0, ..., n - 1].
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, length, ltb, not, refl, true, ℕ,
+    ◌&&◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
+from Rattle.waves.specs use
+    Apart, Below, Clash, Fits, NoneEmpty, Once, Ordered, Stuck, Valid, tasks, wave
+from Rattle.waves.specs.Model use
+    all_marked, get, in_order, keep_apart, put_all, put_waves, then
+from native.List use
+    get_or, get_or-append, get_or-append_right, get_or-eq_default, get_or-replicate, get_or-set-ne, get_or-set_same,
+    length-append, length-replicate, length-set, replicate, set
+from std.List use
+    Mem, Mem-prop, Nodup, Nodup-append, Nodup-cons, Nodup-nil, Perm, append-nil, append_assoc, eq-or-mem_of_mem-cons,
+    flatten, mem-append, mem-append_left, mem-append_right, mem-cons_of_mem, mem-cons_self, mem_of_ne_of_mem,
+    not-mem-nil, perm_ext_iff_of_Nodup
+use std.List.Perm
+use std.Logic.Or
+from std.HLevel use ⊥_prop
+from std.Path use ap, subst, subst⁻¹, sym, ◌∙◌
+
+pub mem-last : {A : Type 0} (w : List A) (t : A) → Mem t (w ++ [ t ])
+mem-last w t = mem-append_right w mem-cons_self
+
+pub mem-other : {A : Type 0} (w : List A) {t x : A} → x ≢ t → Mem x (w ++ [ t ]) → Mem x w
+mem-other w {t} {x} differs m =
+    Or.elim (Mem-prop {a = x} {l = w}) (mem-append.0 m) (λ here. here)
+      λ last. absurd (not-mem-nil (mem_of_ne_of_mem differs last))
+
+pub not-in-append : {A : Type 0} (w v : List A) {x : A} → ¬ Mem x w → ¬ Mem x v → ¬ Mem x (w ++ v)
+not-in-append w v left right m = Or.elim ⊥_prop (mem-append.0 m) left right
+
+pub wave-last : (W : List (List ℕ)) (w : List ℕ) → wave (W ++ [ w ]) (length W) ≡ w
+wave-last [] w = refl
+wave-last (v ∷ W) w = wave-last W w
+
+pub wave-front : (W V : List (List ℕ)) (a : ℕ) → a < length W → wave (W ++ V) a ≡ wave W a
+wave-front W V a low = get_or-append W V [] a low
+
+pub wave-past : (W : List (List ℕ)) (w : List ℕ) (a : ℕ) → length W < a → wave (W ++ [ w ]) a ≡ []
+wave-past W w a high = get_or-eq_default (W ++ [ w ]) [] (omega (length-append W [ w ]))
+
+pub flatten-snoc : (W : List (List ℕ)) (w : List ℕ) → flatten (W ++ [ w ]) ≡ flatten W ++ w
+unfolding flatten
+flatten-snoc [] w = append-nil w
+flatten-snoc (v ∷ W) w = ap (λ l. v ++ l) (flatten-snoc W w) ∙ sym (append_assoc v (flatten W) w)
+
+pub in-flatten : (W : List (List ℕ)) (a : ℕ) {t : ℕ} → Mem t (wave W a) → Mem t (flatten W)
+unfolding flatten
+in-flatten [] a m = absurd (not-mem-nil m)
+in-flatten (v ∷ W) zero m = mem-append_left (flatten W) m
+in-flatten (v ∷ W) (suc a) m = mem-append_right v (in-flatten W a m)
+
+pub not-in-flatten : (W : List (List ℕ)) {t : ℕ} → ((a : ℕ) → ¬ Mem t (wave W a)) → ¬ Mem t (flatten W)
+unfolding flatten
+not-in-flatten [] none m = not-mem-nil m
+not-in-flatten (v ∷ W) none m =
+    not-in-append v (flatten W) (none 0) (not-in-flatten W λ a. none (suc a)) m
+
+pub task-below : (n : ℕ) {t : ℕ} → t < n → Mem t (tasks n)
+task-below zero low = absurd omega
+task-below (suc n) {t} low =
+    elim (same_or_not t n) [
+      | inl same ↦ subst⁻¹ (λ x. Mem x (tasks n ++ [ n ])) same (mem-last (tasks n) n)
+      | inr differs ↦ mem-append_left [ n ] (task-below n (omega (low, differs)))
+    ]
+
+pub below-task : (n : ℕ) {t : ℕ} → Mem t (tasks n) → t < n
+below-task zero m = absurd (not-mem-nil m)
+below-task (suc n) {t} m =
+    elim (same_or_not t n) [
+      | inl same ↦ omega only same
+      | inr differs ↦ let low = below-task n (mem-other (tasks n) differs m) in omega only low
+    ]
+
+pub nodup-snoc : (w : List ℕ) (t : ℕ) → Nodup w → ¬ Mem t w → Nodup (w ++ [ t ])
+nodup-snoc w t once new =
+    Nodup-append.1 (once, Nodup-cons.1 (not-mem-nil, Nodup-nil),
+      λ x left right. elim (same_or_not x t) [
+        | inl same ↦ new (subst (λ y. Mem y w) same left)
+        | inr differs ↦ not-mem-nil (mem_of_ne_of_mem differs right)
+      ])
+
+pub nodup-tasks : (n : ℕ) → Nodup (tasks n)
+nodup-tasks zero = Nodup-nil
+nodup-tasks (suc n) = nodup-snoc (tasks n) n (nodup-tasks n) λ m. let low = below-task n m in absurd (omega only low)

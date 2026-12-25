@@ -1,0 +1,271 @@
+-- The checker says yes just when the plan is valid.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, length, ltb, not, refl, true, ℕ,
+    ◌&&◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
+from Rattle.waves.specs use
+    Apart, Below, Clash, Fits, NoneEmpty, Once, Ordered, Stuck, Valid, tasks, wave
+from Rattle.waves.specs.Model use
+    all_marked, get, in_order, keep_apart, put_all, put_waves, then
+from native.List use
+    get_or, get_or-append, get_or-append_right, get_or-eq_default, get_or-replicate, get_or-set-ne, get_or-set_same,
+    length-append, length-replicate, length-set, replicate, set
+from std.List use
+    Mem, Mem-prop, Nodup, Nodup-append, Nodup-cons, Nodup-nil, Perm, append-nil, append_assoc, eq-or-mem_of_mem-cons,
+    flatten, mem-append, mem-append_left, mem-append_right, mem-cons_of_mem, mem-cons_self, mem_of_ne_of_mem,
+    not-mem-nil, perm_ext_iff_of_Nodup
+use std.List.Perm
+use std.Logic.Or
+from native.Bridge use le_prop
+from std.HLevel use ×_prop, ⊥_prop
+from std.Path use ap, subst, subst⁻¹, sym, ◌∙◌
+from Rattle.waves.crate.proofs.Lists use
+    below-task, flatten-snoc, in-flatten, nodup-tasks, not-in-append, task-below
+from Rattle.waves.crate.proofs.Marks use Placed, get-low, marked, nothing, place, start, unmarked
+
+pub option-cases : {A : Type 0} (o : Option A) → (o ≡ None) ⊎ ((a : A) × (o ≡ Some a))
+option-cases None = inl refl
+option-cases (Some a) = inr (a, refl)
+
+pub bool-cases : (b : Bool) → (b ≡ true) ⊎ (b ≡ false)
+bool-cases true = inl refl
+bool-cases false = inr refl
+
+free : (at : List ℕ) (t : ℕ)
+    → ((t < length at) × (get at t ≡ 0) × ((ltb t (length at) && eqb (get at t) 0) ≡ true))
+      ⊎ (((length at ≤ t) ⊎ (0 < get at t)) × ((ltb t (length at) && eqb (get at t) 0) ≡ false))
+free at t =
+    let bound : (t < length at) ⊎ (length at ≤ t) = omega in
+    let mark : (get at t ≡ 0) ⊎ (0 < get at t) = omega in
+    elim bound [
+      | inl low ↦ elim mark [
+          | inl none ↦ inl (low, none, grind only (low, none))
+          | inr some ↦ inr (inr some, grind only (some))
+        ]
+      | inr high ↦ inr (inl high, grind only (high))
+    ]
+
+-- ---- One wave
+
+pub put-sound : (W : List (List ℕ)) (w v at : List ℕ) {after : List ℕ} → Placed (W ++ [ w ]) at
+    → put_all v (suc (length W)) at ≡ Some after
+    → Placed (W ++ [ w ++ v ]) after × (length after ≡ length at)
+put-sound W w [] at {after} placed e =
+    let same : at ≡ after = cc only e in
+    subst (λ now. Placed (W ++ [ w ++ [] ]) now × (length now ≡ length at)) same
+      (subst⁻¹ (λ l. Placed (W ++ [ l ]) at) (append-nil w) placed, refl)
+put-sound W w (t ∷ v) at {after} placed e =
+    elim (free at t) [
+      | inl (low, none, test) ↦
+          let e' = ap (λ b. cond b (put_all v (suc (length W)) (set at t (suc (length W)))) None) (sym test) ∙ e in
+          let (rest, long) =
+            put-sound W (w ++ [ t ]) v (set at t (suc (length W))) (place W w at t placed low none) e' in
+          (subst (λ l. Placed (W ++ [ l ]) after) (append_assoc w [ t ] v) rest,
+            long ∙ length-set at t (suc (length W)))
+      | inr (_, test) ↦
+          let e' = ap (λ b. cond b (put_all v (suc (length W)) (set at t (suc (length W)))) None) (sym test) ∙ e in
+          absurd (cc only e')
+    ]
+
+pub put-refuses : (W : List (List ℕ)) (w v at : List ℕ) → Placed (W ++ [ w ]) at
+    → put_all v (suc (length W)) at ≡ None
+    → Nodup ((flatten W ++ w) ++ v) → ¬ ((x : ℕ) → Mem x v → x < length at)
+put-refuses W w [] at placed e once low = cc only e
+put-refuses W w (t ∷ v) at placed e once low =
+    elim (free at t) [
+      | inl (low', none, test) ↦
+          let e' = ap (λ b. cond b (put_all v (suc (length W)) (set at t (suc (length W)))) None) (sym test) ∙ e in
+          put-refuses W (w ++ [ t ]) v (set at t (suc (length W))) (place W w at t placed low' none) e'
+            (subst Nodup
+              (sym (append_assoc (flatten W ++ w) [ t ] v) ∙ ap (λ l. l ++ v) (append_assoc (flatten W) w [ t ])) once)
+            λ x m. subst⁻¹ (λ n. x < n) (length-set at t (suc (length W))) (low x (mem-cons_of_mem t m))
+      | inr (inl high, _) ↦ let l = low t mem-cons_self in absurd (omega only (l, high))
+      | inr (inr some, _) ↦
+          (Nodup-append.0 once).2 t (subst (Mem t) (flatten-snoc W w) (marked (W ++ [ w ]) at t placed some))
+            mem-cons_self
+    ]
+
+-- ---- All waves
+
+length-snoc : (W : List (List ℕ)) (w : List ℕ) → suc (length W) ≡ length (W ++ [ w ])
+length-snoc W w = omega (length-append W [ w ])
+
+next-waves : (rest : List (List ℕ)) (W : List (List ℕ)) (t : ℕ) (w at : List ℕ) {out next : Option (List ℕ)}
+    → put_all (t ∷ w) (suc (length W)) at ≡ next
+    → put_waves ((t ∷ w) ∷ rest) (length W) at ≡ out
+    → then next (λ now. put_waves rest (length (W ++ [ t ∷ w ])) now) ≡ out
+next-waves rest W t w at {out} {next} first e =
+    let test : eqb (length (t ∷ w)) 0 ≡ false = grind in
+    ap (λ n. then next λ now. put_waves rest n now) (sym (length-snoc W (t ∷ w)))
+    ∙ ap (λ o. then o λ now. put_waves rest (suc (length W)) now) (sym first)
+    ∙ ap (λ b. cond b None (then (put_all (t ∷ w) (suc (length W)) at) λ now. put_waves rest (suc (length W)) now)) (sym test)
+    ∙ e
+
+pub waves-sound : (rest W : List (List ℕ)) (at : List ℕ) {after : List ℕ} → Placed W at
+    → put_waves rest (length W) at ≡ Some after
+    → Placed (W ++ rest) after × (length after ≡ length at) × ¬ Mem [] rest
+waves-sound [] W at {after} placed e =
+    let same : at ≡ after = cc only e in
+    (subst⁻¹ (λ V. Placed V after) (append-nil W) (subst (Placed W) same placed), ap length (sym same), not-mem-nil)
+waves-sound ([] ∷ rest) W at placed e = absurd (cc only e)
+waves-sound ((t ∷ w) ∷ rest) W at {after} placed e =
+    elim (option-cases (put_all (t ∷ w) (suc (length W)) at)) [
+      | inl none ↦ let e' = next-waves rest W t w at none e in absurd (cc only e')
+      | inr (now, first) ↦
+          let (own, long) = put-sound W [] (t ∷ w) at (start W at placed) first in
+          let (all, long', filled) = waves-sound rest (W ++ [ t ∷ w ]) now own (next-waves rest W t w at first e) in
+          (subst (λ V. Placed V after) (append_assoc W [ t ∷ w ] rest) all, long' ∙ long,
+            λ m. filled (mem_of_ne_of_mem (λ clash. cc only clash) m))
+    ]
+
+pub waves-refuse : (rest W : List (List ℕ)) (at : List ℕ) → Placed W at
+    → put_waves rest (length W) at ≡ None
+    → Nodup (flatten W ++ flatten rest)
+    → ((x : ℕ) → Mem x (flatten rest) → x < length at)
+    → ¬ ¬ Mem [] rest
+unfolding flatten
+waves-refuse [] W at placed e once low filled = cc only e
+waves-refuse ([] ∷ rest) W at placed e once low filled = filled mem-cons_self
+waves-refuse ((t ∷ w) ∷ rest) W at placed e once low filled =
+    let once' = subst⁻¹ Nodup (append_assoc (flatten W) (t ∷ w) (flatten rest)) once in
+    elim (option-cases (put_all (t ∷ w) (suc (length W)) at)) [
+      | inl none ↦
+          put-refuses W [] (t ∷ w) at (start W at placed) none
+            (subst⁻¹ (λ l. Nodup (l ++ t ∷ w)) (append-nil (flatten W)) (Nodup-append.0 once').0)
+            λ x m. low x (mem-append_left (flatten rest) m)
+      | inr (now, first) ↦
+          let (own, long) = put-sound W [] (t ∷ w) at (start W at placed) first in
+          waves-refuse rest (W ++ [ t ∷ w ]) now own (next-waves rest W t w at first e)
+            (subst⁻¹ (λ l. Nodup (l ++ flatten rest)) (flatten-snoc W (t ∷ w)) once')
+            (λ x m. subst⁻¹ (λ n. x < n) long (low x (mem-append_right (t ∷ w) m)))
+            λ m. filled (mem-cons_of_mem (t ∷ w) m)
+    ]
+
+-- ---- The three passes over the marks
+
+pub test-cases : (a b : Bool) → (a && b) ≡ true → (a ≡ true) × (b ≡ true)
+test-cases true b e = (refl, e)
+test-cases false b e = absurd (cc only e)
+
+pub all-marked : (at : List ℕ) → all_marked at ≡ true → (t : ℕ) → t < length at → 0 < get at t
+all-marked [] e t low = absurd omega
+all-marked (s ∷ at) e zero low = grind only (test-cases (ltb 0 s) (all_marked at) e)
+all-marked (s ∷ at) e (suc t) low = all-marked at (test-cases (ltb 0 s) (all_marked at) e).1 t (omega only low)
+
+pub is-all-marked : (at : List ℕ) → ((t : ℕ) → t < length at → 0 < get at t) → all_marked at ≡ true
+is-all-marked [] some = refl
+is-all-marked (s ∷ at) some =
+    let first : 0 < s = some 0 omega in
+    let rest = is-all-marked at λ t low. some (suc t) (omega only low) in
+    grind only (first, rest)
+
+mem-cases : {e x : ℕ × ℕ} {rest : List (ℕ × ℕ)} {P : Type 0} → IsProp P
+    → Mem x (e ∷ rest) → (x ≡ e → P) → (Mem x rest → P) → P
+mem-cases prop m = Or.elim prop (eq-or-mem_of_mem-cons m)
+
+Early : List ℕ → ℕ × ℕ → Type 0
+Early at e = (0 < get at e.0) × (get at e.0 < get at e.1)
+
+pub is-early : (at : List ℕ) (E : List (ℕ × ℕ)) → in_order E at ≡ true
+    → (d t : ℕ) → Mem (d, t) E → (0 < get at d) × (get at d < get at t)
+is-early at [] ok d t m = absurd (not-mem-nil m)
+is-early at (e ∷ E) ok d t m =
+    let (now, later) = test-cases (ltb 0 (get at e.0) && ltb (get at e.0) (get at e.1)) (in_order E at) ok in
+    let own : (0 < get at e.0) × (get at e.0 < get at e.1) = (grind only now, grind only now) in
+    mem-cases (×_prop le_prop le_prop) m
+      (λ same. subst⁻¹ (λ (x : ℕ × ℕ). (0 < get at x.0) × (get at x.0 < get at x.1)) same own)
+      λ rest. is-early at E later d t rest
+
+pub all-early : (at : List ℕ) (E : List (ℕ × ℕ))
+    → ((d t : ℕ) → Mem (d, t) E → (0 < get at d) × (get at d < get at t)) → in_order E at ≡ true
+all-early at [] ok = refl
+all-early at (e ∷ E) ok =
+    let own = ok e.0 e.1 mem-cons_self in
+    let rest = all-early at E λ d t m. ok d t (mem-cons_of_mem e m) in
+    grind only (own.0, own.1, rest)
+
+pub is-apart : (at : List ℕ) (C : List (ℕ × ℕ)) → keep_apart C at ≡ true
+    → (i j : ℕ) → Mem (i, j) C → i ≢ j → 0 < get at i → get at i ≢ get at j
+is-apart at [] ok i j m differs some same = absurd (not-mem-nil m)
+is-apart at (c ∷ C) ok i j m differs some same =
+    let (now, later) =
+      test-cases (eqb c.0 c.1 || (eqb (get at c.0) 0 || not (eqb (get at c.0) (get at c.1)))) (keep_apart C at) ok in
+    mem-cases ⊥_prop m
+      (λ e.
+        let one = ap (λ (x : ℕ × ℕ). x.0) e in
+        let two = ap (λ (x : ℕ × ℕ). x.1) e in
+        grind only (now, one, two, ap (get at) one, ap (get at) two, differs, some, same))
+      λ rest. is-apart at C later i j rest differs some same
+
+pub all-apart : (at : List ℕ) (C : List (ℕ × ℕ))
+    → ((i j : ℕ) → Mem (i, j) C → i ≢ j → 0 < get at i → get at i ≢ get at j) → keep_apart C at ≡ true
+all-apart at [] ok = refl
+all-apart at (c ∷ C) ok =
+    let own = ok c.0 c.1 mem-cons_self in
+    let rest = all-apart at C λ i j m. ok i j (mem-cons_of_mem c m) in
+    let now : (eqb c.0 c.1 || (eqb (get at c.0) 0 || not (eqb (get at c.0) (get at c.1)))) ≡ true = grind only (own) in
+    grind only (now, rest)
+
+-- ---- The theorems
+
+pub is-marked : (W : List (List ℕ)) (at : List ℕ) (t : ℕ) → Placed W at → Mem t (flatten W) → 0 < get at t
+is-marked W at t placed m =
+    let side : (0 < get at t) ⊎ (get at t ≡ 0) = omega in
+    elim side [ inl some ↦ some | inr none ↦ absurd (unmarked W at t placed none m) ]
+
+pub once-if-marked : (n : ℕ) (W : List (List ℕ)) (at : List ℕ) → Placed W at → length at ≡ n
+    → all_marked at ≡ true → Once n W
+once-if-marked n W at placed long ok =
+    (perm_ext_iff_of_Nodup placed.once (nodup-tasks n)).1 λ t.
+      ( λ m. let low = get-low at t (is-marked W at t placed m) in task-below n (omega only (low, long))
+      , λ m. let low = below-task n m in marked W at t placed (all-marked at ok t (omega only (low, long))))
+
+-- T1
+pub sound : (n : ℕ) (E C : List (ℕ × ℕ)) (W : List (List ℕ)) (at : List ℕ)
+    → put_waves W 0 (replicate n 0) ≡ Some at
+    → all_marked at ≡ true → in_order E at ≡ true → keep_apart C at ≡ true → Valid n E C W
+sound n E C W at put full order apart =
+    let (placed, long, filled) = waves-sound W [] (replicate n 0) (nothing n) put in
+    let size : length at ≡ n = long ∙ length-replicate n 0 in
+    let early = is-early at E order in
+    ( once-if-marked n W at placed size full
+    , λ d t m.
+        let (some, less) = early d t m in
+        ( get at d - 1, get at t - 1, omega only (some, less), placed.back (get at d - 1) d (omega only some)
+        , placed.back (get at t - 1) t (omega only less))
+    , λ a i j mi mj differs clash.
+        let ei = placed.here a i mi in
+        let ej = placed.here a j mj in
+        elim clash [
+          | inl m ↦ is-apart at C apart i j m differs (omega only ei) (ei ∙ sym ej)
+          | inr m ↦ is-apart at C apart j i m (λ e. differs (sym e)) (omega only ej) (ej ∙ sym ei)
+        ]
+    , filled)
+
+-- T2, in two halves
+pub puts : (n : ℕ) (E C : List (ℕ × ℕ)) (W : List (List ℕ)) → Valid n E C W
+    → put_waves W 0 (replicate n 0) ≢ None
+unfolding flatten
+puts n E C W (perm, _, _, filled) refused =
+    waves-refuse W [] (replicate n 0) (nothing n) refused ((Perm.Nodup-iff perm).1 (nodup-tasks n))
+      (λ x m. subst⁻¹ (λ k. x < k) (length-replicate n 0) (below-task n ((Perm.mem_iff perm).0 m)))
+      filled
+
+pub complete : (n : ℕ) (E C : List (ℕ × ℕ)) (W : List (List ℕ)) (at : List ℕ) → Valid n E C W
+    → put_waves W 0 (replicate n 0) ≡ Some at
+    → (all_marked at ≡ true) × (in_order E at ≡ true) × (keep_apart C at ≡ true)
+complete n E C W at (perm, order, apart, _) put =
+    let (placed, long, _) = waves-sound W [] (replicate n 0) (nothing n) put in
+    let size : length at ≡ n = long ∙ length-replicate n 0 in
+    ( is-all-marked at (λ t low.
+        is-marked W at t placed ((Perm.mem_iff perm).1 (task-below n (omega only (low, size)))))
+    , all-early at E (λ d t m.
+        let (a, b, less, md, mt) = order d t m in
+        let ed = placed.here a d md in
+        let et = placed.here b t mt in
+        (omega only ed, omega only (ed, et, less)))
+    , all-apart at C λ i j m differs some same.
+        let a = get at i - 1 in
+        let ei : get at i ≡ suc a = omega only some in
+        apart a i j (placed.back a i ei) (placed.back a j (sym same ∙ ei)) differs (inl m))

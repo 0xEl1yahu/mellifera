@@ -1,0 +1,3 @@
+# Keep Bazel's links out of the source tree, and be polite to the shared machine.
+common --symlink_prefix=build/bazel-
+build --jobs=6

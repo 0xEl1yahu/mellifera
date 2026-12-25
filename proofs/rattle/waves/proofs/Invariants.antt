@@ -1,0 +1,62 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.waves.crate.given use
+    all_marked-given, fill-given, hold_clashing-given, hold_late-given, in_order-given, keep_apart-given, pairs_below-given, put_all-given, put_waves-given,
+    schedule-given
+from Rattle.waves.crate.proofs.Scheduler use Going
+use Rattle.waves.specs.Model as model
+from RattleGenerated.Prelude use [], length, ◌+◌, ◌≡◌
+
+abbrev pub put_all {𝓁} : put_all-given {𝓁, _}
+put_all = record {
+  loop-t = λ now. model.put_all now.t-iterator now.s now.at.old ≡ model.put_all now.w.now now.s now.args.at.old;
+}
+
+abbrev pub put_waves {𝓁} : put_waves-given {𝓁, _}
+put_waves = record {
+  loop-w = λ now.
+    (model.put_waves now.w-iterator now.s now.at.old ≡ model.put_waves now.waves.now 0 now.args.at.old)
+    × (now.s + length now.w-iterator ≡ length now.waves.now);
+}
+
+abbrev pub all_marked {𝓁} : all_marked-given {𝓁, _}
+all_marked = record { loop-s = λ now. model.all_marked now.s-iterator ≡ model.all_marked now.at.now; }
+
+abbrev pub in_order {𝓁} : in_order-given {𝓁, _}
+in_order = record { loop-d = λ now. model.in_order now.d-iterator now.at.now ≡ model.in_order now.edges.now now.at.now; }
+
+abbrev pub keep_apart {𝓁} : keep_apart-given {𝓁, _}
+keep_apart = record {
+  loop-i = λ now. model.keep_apart now.i-iterator now.at.now ≡ model.keep_apart now.clashes.now now.at.now;
+}
+
+abbrev pub hold_late {𝓁} : hold_late-given {𝓁, _}
+hold_late = record {
+  loop-d = λ now.
+    model.hold_late now.d-iterator now.at.now now.held.old ≡ model.hold_late now.edges.now now.at.now now.args.held.old;
+}
+
+abbrev pub hold_clashing {𝓁} : hold_clashing-given {𝓁, _}
+hold_clashing = record {
+  loop-i = λ now.
+    model.hold_clashing now.i-iterator now.t now.held.old ≡ model.hold_clashing now.clashes.now now.t now.args.held.old;
+}
+
+abbrev pub fill {𝓁} : fill-given {𝓁, _}
+fill = record {
+  loop-t = λ now.
+    model.fill now.t-iterator now.clashes.now now.s now.at.old now.held.old now.w
+    ≡ model.fill now.order.now now.clashes.now now.s now.args.at.old now.args.held.old [];
+}
+
+-- The outer loop: the plan so far is right, and its waves are numbered from 1 to s. Each round places a task.
+abbrev pub schedule {𝓁} : schedule-given {𝓁, _}
+schedule = record {
+  loop-at = λ now.
+    Going now.n now.edges.now now.clashes.now now.order.now now.waves now.at × (now.s ≡ length now.waves);
+  loop-at-measure = λ now. model.unmarked now.at;
+}
+
+abbrev pub pairs_below {𝓁} : pairs_below-given {𝓁, _}
+pairs_below = record { loop-i = λ now. model.pairs_below now.i-iterator now.n ≡ model.pairs_below now.pairs.now now.n; }

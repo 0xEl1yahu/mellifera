@@ -1,0 +1,74 @@
+-- The test of the scheduler's assumptions says yes just when they hold.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, length, ltb, not, refl, true, ℕ,
+    ◌&&◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
+from Rattle.waves.specs use
+    Apart, Below, Clash, Fits, NoneEmpty, Once, Ordered, Stuck, Valid, tasks, wave
+from Rattle.waves.specs.Model use
+    all_marked, get, in_order, keep_apart, pairs_below, put_all, put_waves, then
+from native.List use
+    get_or, get_or-append, get_or-append_right, get_or-eq_default, get_or-replicate, get_or-set-ne, get_or-set_same,
+    length-append, length-replicate, length-set, replicate, set
+from std.List use
+    Mem, Mem-prop, Nodup, Nodup-append, Nodup-cons, Nodup-nil, Perm, append-nil, append_assoc, eq-or-mem_of_mem-cons,
+    flatten, mem-append, mem-append_left, mem-append_right, mem-cons_of_mem, mem-cons_self, mem_of_ne_of_mem,
+    not-mem-nil, perm_ext_iff_of_Nodup
+use std.List.Perm
+use std.Logic.Or
+from native.Bridge use le_prop
+from std.HLevel use ×_prop, ⊥_prop
+from std.Path use ap, subst, subst⁻¹, sym, ◌∙◌
+from Rattle.waves.crate.proofs.Checker use
+    all-marked, is-all-marked, is-marked, once-if-marked, put-refuses, put-sound, test-cases
+from Rattle.waves.crate.proofs.Lists use below-task, nodup-tasks, task-below
+from Rattle.waves.crate.proofs.Marks use Placed, nothing, start
+
+is-below : (n : ℕ) (E : List (ℕ × ℕ)) → pairs_below E n ≡ true → Below n E
+is-below n [] ok i j m = absurd (not-mem-nil m)
+is-below n (e ∷ E) ok i j m =
+    let (now, later) = test-cases (ltb e.0 n && ltb e.1 n) (pairs_below E n) ok in
+    let own : (e.0 < n) × (e.1 < n) = (grind only now, grind only now) in
+    Or.elim (×_prop le_prop le_prop) (eq-or-mem_of_mem-cons m)
+      (λ same. subst⁻¹ (λ (x : ℕ × ℕ). (x.0 < n) × (x.1 < n)) same own) λ rest. is-below n E later i j rest
+
+all-below : (n : ℕ) (E : List (ℕ × ℕ)) → Below n E → pairs_below E n ≡ true
+all-below n [] ok = refl
+all-below n (e ∷ E) ok =
+    let own = ok e.0 e.1 mem-cons_self in
+    let rest = all-below n E λ i j m. ok i j (mem-cons_of_mem e m) in
+    grind only (own.0, own.1, rest)
+
+one-wave : (P : List ℕ) → flatten [ P ] ≡ P
+unfolding flatten
+one-wave P = append-nil P
+
+simple : (P : List ℕ) → Nodup P → Nodup ((flatten [] ++ []) ++ P)
+unfolding flatten
+simple P once = once
+
+mod _ {n : ℕ} {E C : List (ℕ × ℕ)} {P : List ℕ} where
+  pub fits-if : {at : List ℕ} → put_all P 1 (replicate n 0) ≡ Some at → all_marked at ≡ true
+      → pairs_below E n ≡ true → pairs_below C n ≡ true → Fits n E C P
+  fits-if {at} put full edges clashes =
+      let (placed, long) = put-sound [] [] P (replicate n 0) (start [] (replicate n 0) (nothing n)) put in
+      ( subst (λ l. Perm l (tasks n)) (one-wave P)
+          (once-if-marked n [ P ] at placed (long ∙ length-replicate n 0) full)
+      , is-below n E edges, is-below n C clashes)
+
+  pub fits-puts : Fits n E C P → put_all P 1 (replicate n 0) ≢ None
+  fits-puts (perm, _, _) refused =
+      put-refuses [] [] P (replicate n 0) (start [] (replicate n 0) (nothing n)) refused
+        (simple P ((Perm.Nodup-iff perm).1 (nodup-tasks n)))
+        λ x m. subst⁻¹ (λ k. x < k) (length-replicate n 0) (below-task n ((Perm.mem_iff perm).0 m))
+
+  pub fits-marks : {at : List ℕ} → Fits n E C P → put_all P 1 (replicate n 0) ≡ Some at
+      → (all_marked at ≡ true) × (pairs_below E n ≡ true) × (pairs_below C n ≡ true)
+  fits-marks {at} (perm, edges, clashes) put =
+      let (placed, long) = put-sound [] [] P (replicate n 0) (start [] (replicate n 0) (nothing n)) put in
+      let size : length at ≡ n = long ∙ length-replicate n 0 in
+      ( is-all-marked at (λ t low.
+          is-marked [ P ] at t placed
+            (subst⁻¹ (Mem t) (one-wave P) ((Perm.mem_iff perm).1 (task-below n (omega only (low, size))))))
+      , all-below n E edges, all-below n C clashes)

@@ -1,0 +1,9 @@
+# Bazel's cache of results outlives `bazel clean`. `no-cache` keeps ours out of it, so check.sh --clean checks again.
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "waves",
+    tags = ["no-cache"],
+    visibility = ["//visibility:public"],
+    deps = ["@rattle//library/std"],
+)

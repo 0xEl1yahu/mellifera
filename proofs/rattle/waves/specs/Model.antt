@@ -1,0 +1,75 @@
+-- What the loops compute, as functions on lists. No theorem's meaning depends on this file: the program is proved to
+-- compute these, and these are proved to meet the definitions in specs/Lib.antt.
+-- A mark list `at` has an entry for each task: 0 if it isn't placed yet, and otherwise its wave's number plus one.
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌
+from native.Bool use eqb, ltb
+from native.List use get_or, length
+pub from native.List use set
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+
+
+abbrev pub get : List ℕ → ℕ → ℕ
+get at t = get_or at t 0
+
+-- Marks the tasks of one wave with s, unless one is no task or is marked already.
+abbrev pub put_all : List ℕ → ℕ → List ℕ → Option (List ℕ)
+put_all [] s at = some at
+put_all (t ∷ rest) s at =
+    cond (ltb t (length at) && eqb (get at t) 0) (put_all rest s (set at t s)) none
+
+abbrev pub then : Option (List ℕ) → (List ℕ → Option (List ℕ)) → Option (List ℕ)
+then none next = none
+then (some at) next = next at
+
+-- Marks the waves with s + 1, s + 2 and so on, unless one is empty.
+abbrev pub put_waves : List (List ℕ) → ℕ → List ℕ → Option (List ℕ)
+put_waves [] s at = some at
+put_waves (w ∷ rest) s at =
+    cond (eqb (length w) 0) none (then (put_all w (suc s) at) λ next. put_waves rest (suc s) next)
+
+abbrev pub all_marked : List ℕ → Bool
+all_marked [] = true
+all_marked (s ∷ rest) = ltb 0 s && all_marked rest
+
+abbrev pub in_order : List (ℕ × ℕ) → List ℕ → Bool
+in_order [] at = true
+in_order (e ∷ rest) at = (ltb 0 (get at e.0) && ltb (get at e.0) (get at e.1)) && in_order rest at
+
+abbrev pub keep_apart : List (ℕ × ℕ) → List ℕ → Bool
+keep_apart [] at = true
+keep_apart (c ∷ rest) at =
+    (eqb c.0 c.1 || (eqb (get at c.0) 0 || not (eqb (get at c.0) (get at c.1)))) && keep_apart rest at
+
+-- ---- The scheduler. A list `held` has 0 for each task that may go into the wave that is being filled.
+
+-- Holds each t with a (d, t) in E whose d isn't placed.
+abbrev pub hold_late : List (ℕ × ℕ) → List ℕ → List ℕ → List ℕ
+hold_late [] at held = held
+hold_late (e ∷ rest) at held = hold_late rest at (cond (eqb (get at e.0) 0) (set held e.1 1) held)
+
+-- Holds each task that clashes with t.
+abbrev pub hold_clashing : List (ℕ × ℕ) → ℕ → List ℕ → List ℕ
+hold_clashing [] t held = held
+hold_clashing (c ∷ rest) t held =
+    hold_clashing rest t
+      (let one = cond (eqb c.0 t) (set held c.1 1) held in cond (eqb c.1 t) (set one c.0 1) one)
+
+-- Goes through the tasks in order, and places each that is neither placed nor held. Gives the marks and the wave.
+abbrev pub fill : List ℕ → List (ℕ × ℕ) → ℕ → List ℕ → List ℕ → List ℕ → List ℕ × List ℕ
+fill [] C s at held w = (at, w)
+fill (t ∷ rest) C s at held w =
+    cond (eqb (get at t) 0 && eqb (get held t) 0)
+      (fill rest C s (set at t s) (hold_clashing C t held) (w ++ [ t ])) (fill rest C s at held w)
+
+-- How many tasks aren't placed.
+abbrev pub unmarked : List ℕ → ℕ
+unmarked [] = 0
+unmarked (s ∷ rest) = cond (eqb s 0) 1 0 + unmarked rest
+
+-- ---- What the scheduler assumes
+
+abbrev pub pairs_below : List (ℕ × ℕ) → ℕ → Bool
+pairs_below [] n = true
+pairs_below (e ∷ rest) n = (ltb e.0 n && ltb e.1 n) && pairs_below rest n

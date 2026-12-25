@@ -1,0 +1,71 @@
+-- The definitions of the brief: what a valid plan is, and what a stuck set is.
+-- Tasks are numbers. E and C are lists of pairs, W is a list of waves, and a wave is a list of tasks.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌
+from native.List use get_elem?, get_or
+from std.List use List, Mem, Perm, [], flatten, ◌++◌, ◌∷◌
+from std.Logic use ◌≢◌, ◌⊎◌
+from std.Option use some
+from std.Path use ◌≡◌
+
+pub use Rattle.waves.specs.Model as model
+pub mod Model
+
+-- [0, 1, ..., n - 1]
+abbrev pub tasks : ℕ → List ℕ
+tasks zero = []
+tasks (suc n) = tasks n ++ [ n ]
+
+-- clash(i, j): (i, j) or (j, i) is in C.
+abbrev pub Clash : List (ℕ × ℕ) → ℕ → ℕ → Type 0
+Clash C i j = Mem (i, j) C ⊎ Mem (j, i) C
+
+-- W[a]. Past the end it is the empty wave, which has no member.
+abbrev pub wave : List (List ℕ) → ℕ → List ℕ
+wave W a = get_or W a []
+
+-- V1 exactly once: the waves joined together are a permutation of [0, ..., n - 1].
+abbrev pub Once : ℕ → List (List ℕ) → Type 0
+Once n W = Perm (flatten W) (tasks n)
+
+-- V2 order: for each (d, t) in E there are a < b with d in W[a] and t in W[b].
+abbrev pub Ordered : List (ℕ × ℕ) → List (List ℕ) → Type 0
+Ordered E W =
+    (d t : ℕ) → Mem (d, t) E → (a : ℕ) × (b : ℕ) × (a < b) × Mem d (wave W a) × Mem t (wave W b)
+
+-- V3 apart: no wave holds two different tasks that clash.
+abbrev pub Apart : List (ℕ × ℕ) → List (List ℕ) → Type 0
+Apart C W = (a i j : ℕ) → Mem i (wave W a) → Mem j (wave W a) → i ≢ j → ¬ Clash C i j
+
+-- V4: no wave is empty.
+abbrev pub NoneEmpty : List (List ℕ) → Type 0
+NoneEmpty W = ¬ Mem [] W
+
+abbrev pub Valid : ℕ → List (ℕ × ℕ) → List (ℕ × ℕ) → List (List ℕ) → Type 0
+Valid n E C W = Once n W × Ordered E W × Apart C W × NoneEmpty W
+
+-- S is non-empty, has only tasks below n, and each t in S has some (d, t) in E with d in S.
+abbrev pub Stuck : ℕ → List (ℕ × ℕ) → List ℕ → Type 0
+Stuck n E S =
+    (S ≢ [])
+  × ((t : ℕ) → Mem t S → t < n)
+  × ((t : ℕ) → Mem t S → (d : ℕ) × Mem (d, t) E × Mem d S)
+
+-- What the scheduler assumes: P is a permutation of [0, ..., n - 1], and E and C have only numbers below n.
+abbrev pub Below : ℕ → List (ℕ × ℕ) → Type 0
+Below n pairs = (i j : ℕ) → Mem (i, j) pairs → (i < n) × (j < n)
+
+abbrev pub Fits : ℕ → List (ℕ × ℕ) → List (ℕ × ℕ) → List ℕ → Type 0
+Fits n E C P = Perm P (tasks n) × Below n E × Below n C
+
+-- x comes before t in P.
+abbrev pub Before : List ℕ → ℕ → ℕ → Type 0
+Before P x t =
+    (a : ℕ) × (b : ℕ) × (a < b) × (get_elem? P a ≡ some x) × (get_elem? P b ≡ some t)
+
+-- T6: if t is in wave k, and all that it depends on is in waves before an earlier wave j, then t clashes with a task
+-- of wave j that comes before t in P.
+abbrev pub Prompt : List (ℕ × ℕ) → List (ℕ × ℕ) → List ℕ → List (List ℕ) → Type 0
+Prompt E C P W =
+    (t j k : ℕ) → j < k → Mem t (wave W k)
+    → ((d : ℕ) → Mem (d, t) E → (a : ℕ) × (a < j) × Mem d (wave W a))
+    → (x : ℕ) × Mem x (wave W j) × Clash C x t × Before P x t
