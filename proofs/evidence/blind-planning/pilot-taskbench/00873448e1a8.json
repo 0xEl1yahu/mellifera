@@ -1,0 +1,186 @@
+{
+ "id": "00873448e1a8",
+ "ok": true,
+ "cost_usd": 0.02427,
+ "seconds": 7.2,
+ "draft": {
+  "version": 1,
+  "plan": "Apply reverb to example.wav, transcribe the result and extract any URLs from the transcript",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "End to end: reverb, transcription and URL extraction"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Audio Effects",
+    "instructions": "Apply a reverb effect to the input file example.wav. Use a light to moderate reverb so the speech stays intelligible for transcription. Save the result as out/example_reverb.wav and leave example.wav unchanged.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/example_reverb.wav"
+    ],
+    "area": [
+     "out/example_reverb.wav"
+    ],
+    "done_when": [
+     "test -s out/example_reverb.wav && ! cmp -s example.wav out/example_reverb.wav"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Audio-to-Text",
+    "instructions": "Transcribe the speech in out/example_reverb.wav, the reverb-processed audio, and save the full text to out/transcript.txt. Transcribe faithfully, keeping any spoken web addresses. Do not invent words for unclear passages; mark them [inaudible].",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "URL Extractor",
+    "instructions": "Extract all URLs from the text in out/transcript.txt and save them to out/urls.txt, one per line. Web addresses may be transcribed as spoken words, such as 'example dot com slash docs'. Convert these to URL form in the text given to the extractor, without changing out/transcript.txt and without guessing missing parts. If there are no URLs, write the single line NONE.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/urls.txt"
+    ],
+    "area": [
+     "out/urls.txt"
+    ],
+    "done_when": [
+     "test -s out/urls.txt && { grep -qx 'NONE' out/urls.txt || ! grep -qvE '^(https?://|www\\.)?[^[:space:]]+\\.[^[:space:]]+$' out/urls.txt; }"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_2b3abfc24410",
+  "plan": "Apply reverb to example.wav, transcribe the result and extract any URLs from the transcript",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_39b13e2b6339",
+    "title": "Audio Effects",
+    "instructions": "Apply a reverb effect to the input file example.wav. Use a light to moderate reverb so the speech stays intelligible for transcription. Save the result as out/example_reverb.wav and leave example.wav unchanged.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/example_reverb.wav"
+    ],
+    "area": [
+     "out/example_reverb.wav"
+    ],
+    "done_when": [
+     "test -s out/example_reverb.wav && ! cmp -s example.wav out/example_reverb.wav"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_f3573f63478d",
+    "title": "Audio-to-Text",
+    "instructions": "Transcribe the speech in out/example_reverb.wav, the reverb-processed audio, and save the full text to out/transcript.txt. Transcribe faithfully, keeping any spoken web addresses. Do not invent words for unclear passages; mark them [inaudible].",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_54300fdbac28",
+    "title": "URL Extractor",
+    "instructions": "Extract all URLs from the text in out/transcript.txt and save them to out/urls.txt, one per line. Web addresses may be transcribed as spoken words, such as 'example dot com slash docs'. Convert these to URL form in the text given to the extractor, without changing out/transcript.txt and without guessing missing parts. If there are no URLs, write the single line NONE.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/urls.txt"
+    ],
+    "area": [
+     "out/urls.txt"
+    ],
+    "done_when": [
+     "test -s out/urls.txt && { grep -qx 'NONE' out/urls.txt || ! grep -qvE '^(https?://|www\\.)?[^[:space:]]+\\.[^[:space:]]+$' out/urls.txt; }"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

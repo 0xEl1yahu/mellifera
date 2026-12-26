@@ -1,0 +1,256 @@
+{
+ "id": "07467de72082",
+ "ok": true,
+ "cost_usd": 0.029386000000000002,
+ "seconds": 9.9,
+ "draft": {
+  "version": 1,
+  "plan": "Turn the speech in example.mp4 into a spun article and use it to choose audio effects for example.wav",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "End to end: transcript, paraphrase, spun article and processed audio"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video-to-Text",
+    "instructions": "Call Video-to-Text on example.mp4 to transcribe all the speech in it. Save the full transcript as plain UTF-8 text in out/transcript/transcript.txt. Don't summarize or edit it. If the tool returns no speech or an error, report that and don't write a placeholder.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript/transcript.txt"
+    ],
+    "area": [
+     "out/transcript/"
+    ],
+    "done_when": [
+     "test -s out/transcript/transcript.txt",
+     "grep -q '[[:alpha:]]' out/transcript/transcript.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Text Paraphraser",
+    "instructions": "Call Text Paraphraser on the full contents of out/transcript/transcript.txt. The result must use different wording but keep the original meaning and all the main points. Save it as plain text in out/paraphrase/paraphrased.txt.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/paraphrase/paraphrased.txt"
+    ],
+    "area": [
+     "out/paraphrase/"
+    ],
+    "done_when": [
+     "test -s out/paraphrase/paraphrased.txt",
+     "! cmp -s out/transcript/transcript.txt out/paraphrase/paraphrased.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Article Spinner",
+    "instructions": "Call Article Spinner on the full contents of out/paraphrase/paraphrased.txt to create a new, unique article through synonym and syntax changes. Check that it reads coherently and hasn't changed any facts from the paraphrase. Save it as plain text in out/article/article.txt.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/article/article.txt"
+    ],
+    "area": [
+     "out/article/"
+    ],
+    "done_when": [
+     "test -s out/article/article.txt",
+     "! cmp -s out/paraphrase/paraphrased.txt out/article/article.txt"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Audio Effects",
+    "instructions": "Read out/article/article.txt and identify its subject, mood and setting. From these, write a concrete effects instruction covering reverb, equalization and, only where it suits the article, chorus or other effects. For example, a calm reflective piece might get soft reverb and warm EQ, while an energetic one might get brighter EQ and little reverb. Call Audio Effects on example.wav with that instruction. Save the result as out/audio/example_effects.wav and leave example.wav unchanged. Save the instruction and a short reason linking it to the article in out/audio/effects.txt.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/audio/example_effects.wav",
+     "out/audio/effects.txt"
+    ],
+    "area": [
+     "out/audio/"
+    ],
+    "done_when": [
+     "test -s out/audio/effects.txt",
+     "test -s out/audio/example_effects.wav",
+     "file out/audio/example_effects.wav | grep -q 'WAVE audio'",
+     "! cmp -s example.wav out/audio/example_effects.wav"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_f1606f789707",
+  "plan": "Turn the speech in example.mp4 into a spun article and use it to choose audio effects for example.wav",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_3f1ad3a023f7",
+    "title": "Video-to-Text",
+    "instructions": "Call Video-to-Text on example.mp4 to transcribe all the speech in it. Save the full transcript as plain UTF-8 text in out/transcript/transcript.txt. Don't summarize or edit it. If the tool returns no speech or an error, report that and don't write a placeholder.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript/transcript.txt"
+    ],
+    "area": [
+     "out/transcript/"
+    ],
+    "done_when": [
+     "test -s out/transcript/transcript.txt",
+     "grep -q '[[:alpha:]]' out/transcript/transcript.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_0515175d4b1b",
+    "title": "Text Paraphraser",
+    "instructions": "Call Text Paraphraser on the full contents of out/transcript/transcript.txt. The result must use different wording but keep the original meaning and all the main points. Save it as plain text in out/paraphrase/paraphrased.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/paraphrase/paraphrased.txt"
+    ],
+    "area": [
+     "out/paraphrase/"
+    ],
+    "done_when": [
+     "test -s out/paraphrase/paraphrased.txt",
+     "! cmp -s out/transcript/transcript.txt out/paraphrase/paraphrased.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_19294f0b2d6d",
+    "title": "Article Spinner",
+    "instructions": "Call Article Spinner on the full contents of out/paraphrase/paraphrased.txt to create a new, unique article through synonym and syntax changes. Check that it reads coherently and hasn't changed any facts from the paraphrase. Save it as plain text in out/article/article.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/article/article.txt"
+    ],
+    "area": [
+     "out/article/"
+    ],
+    "done_when": [
+     "test -s out/article/article.txt",
+     "! cmp -s out/paraphrase/paraphrased.txt out/article/article.txt"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_e5b1dc79381f",
+    "title": "Audio Effects",
+    "instructions": "Read out/article/article.txt and identify its subject, mood and setting. From these, write a concrete effects instruction covering reverb, equalization and, only where it suits the article, chorus or other effects. For example, a calm reflective piece might get soft reverb and warm EQ, while an energetic one might get brighter EQ and little reverb. Call Audio Effects on example.wav with that instruction. Save the result as out/audio/example_effects.wav and leave example.wav unchanged. Save the instruction and a short reason linking it to the article in out/audio/effects.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/audio/example_effects.wav",
+     "out/audio/effects.txt"
+    ],
+    "area": [
+     "out/audio/"
+    ],
+    "done_when": [
+     "test -s out/audio/effects.txt",
+     "test -s out/audio/example_effects.wav",
+     "file out/audio/example_effects.wav | grep -q 'WAVE audio'",
+     "! cmp -s example.wav out/audio/example_effects.wav"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

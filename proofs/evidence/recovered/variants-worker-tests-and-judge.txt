@@ -1,0 +1,99 @@
+Recorded 2026-12-24T18:55:01.542Z
+
+===== COMMAND =====
+sed -i '' 's#"HEAD", "internal/graph"\]#"HEAD", "internal"]#' variants.py
+cat > run_rust.py <<'E'
+#!/usr/bin/env python3
+"""Runs built variants on inputs and lets the judge decide. Knows nothing about labels.  run_rust.py FILE.jsonl [OUT.json]"""
+import json, subprocess, sys
+from pathlib import Path
+import judge, variants
+
+HERE = Path(__file__).resolve().parent
+
+
+def request(tasks):
+    return {"protocol": 1, "operation": "analyze", "milestones": ["M"], "tasks": [{"id": f"T{i}", "depends_on": [f"T{d}" for d in ds], "milestone": "M", "effort": "S", "area": a} for i, (ds, a) in enumerate(tasks)]}
+
+
+def encode(case):
+    if case["f"] == "F2":
+        deps = [[] for _ in range(case["n"])]
+        for t, d in case["links"]: deps[t].append(d)
+        return request([(d, [f"p{i}"]) for i, d in enumerate(deps)])
+    return request([([], case["a"]), ([], case["b"])])
+
+
+def decode(case, r):
+    """The variant's answer in the judge's terms, or None if it crashed or made no sense."""
+    try:
+        if case["f"] == "F3": return len(r["result"]["waves"]) == 2
+        num = lambda ids: [int(i[1:]) for i in ids]
+        if "result" in r: return ["order", num(r["result"]["order"])]
+        if r["error"]["code"] == "cycle": return ["loop", num(r["error"]["message"].removeprefix("cycle: ").removesuffix(" (each depends on the next)").split(" → "))]
+    except (KeyError, ValueError, TypeError): pass
+    return None
+
+
+def answers(name, cases):
+    b = variants.BUILD / name / "bin"
+    p = subprocess.run(["docker", "run", "--rm", "-i", "--network", "none", "--cpus", "4", "--memory", "4g", "--read-only", "--tmpfs", "/tmp", "--user", "65534", "-v", f"{b}:/bin2:ro", "-v", f"{HERE}/worker.py:/worker.py:ro", "two-layer:rust", "python3", "/worker.py", "/bin2/mellifera-graph"],
+                       input="\n".join(json.dumps(encode(c)) for c in cases) + "\n", capture_output=True, text=True, check=True)
+    return [decode(c, json.loads(l)) for c, l in zip(cases, p.stdout.splitlines(), strict=True)]
+
+
+def verdict(case, a):
+    if a is None: return "crashed or gave no usable answer"
+    if case["f"] == "F2": return judge.f2(case["n"], [tuple(l) for l in case["links"]], a)
+    return judge.f3(case["a"], case["b"], a)
+
+
+if __name__ == "__main__":
+    import concurrent.futures
+    cases = [json.loads(l) for l in open(sys.argv[1])]
+    def one(name):
+        mine = [c for c in cases if c["f"] == variants.function(name)]
+        got = answers(name, mine)
+        return name, len(mine), [(c, a, why) for c, a in zip(mine, got) if (why := verdict(c, a))]
+    out = {}
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        for name, n, bad in pool.map(one, variants.names()):
+            first = min(bad, key=lambda b: len(json.dumps(b[0])), default=None)
+            out[name] = {"function": variants.function(name), "inputs": n, "wrong": len(bad), "smallest": first}
+            print(name, variants.function(name), f"{len(bad)}/{n} wrong", json.dumps(first, ensure_ascii=False) if first else "")
+    if len(sys.argv) > 2: Path(sys.argv[2]).write_text(json.dumps(out, indent=1, ensure_ascii=False))
+E
+cat >> inputs.py <<'E'
+
+
+def small():
+    yield from ({"f": "F2", "n": n, "links": links} for n, links in graphs())
+    ps = paths()
+    yield from ({"f": "F3", "a": [a], "b": [b]} for a in ps for b in ps)
+
+
+if __name__ == "__main__":
+    import json
+    for case in small(): print(json.dumps(case))
+E
+mkdir -p ../../../fv-build; python3 inputs.py > ../../../fv-build/small.jsonl; wc -l ../../../fv-build/small.jsonl
+python3 variants.py && python3 run_rust.py ../../../fv-build/small.jsonl ../../../fv-build/found.json
+
+===== OUTPUT =====
+   32516 ../../../fv-build/small.jsonl
+v3bc332 F2 built | worker's own tests: error: test failed, to rerun pass `--test protocol`; test graph_errors_are_identical_on_both_operations ... FAILED; test result: FAILED. 14 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+v6107ff F3 built | worker's own tests: all pass
+vb3a20c F2 built | worker's own tests: error: test failed, to rerun pass `--test protocol`; test graph_errors_are_identical_on_both_operations ... FAILED; test result: FAILED. 14 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+vb6664b F3 built | worker's own tests: error: test failed, to rerun pass `--bin mellifera-graph`; test area::tests::witnesses_keep_placement_order_and_first_original_path ... FAILED; test corpus::analyses_and_next_steps_match_corpus ... FAILED; test result: FAILED. 8 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+vc4cbf9 F2 built | worker's own tests: error: test failed, to rerun pass `--test protocol`; test graph_errors_are_identical_on_both_operations ... FAILED; test result: FAILED. 14 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+vc9020b F3 built | worker's own tests: error: test failed, to rerun pass `--bin mellifera-graph`; test area::tests::go_unicode_and_path_rules ... FAILED; test corpus::analyses_and_next_steps_match_corpus ... FAILED; test result: FAILED. 8 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+ve5e57e F2 built | worker's own tests: all pass
+vf8d799 F3 built | worker's own tests: all pass
+v3bc332 F2 0/4627 wrong 
+v6107ff F3 0/27889 wrong 
+vb3a20c F2 185/4627 wrong [{"f": "F2", "n": 1, "links": [[0, 0]]}, ["order", [0]], "R1: accepted a plan with a loop"]
+vb6664b F3 6406/27889 wrong [{"f": "F3", "a": ["A"], "b": ["."]}, false, "R1: missed a conflict"]
+vc4cbf9 F2 1300/4627 wrong [{"f": "F2", "n": 2, "links": [[0, 0]]}, null, "crashed or gave no usable answer"]
+vc9020b F3 4/27889 wrong [{"f": "F3", "a": ["İ"], "b": ["i"]}, false, "R1: missed a conflict"]
+ve5e57e F2 0/4627 wrong 
+vf8d799 F3 0/27889 wrong

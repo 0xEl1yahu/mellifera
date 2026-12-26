@@ -1,0 +1,184 @@
+{
+ "id": "06cbc8d29349",
+ "ok": true,
+ "cost_usd": 0.026508,
+ "seconds": 7.7,
+ "draft": {
+  "version": 1,
+  "plan": "Simplify the plastic waste essay, extract its main keywords and write a more detailed description of them",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: simplified essay and its main keywords"
+   },
+   {
+    "id": "M2",
+    "name": "Detailed descriptive text about the keywords"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Text Simplifier",
+    "instructions": "Call Text Simplifier once on the essay below. Use plain language and short sentences, and keep every point: environmental issues are hard to understand; plastic is used widely around the world; it severely affects the environment by polluting waterways, harming wildlife and contributing to climate change. Add no new claims. Save the result to out/simplified.txt.\n\nEssay: \"The complex environmental issues are indeed hard to understand. For instance, plastic, which is greatly used worldwide, has severe consequences for our environment. It pollutes waterways, harms wildlife, and contributes to climate change.\"",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/simplified.txt"
+    ],
+    "area": [
+     "out/simplified.txt"
+    ],
+    "done_when": [
+     "test -s out/simplified.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Keyword Extractor",
+    "instructions": "Call Keyword Extractor once on the essay below. Keep the main keywords and phrases, such as those about plastic, its use and its environmental effects, and leave out filler words. Save the list to out/keywords.txt, one per line.\n\nEssay: \"The complex environmental issues are indeed hard to understand. For instance, plastic, which is greatly used worldwide, has severe consequences for our environment. It pollutes waterways, harms wildlife, and contributes to climate change.\"",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/keywords.txt"
+    ],
+    "area": [
+     "out/keywords.txt"
+    ],
+    "done_when": [
+     "test -s out/keywords.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Text Expander",
+    "instructions": "Read the keywords in out/keywords.txt and call Text Expander once on the whole list. Ask for a detailed, descriptive text in clear language, with a short paragraph for each keyword or group of closely related keywords, explaining how it relates to the environmental impact of plastic waste. Check that every keyword is covered and that the factual claims are accurate and not overstated. Save the result to out/expanded.txt. In the final answer to the user, present the simplified essay from out/simplified.txt, the keyword list and this expanded text.",
+    "depends_on": [
+     "T1",
+     "T2"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/expanded.txt"
+    ],
+    "area": [
+     "out/expanded.txt"
+    ],
+    "done_when": [
+     "test -s out/expanded.txt"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_7bbc3e3e53f5",
+  "plan": "Simplify the plastic waste essay, extract its main keywords and write a more detailed description of them",
+  "critical_path": [
+   "T1",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1",
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_057c9d1e45d5",
+    "title": "Text Simplifier",
+    "instructions": "Call Text Simplifier once on the essay below. Use plain language and short sentences, and keep every point: environmental issues are hard to understand; plastic is used widely around the world; it severely affects the environment by polluting waterways, harming wildlife and contributing to climate change. Add no new claims. Save the result to out/simplified.txt.\n\nEssay: \"The complex environmental issues are indeed hard to understand. For instance, plastic, which is greatly used worldwide, has severe consequences for our environment. It pollutes waterways, harms wildlife, and contributes to climate change.\"",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/simplified.txt"
+    ],
+    "area": [
+     "out/simplified.txt"
+    ],
+    "done_when": [
+     "test -s out/simplified.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_8aaaf7f069e2",
+    "title": "Keyword Extractor",
+    "instructions": "Call Keyword Extractor once on the essay below. Keep the main keywords and phrases, such as those about plastic, its use and its environmental effects, and leave out filler words. Save the list to out/keywords.txt, one per line.\n\nEssay: \"The complex environmental issues are indeed hard to understand. For instance, plastic, which is greatly used worldwide, has severe consequences for our environment. It pollutes waterways, harms wildlife, and contributes to climate change.\"",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/keywords.txt"
+    ],
+    "area": [
+     "out/keywords.txt"
+    ],
+    "done_when": [
+     "test -s out/keywords.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 2,
+    "on_critical_path": false
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_f99a4c3dbe42",
+    "title": "Text Expander",
+    "instructions": "Read the keywords in out/keywords.txt and call Text Expander once on the whole list. Ask for a detailed, descriptive text in clear language, with a short paragraph for each keyword or group of closely related keywords, explaining how it relates to the environmental impact of plastic waste. Check that every keyword is covered and that the factual claims are accurate and not overstated. Save the result to out/expanded.txt. In the final answer to the user, present the simplified essay from out/simplified.txt, the keyword list and this expanded text.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/expanded.txt"
+    ],
+    "area": [
+     "out/expanded.txt"
+    ],
+    "done_when": [
+     "test -s out/expanded.txt"
+    ],
+    "depends_on": [
+     "T1",
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 2,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

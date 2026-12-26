@@ -1,0 +1,194 @@
+{
+ "id": "0632177e1d18",
+ "ok": true,
+ "cost_usd": 0.025734,
+ "seconds": 8.0,
+ "draft": {
+  "version": 1,
+  "plan": "Colorize example.jpg, apply the style of style.jpg, and stitch the result with target.jpg into a panorama",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "End to end: colorized, styled and stitched panorama"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Image Colorizer",
+    "instructions": "Call the Image Colorizer tool once with the black and white photo example.jpg as input. Save the result as outputs/colorized.jpg. Leave example.jpg unchanged. Check that the output has plausible color and the same content as the input.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/colorized.jpg"
+    ],
+    "area": [
+     "outputs/colorized.jpg"
+    ],
+    "done_when": [
+     "file outputs/colorized.jpg | grep -q 'image data'",
+     "! cmp -s example.jpg outputs/colorized.jpg"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Image Style Transfer",
+    "instructions": "Call the Image Style Transfer tool once, with outputs/colorized.jpg as the content image and style.jpg as the style image. Save the result as outputs/styled.jpg. Check that the content of the photo is still recognizable and that the style of style.jpg is visible.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/styled.jpg"
+    ],
+    "area": [
+     "outputs/styled.jpg"
+    ],
+    "done_when": [
+     "file outputs/styled.jpg | grep -q 'image data'",
+     "! cmp -s outputs/colorized.jpg outputs/styled.jpg"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Image Stitcher",
+    "instructions": "Call the Image Stitcher tool once, with outputs/styled.jpg as the first image and target.jpg as the second, to make a panorama. Save the result as outputs/panorama.jpg. Check that both images appear in it. If the two scenes do not overlap, the result may be a side-by-side collage rather than a seamless panorama; say so in the report.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/panorama.jpg"
+    ],
+    "area": [
+     "outputs/panorama.jpg"
+    ],
+    "done_when": [
+     "file outputs/panorama.jpg | grep -q 'image data'",
+     "! cmp -s outputs/styled.jpg outputs/panorama.jpg",
+     "! cmp -s target.jpg outputs/panorama.jpg"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_9f871c8e0e64",
+  "plan": "Colorize example.jpg, apply the style of style.jpg, and stitch the result with target.jpg into a panorama",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_4301003c1e39",
+    "title": "Image Colorizer",
+    "instructions": "Call the Image Colorizer tool once with the black and white photo example.jpg as input. Save the result as outputs/colorized.jpg. Leave example.jpg unchanged. Check that the output has plausible color and the same content as the input.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/colorized.jpg"
+    ],
+    "area": [
+     "outputs/colorized.jpg"
+    ],
+    "done_when": [
+     "file outputs/colorized.jpg | grep -q 'image data'",
+     "! cmp -s example.jpg outputs/colorized.jpg"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_ed376ca32c6a",
+    "title": "Image Style Transfer",
+    "instructions": "Call the Image Style Transfer tool once, with outputs/colorized.jpg as the content image and style.jpg as the style image. Save the result as outputs/styled.jpg. Check that the content of the photo is still recognizable and that the style of style.jpg is visible.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/styled.jpg"
+    ],
+    "area": [
+     "outputs/styled.jpg"
+    ],
+    "done_when": [
+     "file outputs/styled.jpg | grep -q 'image data'",
+     "! cmp -s outputs/colorized.jpg outputs/styled.jpg"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_44377b05d6ee",
+    "title": "Image Stitcher",
+    "instructions": "Call the Image Stitcher tool once, with outputs/styled.jpg as the first image and target.jpg as the second, to make a panorama. Save the result as outputs/panorama.jpg. Check that both images appear in it. If the two scenes do not overlap, the result may be a side-by-side collage rather than a seamless panorama; say so in the report.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/panorama.jpg"
+    ],
+    "area": [
+     "outputs/panorama.jpg"
+    ],
+    "done_when": [
+     "file outputs/panorama.jpg | grep -q 'image data'",
+     "! cmp -s outputs/styled.jpg outputs/panorama.jpg",
+     "! cmp -s target.jpg outputs/panorama.jpg"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

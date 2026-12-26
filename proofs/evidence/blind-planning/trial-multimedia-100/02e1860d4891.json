@@ -1,0 +1,186 @@
+{
+ "id": "02e1860d4891",
+ "ok": true,
+ "cost_usd": 0.027472000000000003,
+ "seconds": 8.9,
+ "draft": {
+  "version": 1,
+  "plan": "Make a slideshow from example.jpg and another_example.jpg, extract its audio and reduce the background noise if there is audio to clean",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: slideshow, extracted audio, noise-reduced audio"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Image-to-Video",
+    "instructions": "Call Image-to-Video once with example.jpg (the black and white photo) and another_example.jpg, in that order, to create a slideshow video. Save it as output/slideshow.mp4. Leave both source images unchanged, and don't colorize the black and white photo, as that wasn't requested. If either image is missing or unreadable, report it and stop.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/slideshow.mp4"
+    ],
+    "area": [
+     "output/slideshow.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 output/slideshow.mp4 | grep -q video"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Video-to-Audio",
+    "instructions": "Call Video-to-Audio once on output/slideshow.mp4 and save the audio track as output/slideshow_audio.wav. A slideshow made from two still images may have no audio track, or only a silent one. In that case, don't generate or substitute any audio. Tell the user there is nothing to extract or denoise, ask whether they have music or a voice recording to add, and stop.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/slideshow_audio.wav"
+    ],
+    "area": [
+     "output/slideshow_audio.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 output/slideshow_audio.wav | grep -q audio"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Audio Noise Reduction",
+    "instructions": "Call Audio Noise Reduction once on output/slideshow_audio.wav and save the result as output/slideshow_audio_denoised.wav, keeping the original for comparison. If the audio is silent or has no noticeable background noise, tell the user that instead of claiming an improvement.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/slideshow_audio_denoised.wav"
+    ],
+    "area": [
+     "output/slideshow_audio_denoised.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 output/slideshow_audio_denoised.wav | grep -q audio"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_6b824645cdaf",
+  "plan": "Make a slideshow from example.jpg and another_example.jpg, extract its audio and reduce the background noise if there is audio to clean",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_3ad7cf092b8a",
+    "title": "Image-to-Video",
+    "instructions": "Call Image-to-Video once with example.jpg (the black and white photo) and another_example.jpg, in that order, to create a slideshow video. Save it as output/slideshow.mp4. Leave both source images unchanged, and don't colorize the black and white photo, as that wasn't requested. If either image is missing or unreadable, report it and stop.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/slideshow.mp4"
+    ],
+    "area": [
+     "output/slideshow.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 output/slideshow.mp4 | grep -q video"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_9f0fd29318dc",
+    "title": "Video-to-Audio",
+    "instructions": "Call Video-to-Audio once on output/slideshow.mp4 and save the audio track as output/slideshow_audio.wav. A slideshow made from two still images may have no audio track, or only a silent one. In that case, don't generate or substitute any audio. Tell the user there is nothing to extract or denoise, ask whether they have music or a voice recording to add, and stop.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/slideshow_audio.wav"
+    ],
+    "area": [
+     "output/slideshow_audio.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 output/slideshow_audio.wav | grep -q audio"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_510dae931012",
+    "title": "Audio Noise Reduction",
+    "instructions": "Call Audio Noise Reduction once on output/slideshow_audio.wav and save the result as output/slideshow_audio_denoised.wav, keeping the original for comparison. If the audio is silent or has no noticeable background noise, tell the user that instead of claiming an improvement.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/slideshow_audio_denoised.wav"
+    ],
+    "area": [
+     "output/slideshow_audio_denoised.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 output/slideshow_audio_denoised.wav | grep -q audio"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

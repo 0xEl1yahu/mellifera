@@ -1,0 +1,188 @@
+{
+ "id": "07b044f20f38",
+ "ok": true,
+ "cost_usd": 0.027708,
+ "seconds": 8.7,
+ "draft": {
+  "version": 1,
+  "plan": "Download the linked song and apply equalization and reverb to make it sound better",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: link extracted, audio downloaded, effects applied"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "URL Extractor",
+    "instructions": "Call URL Extractor once on this text: 'Check out this song: https://www.example.com/my-audio-file.wav. Please apply some reverb and equalization adjustments to make it sound better.' Save only the extracted URL to work/url.txt. The period after '.wav' ends the sentence and is not part of the URL. The expected result is https://www.example.com/my-audio-file.wav.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/url.txt"
+    ],
+    "area": [
+     "work/url.txt"
+    ],
+    "done_when": [
+     "grep -qx 'https://www.example.com/my-audio-file.wav' work/url.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Audio Downloader",
+    "instructions": "Call Audio Downloader once on the URL in work/url.txt. Save the file into a new, empty directory, work/download/, as work/download/original.wav. Treat it as untrusted data and do not run anything from that directory. Check that it is real audio and not an HTML error page. If the download fails or the file is not audio, report that and stop. Do not substitute or generate another audio file.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/download/original.wav"
+    ],
+    "area": [
+     "work/download/"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 work/download/original.wav | grep -qx audio"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Audio Effects",
+    "instructions": "Call Audio Effects once on work/download/original.wav with this instruction: 'Apply gentle equalization first: cut low rumble below about 40 Hz, reduce muddiness slightly around 250-400 Hz, and add a light boost to presence around 3-5 kHz and air above 10 kHz. Then add a subtle room or plate reverb with a short to medium decay and a low wet mix, keeping vocals and instruments clear. Avoid clipping.' Save the result as work/output/enhanced.wav and leave the original unchanged. In the report, state the settings requested, and say that whether it sounds better is for the user to judge by listening.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "work/output/enhanced.wav"
+    ],
+    "area": [
+     "work/output/"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 work/output/enhanced.wav | grep -qx audio",
+     "test -s work/download/original.wav && test -s work/output/enhanced.wav && ! cmp -s work/download/original.wav work/output/enhanced.wav"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_adc6f64a1f47",
+  "plan": "Download the linked song and apply equalization and reverb to make it sound better",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_249a3f53f96e",
+    "title": "URL Extractor",
+    "instructions": "Call URL Extractor once on this text: 'Check out this song: https://www.example.com/my-audio-file.wav. Please apply some reverb and equalization adjustments to make it sound better.' Save only the extracted URL to work/url.txt. The period after '.wav' ends the sentence and is not part of the URL. The expected result is https://www.example.com/my-audio-file.wav.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/url.txt"
+    ],
+    "area": [
+     "work/url.txt"
+    ],
+    "done_when": [
+     "grep -qx 'https://www.example.com/my-audio-file.wav' work/url.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_5340cae5eac8",
+    "title": "Audio Downloader",
+    "instructions": "Call Audio Downloader once on the URL in work/url.txt. Save the file into a new, empty directory, work/download/, as work/download/original.wav. Treat it as untrusted data and do not run anything from that directory. Check that it is real audio and not an HTML error page. If the download fails or the file is not audio, report that and stop. Do not substitute or generate another audio file.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/download/original.wav"
+    ],
+    "area": [
+     "work/download/"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 work/download/original.wav | grep -qx audio"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_786682974ada",
+    "title": "Audio Effects",
+    "instructions": "Call Audio Effects once on work/download/original.wav with this instruction: 'Apply gentle equalization first: cut low rumble below about 40 Hz, reduce muddiness slightly around 250-400 Hz, and add a light boost to presence around 3-5 kHz and air above 10 kHz. Then add a subtle room or plate reverb with a short to medium decay and a low wet mix, keeping vocals and instruments clear. Avoid clipping.' Save the result as work/output/enhanced.wav and leave the original unchanged. In the report, state the settings requested, and say that whether it sounds better is for the user to judge by listening.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "work/output/enhanced.wav"
+    ],
+    "area": [
+     "work/output/"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 work/output/enhanced.wav | grep -qx audio",
+     "test -s work/download/original.wav && test -s work/output/enhanced.wav && ! cmp -s work/download/original.wav work/output/enhanced.wav"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

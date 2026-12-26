@@ -1,0 +1,196 @@
+{
+ "id": "03090f6ba064",
+ "ok": true,
+ "cost_usd": 0.027444,
+ "seconds": 8.6,
+ "draft": {
+  "version": 1,
+  "plan": "Expand the cat scene description, retime example.mp4 to match it, and extract a still from the result",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: description to retimed video to still image"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Text Expander",
+    "instructions": "Call Text Expander once on this exact text: 'A cat quickly jogs across the screen.' Ask for a more detailed and descriptive version that keeps the same scene and makes the cat's pace and movement clear. Save the result as plain text in out/description.txt.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/description.txt"
+    ],
+    "area": [
+     "out/description.txt"
+    ],
+    "done_when": [
+     "test -s out/description.txt",
+     "test $(wc -w < out/description.txt) -gt 7"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Video Speed Changer",
+    "instructions": "Read out/description.txt and judge the pace it describes for the cat. Call Video Speed Changer once on example.mp4 with an instruction that matches that pace. The original sentence says the cat 'quickly jogs', so a moderate speed-up such as 1.25x is a sensible default. Use a slow-down only if the expanded text clearly calls for slow motion. The factor must not be 1x. Save the video as out/example_adjusted.mp4 without overwriting example.mp4. Write the chosen factor and a one-line reason to out/speed.txt. If example.mp4 is missing, stop and report it rather than using or generating another video.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/example_adjusted.mp4",
+     "out/speed.txt"
+    ],
+    "area": [
+     "out/example_adjusted.mp4",
+     "out/speed.txt"
+    ],
+    "done_when": [
+     "test -s out/speed.txt",
+     "a=$(ffprobe -v error -show_entries format=duration -of csv=p=0 example.mp4) && b=$(ffprobe -v error -show_entries format=duration -of csv=p=0 out/example_adjusted.mp4) && awk -v a=\"$a\" -v b=\"$b\" 'BEGIN { d = a - b; if (d < 0) d = -d; exit !(b > 0 && d > a * 0.05) }'"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Video-to-Image",
+    "instructions": "Call Video-to-Image once on out/example_adjusted.mp4 to extract one still image. Pick a moment where the cat is clearly visible mid-jog, matching out/description.txt; the middle of the video is a good default. Save it as out/frame.png in PNG format.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/frame.png"
+    ],
+    "area": [
+     "out/frame.png"
+    ],
+    "done_when": [
+     "test -s out/frame.png",
+     "file out/frame.png | grep -q 'PNG image data'"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_827bbb742733",
+  "plan": "Expand the cat scene description, retime example.mp4 to match it, and extract a still from the result",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_00b15f988684",
+    "title": "Text Expander",
+    "instructions": "Call Text Expander once on this exact text: 'A cat quickly jogs across the screen.' Ask for a more detailed and descriptive version that keeps the same scene and makes the cat's pace and movement clear. Save the result as plain text in out/description.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/description.txt"
+    ],
+    "area": [
+     "out/description.txt"
+    ],
+    "done_when": [
+     "test -s out/description.txt",
+     "test $(wc -w < out/description.txt) -gt 7"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_70a2801a0770",
+    "title": "Video Speed Changer",
+    "instructions": "Read out/description.txt and judge the pace it describes for the cat. Call Video Speed Changer once on example.mp4 with an instruction that matches that pace. The original sentence says the cat 'quickly jogs', so a moderate speed-up such as 1.25x is a sensible default. Use a slow-down only if the expanded text clearly calls for slow motion. The factor must not be 1x. Save the video as out/example_adjusted.mp4 without overwriting example.mp4. Write the chosen factor and a one-line reason to out/speed.txt. If example.mp4 is missing, stop and report it rather than using or generating another video.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/example_adjusted.mp4",
+     "out/speed.txt"
+    ],
+    "area": [
+     "out/example_adjusted.mp4",
+     "out/speed.txt"
+    ],
+    "done_when": [
+     "test -s out/speed.txt",
+     "a=$(ffprobe -v error -show_entries format=duration -of csv=p=0 example.mp4) && b=$(ffprobe -v error -show_entries format=duration -of csv=p=0 out/example_adjusted.mp4) && awk -v a=\"$a\" -v b=\"$b\" 'BEGIN { d = a - b; if (d < 0) d = -d; exit !(b > 0 && d > a * 0.05) }'"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_3bee0276d431",
+    "title": "Video-to-Image",
+    "instructions": "Call Video-to-Image once on out/example_adjusted.mp4 to extract one still image. Pick a moment where the cat is clearly visible mid-jog, matching out/description.txt; the middle of the video is a good default. Save it as out/frame.png in PNG format.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/frame.png"
+    ],
+    "area": [
+     "out/frame.png"
+    ],
+    "done_when": [
+     "test -s out/frame.png",
+     "file out/frame.png | grep -q 'PNG image data'"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

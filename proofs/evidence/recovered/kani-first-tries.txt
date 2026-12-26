@@ -1,0 +1,72 @@
+Recorded 2026-12-24T14:25:27.046Z
+
+===== COMMAND =====
+S=/private/tmp/claude-501/s/026003281187/scratchpad
+run() { docker run --rm --network none --memory 6g --cpus 4 --tmpfs /tmp:exec,size=3g --user 65534 -e HOME=/tmp -e CARGO_NET_OFFLINE=true -e CARGO_HOME=/tmp/c -e PATH=/kani/toolchain/bin:/kani/bin:/usr/bin:/bin -v "$PWD/internal:/src:ro" -v "$S/kani:/h:ro" two-layer:kani sh -c "cp -r /cargo /tmp/c; mkdir /tmp/r; cp -r /src /tmp/r/internal; cd /tmp/r/internal/graph/rust; cat /h/h.rs >> src/graph.rs; cat /h/a.rs >> src/area.rs; timeout 90 cargo-kani --harness $1 > /tmp/o 2>&1; echo rc \$?; grep -E 'VERIFICATION|FAILURE|UNDETERMINED|unwind|rror|unsupported|failed|Verification Time' /tmp/o | sort | uniq -c | sort -rn | head -20; tail -5 /tmp/o" > $S/kani/$1.log 2>&1; }
+run normalize_three & run normalize_short_unwind & run graph_two_tasks & wait
+for f in normalize_three normalize_short_unwind graph_two_tasks; do echo "=== $f"; cut -c1-260 $S/kani/$f.log; done
+
+===== OUTPUT =====
+=== normalize_three
+rc 124
+    152 Not unwinding loop _RNvNtNtCs6HUfo7bKt4i_4core5slice6memchr12memchr_naiveCsiEE73IidQsj_15mellifera_graph.0 iteration 8 file /home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/slice/memchr.rs 
+     73 Not unwinding loop memcmp.0 iteration 8 file <builtin-library-memcmp> line 25 function memcmp thread 0
+     50 Not unwinding loop _RNvNvNtNtCs6HUfo7bKt4i_4core5slice6memchr14memchr_aligned7runtimeCsiEE73IidQsj_15mellifera_graph.0 iteration 8 file /home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/slic
+      7 Not unwinding loop _RNvNtNtCs6HUfo7bKt4i_4core3str11validations19run_utf8_validation.1 iteration 8 file /home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/str/validations.rs line 248 column 1
+      6 Not unwinding loop _RNvXs_NtNtCs6HUfo7bKt4i_4core3str7patternNtB4_12CharSearcherNtB4_8Searcher10next_matchCsiEE73IidQsj_15mellifera_graph.0 iteration 8 file /home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/
+      5 aborting path on assume(false) at file /home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs line 2254 column 15 function <std::result::Result<usize, std::collections::TryReserveErrorK
+      5 aborting path on assume(false) at file /home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs line 2254 column 15 function <std::result::Result<std::ptr::NonNull<[u8]>, std::collections
+      5 aborting path on assume(false) at file /home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs line 2254 column 15 function <std::result::Result<std::ptr::NonNull<[u8]>, std::alloc::Allo
+      5 aborting path on assume(false) at file /home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs line 2254 column 15 function <std::result::Result<std::alloc::Layout, std::collections::Try
+      5 aborting path on assume(false) at file /home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs line 1037 column 15 function std::result::Result::<std::ptr::NonNull<[u8]>, std::alloc::All
+      5 aborting path on assume(false) at file /home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs line 1037 column 15 function std::result::Result::<std::alloc::Layout, std::alloc::LayoutEr
+      5 aborting path on assume(false) at file /home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs line 1336 column 15 function std::option::Option::<usize>::ok_or::<std::collections::TryRes
+      5 aborting path on assume(false) at file /home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/alloc/src/raw_vec/mod.rs line 929 column 38 function alloc::raw_vec::handle_error thread 0
+      5 aborting path on assume(false) at file /home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/alloc/src/raw_vec/mod.rs line 928 column 29 function alloc::raw_vec::handle_error thread 0
+      5 aborting path on assume(false) at file /home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/alloc/src/raw_vec/mod.rs line 927 column 11 function alloc::raw_vec::handle_error thread 0
+      5 aborting path on assume(false) at file /home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/alloc/src/collections/mod.rs line 135 column 15 function <std::collections::TryReserveErrorKind as std::clone:
+      5 aborting path on assume(false) at file /home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/alloc/src/alloc.rs line 683 column 9 function std::alloc::handle_alloc_error thread 0
+      5 aborting path on assume(false) at file /home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/alloc/src/alloc.rs line 677 column 13 function std::alloc::handle_alloc_error::rt_error thread 0
+      5 aborting path on assume(false) at file /home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/alloc/src/alloc.rs line 635 column 5 function std::alloc::handle_alloc_error::rt_error thread 0
+      1 warning: Found the following unsupported constructs:
+aborting path on assume(false) at file library/kani_core/src/models.rs line 283 column 17 function <usize as kani::rustc_intrinsics::ToISize>::to_isize thread 0
+aborting path on assume(false) at file library/kani/src/lib.rs line 65 column 1 function <usize as kani::rustc_intrinsics::ToISize>::to_isize thread 0
+aborting path on assume(false) at file /home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/panic.rs line 90 column 9 function <usize as kani::rustc_intrinsics::ToISize>::to_isize thread 0
+aborting path on assume(false) at file library/kani/src/lib.rs line 65 column 1 function kani::mem::cbmc::same_allocation thread 0
+aborting path on assume(false) at file library/kani_core/src/models.rs line 283 column 17 function <usize as kani::rustc_intrinsics::ToISize>::to_isize thread 0
+=== normalize_short_unwind
+rc 1
+  12926 	 - Status: UNDETERMINED
+     88 	 - Location: ../../../../../home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/io/error.rs:1073:28 in function std::io::ErrorKind::from_prim
+     22 	 - Description: "Rust intrinsic assumption failed"
+     21 	 - Location: ../../../../../home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ptr/non_null.rs:453:18 in function std::ptr::NonNull::<dyn std::error::Error + std::marker::Send + std::marker::
+     13 	 - Description: "assertion failed"
+     12 	 - Location: ../../../../../home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/io/error.rs:524:65 in function <std::io::Error as std::fmt::Display>::fmt::{closure#0}
+     12 	 - Location: ../../../../../home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/io/error.rs:504:82 in function core::io::error::<impl std::fmt::Debug for core::io::error::repr::Repr>::fmt::{cl
+      8 	 - Location: ../../../../c/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.157/src/error.rs:444:13 in function <serde_json::Error as std::fmt::Debug>::fmt
+      8 	 - Location: ../../../../c/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.157/src/error.rs:443:13 in function <serde_json::Error as std::fmt::Debug>::fmt
+      8 	 - Location: ../../../../c/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.157/src/error.rs:442:13 in function <serde_json::Error as std::fmt::Debug>::fmt
+      8 	 - Location: ../../../../c/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.157/src/error.rs:362:52 in function <serde_json::error::ErrorCode as std::fmt::Display>::fmt
+      8 	 - Location: ../../../../c/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.157/src/error.rs:352:15 in function serde_json::Error::fix_position::<{closure@serde_json::Deserializer<serde_json::de::StrRead<'_>>::fix_position::{closure#0}}>
+      8 	 - Location: ../../../../c/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.157/src/error.rs:351:12 in function serde_json::Error::fix_position::<{closure@serde_json::Deserializer<serde_json::de::StrRead<'_>>::fix_position::{closure#0}}>
+      7 	 - Location: ../../../../c/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.157/src/error.rs:361:15 in function <serde_json::error::ErrorCode as std::fmt::Display>::fmt
+      7 	 - Location: ../../../../../home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/num/error.rs:85:10 in function <std::num::IntErrorKind as std::fmt::Debug>::fmt
+      7 	 - Location: ../../../../../home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/io/error.rs:764:23 in function <std::io::ErrorKind as std::fmt::Debug>::fmt
+      7 	 - Location: ../../../../../home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/io/error.rs:1010:15 in function std::io::ErrorKind::as_str
+      7 	 - Location: ../../../../../home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/alloc/src/collections/mod.rs:135:15 in function <std::collections::TryReserveErrorKind as std::clone::Clone>::clone
+      6 	 - Location: ../../../../c/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.157/src/error.rs:555:15 in function serde_json::error::starts_with_digit
+      6 	 - Location: ../../../../c/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.157/src/error.rs:492:13 in function <serde_json::error::JsonUnexpected<'_> as std::fmt::Display>::fmt
+Verification Time: 1.9398363s
+
+Manual Harness Summary:
+Verification failed for - area::smoke::normalize_short_unwind
+Complete - 0 successfully verified harnesses, 1 failures, 1 total.
+=== graph_two_tasks
+rc 1
+      1 error: internal compiler error: Kani unexpectedly panicked at panicked at /rustc-dev/0330530c07ef3492d26ed03e1ce1791ce82f60ad/compiler/rustc_metadata/src/rmeta/decoder.rs:1513:26:
+      1 error: could not compile `mellifera-graph` (bin "mellifera-graph"); 1 warning emitted
+      1 error: Failed to compile `mellifera-graph` due to an internal compiler error.: error: internal compiler error: Kani unexpectedly panicked at panicked at /rustc-dev/0330530c07ef3492d26ed03e1ce1791ce82f60ad/compiler/rustc_metadata/src/rmeta/decoder.rs:15
+      1   process didn't exit successfully: `/kani/bin/kani-compiler --crate-name mellifera_graph --edition=2024 src/main.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat,unused-externs-silent --crate-type bin --emit=dep-info,li
+  process didn't exit successfully: `/kani/bin/kani-compiler --crate-name mellifera_graph --edition=2024 src/main.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat,unused-externs-silent --crate-type bin --emit=dep-info,link -C em
+error: Failed to compile `mellifera-graph` due to an internal compiler error.: error: internal compiler error: Kani unexpectedly panicked at panicked at /rustc-dev/0330530c07ef3492d26ed03e1ce1791ce82f60ad/compiler/rustc_metadata/src/rmeta/decoder.rs:1513:26:
+                                Definition key DefKey { parent: Some(DefIndex(7756)), disambiguated_data: DisambiguatedDefPathData { data: AnonConst, disambiguator: 0 } } of type `AnonConst` did not have any attributes stored.

@@ -1,0 +1,251 @@
+{
+ "id": "04ccd8558630",
+ "ok": true,
+ "cost_usd": 0.02865,
+ "seconds": 8.6,
+ "draft": {
+  "version": 1,
+  "plan": "Extract the audio from example.mp4, sync it back, transcribe the speech, and add a voiceover made from the transcript",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: audio extracted and synchronized back to the video"
+   },
+   {
+    "id": "M2",
+    "name": "Speech transcribed and voiceover added"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video-to-Audio",
+    "instructions": "Extract the audio track from example.mp4 and save it as output/example_audio.wav. Leave example.mp4 unchanged. If the video has no audio track, stop and report it.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/example_audio.wav"
+    ],
+    "area": [
+     "output/example_audio.wav"
+    ],
+    "done_when": [
+     "test -s output/example_audio.wav",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 output/example_audio.wav | grep -q audio"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Video Synchronization",
+    "instructions": "Synchronize the audio in output/example_audio.wav with the visuals of example.mp4. Save the result as output/example_synced.mp4. Keep the original video's duration, and leave example.mp4 unchanged.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/example_synced.mp4"
+    ],
+    "area": [
+     "output/example_synced.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 output/example_synced.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 output/example_synced.mp4 | grep -q audio"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Audio-to-Text",
+    "instructions": "Transcribe the speech in output/example_audio.wav and save the plain text to output/transcript.txt. Keep the spoken wording and language; do not summarize or rewrite it. If there is no intelligible speech, stop and report it instead of writing placeholder text.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/transcript.txt"
+    ],
+    "area": [
+     "output/transcript.txt"
+    ],
+    "done_when": [
+     "grep -q '[^[:space:]]' output/transcript.txt"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Video Voiceover",
+    "instructions": "Add a voiceover to output/example_synced.mp4 using the full text of output/transcript.txt as the script. The voiceover should replace the original speech so that two voices do not overlap, and follow the timing of the visuals as closely as the tool allows. Save the result as output/example_voiceover.mp4.",
+    "depends_on": [
+     "T2",
+     "T3"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/example_voiceover.mp4"
+    ],
+    "area": [
+     "output/example_voiceover.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 output/example_voiceover.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 output/example_voiceover.mp4 | grep -q audio"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_993b913a18ec",
+  "plan": "Extract the audio from example.mp4, sync it back, transcribe the speech, and add a voiceover made from the transcript",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2",
+    "T3"
+   ],
+   [
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_009ebc71bd43",
+    "title": "Video-to-Audio",
+    "instructions": "Extract the audio track from example.mp4 and save it as output/example_audio.wav. Leave example.mp4 unchanged. If the video has no audio track, stop and report it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/example_audio.wav"
+    ],
+    "area": [
+     "output/example_audio.wav"
+    ],
+    "done_when": [
+     "test -s output/example_audio.wav",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 output/example_audio.wav | grep -q audio"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2",
+     "T3"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_d7e787940ee9",
+    "title": "Video Synchronization",
+    "instructions": "Synchronize the audio in output/example_audio.wav with the visuals of example.mp4. Save the result as output/example_synced.mp4. Keep the original video's duration, and leave example.mp4 unchanged.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/example_synced.mp4"
+    ],
+    "area": [
+     "output/example_synced.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 output/example_synced.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 output/example_synced.mp4 | grep -q audio"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_219d140c1ff6",
+    "title": "Audio-to-Text",
+    "instructions": "Transcribe the speech in output/example_audio.wav and save the plain text to output/transcript.txt. Keep the spoken wording and language; do not summarize or rewrite it. If there is no intelligible speech, stop and report it instead of writing placeholder text.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/transcript.txt"
+    ],
+    "area": [
+     "output/transcript.txt"
+    ],
+    "done_when": [
+     "grep -q '[^[:space:]]' output/transcript.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 3,
+    "on_critical_path": false
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_e69f833681dc",
+    "title": "Video Voiceover",
+    "instructions": "Add a voiceover to output/example_synced.mp4 using the full text of output/transcript.txt as the script. The voiceover should replace the original speech so that two voices do not overlap, and follow the timing of the visuals as closely as the tool allows. Save the result as output/example_voiceover.mp4.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/example_voiceover.mp4"
+    ],
+    "area": [
+     "output/example_voiceover.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 output/example_voiceover.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 output/example_voiceover.mp4 | grep -q audio"
+    ],
+    "depends_on": [
+     "T2",
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 4,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

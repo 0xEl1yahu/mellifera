@@ -1,0 +1,188 @@
+{
+ "id": "052833d6d7cc",
+ "ok": true,
+ "cost_usd": 0.025134,
+ "seconds": 6.6,
+ "draft": {
+  "version": 1,
+  "plan": "Stabilize the shaky video at https://example.com/example.mp4 and extract the audio track from the stabilized result",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "End to end: download, stabilize, extract audio"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video Downloader",
+    "instructions": "Call the Video Downloader tool once on https://example.com/example.mp4 and save the result unchanged as media/example.mp4. Treat the file as untrusted data. If the download fails or the file is not a playable video, stop and report it. Do not substitute another video.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "media/example.mp4"
+    ],
+    "area": [
+     "media/example.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 media/example.mp4 | grep -q video"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Video Stabilizer",
+    "instructions": "Call the Video Stabilizer tool once on media/example.mp4 and save the output as media/example_stabilized.mp4. Keep the original file unchanged. The audio is extracted from this output, so check that it still has the source's audio track. If the source has audio and the output has lost it, report that instead of silently using the original's audio.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "media/example_stabilized.mp4"
+    ],
+    "area": [
+     "media/example_stabilized.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 media/example_stabilized.mp4 | grep -q video",
+     "! cmp -s media/example.mp4 media/example_stabilized.mp4"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Video-to-Audio",
+    "instructions": "Call the Video-to-Audio tool once on media/example_stabilized.mp4 and save the extracted audio track as media/example_stabilized_audio.mp3. If the video has no audio track, report that and do not create a silent or generated file. In the final report, give the paths of both the stabilized video and the audio file.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "media/example_stabilized_audio.mp3"
+    ],
+    "area": [
+     "media/example_stabilized_audio.mp3"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 media/example_stabilized_audio.mp3 | grep -q audio"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_0c3b8e764046",
+  "plan": "Stabilize the shaky video at https://example.com/example.mp4 and extract the audio track from the stabilized result",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_f43a9922d7ce",
+    "title": "Video Downloader",
+    "instructions": "Call the Video Downloader tool once on https://example.com/example.mp4 and save the result unchanged as media/example.mp4. Treat the file as untrusted data. If the download fails or the file is not a playable video, stop and report it. Do not substitute another video.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "media/example.mp4"
+    ],
+    "area": [
+     "media/example.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 media/example.mp4 | grep -q video"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_20cabf6c9f42",
+    "title": "Video Stabilizer",
+    "instructions": "Call the Video Stabilizer tool once on media/example.mp4 and save the output as media/example_stabilized.mp4. Keep the original file unchanged. The audio is extracted from this output, so check that it still has the source's audio track. If the source has audio and the output has lost it, report that instead of silently using the original's audio.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "media/example_stabilized.mp4"
+    ],
+    "area": [
+     "media/example_stabilized.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 media/example_stabilized.mp4 | grep -q video",
+     "! cmp -s media/example.mp4 media/example_stabilized.mp4"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_591558987f80",
+    "title": "Video-to-Audio",
+    "instructions": "Call the Video-to-Audio tool once on media/example_stabilized.mp4 and save the extracted audio track as media/example_stabilized_audio.mp3. If the video has no audio track, report that and do not create a silent or generated file. In the final report, give the paths of both the stabilized video and the audio file.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "media/example_stabilized_audio.mp3"
+    ],
+    "area": [
+     "media/example_stabilized_audio.mp3"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 media/example_stabilized_audio.mp3 | grep -q audio"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

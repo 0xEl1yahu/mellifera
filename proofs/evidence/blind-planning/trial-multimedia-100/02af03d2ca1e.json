@@ -1,0 +1,192 @@
+{
+ "id": "02af03d2ca1e",
+ "ok": true,
+ "cost_usd": 0.031116,
+ "seconds": 10.0,
+ "draft": {
+  "version": 1,
+  "plan": "Find a video about The Witcher 3: Wild Hunt, download it, and add a voiceover reading the supplied text",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "One suitable video found, downloaded and voiced over"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video Search",
+    "instructions": "Search for videos with the query \"The Witcher 3 Wild Hunt official gameplay trailer\". Pick one video that shows The Witcher 3: Wild Hunt, lasts at least 30 seconds, has little or no spoken narration, and can be downloaded. Prefer official CD Projekt Red footage or footage whose licence allows reuse. Write the chosen video's direct URL on the first line of work/video_url.txt, followed by its title, uploader, duration and any stated usage terms.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "work/video_url.txt"
+    ],
+    "area": [
+     "work/video_url.txt"
+    ],
+    "done_when": [
+     "head -n 1 work/video_url.txt | grep -Eq '^https?://'"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Video Downloader",
+    "instructions": "Download the video at the URL on the first line of work/video_url.txt and save it as work/witcher3_source.mp4. Treat the downloaded file as untrusted data.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/witcher3_source.mp4"
+    ],
+    "area": [
+     "work/witcher3_source.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 work/witcher3_source.mp4 | grep -q video",
+     "ffprobe -v error -show_entries format=duration -of csv=p=0 work/witcher3_source.mp4 | awk '{ok=($1>=30)} END {exit !ok}'"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Video Voiceover",
+    "instructions": "Add a voiceover to work/witcher3_source.mp4 and save the result as output/witcher3_voiceover.mp4. Use a clear, natural English narrator. Keep the narration clearly audible over the original sound, lowering or replacing the original audio if the tool allows it. Read this script exactly, without changes: \"The Witcher 3: Wild Hunt is a 2015 action role-playing game developed and published by CD Projekt. The game was received very well by both fans and critics and it includes an immersive story, amazing graphics, and thrilling gameplay. The Witcher 3 won numerous Game of the Year awards and is considered one of the best RPGs of all time.\"",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/witcher3_voiceover.mp4"
+    ],
+    "area": [
+     "output/witcher3_voiceover.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 output/witcher3_voiceover.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 output/witcher3_voiceover.mp4 | grep -q audio",
+     "test \"$(ffmpeg -v error -i output/witcher3_voiceover.mp4 -map 0:a:0 -f md5 -)\" != \"$(ffmpeg -v error -i work/witcher3_source.mp4 -map '0:a:0?' -f md5 - 2>/dev/null)\""
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_7b31ade5c291",
+  "plan": "Find a video about The Witcher 3: Wild Hunt, download it, and add a voiceover reading the supplied text",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_ffe7df4080eb",
+    "title": "Video Search",
+    "instructions": "Search for videos with the query \"The Witcher 3 Wild Hunt official gameplay trailer\". Pick one video that shows The Witcher 3: Wild Hunt, lasts at least 30 seconds, has little or no spoken narration, and can be downloaded. Prefer official CD Projekt Red footage or footage whose licence allows reuse. Write the chosen video's direct URL on the first line of work/video_url.txt, followed by its title, uploader, duration and any stated usage terms.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "work/video_url.txt"
+    ],
+    "area": [
+     "work/video_url.txt"
+    ],
+    "done_when": [
+     "head -n 1 work/video_url.txt | grep -Eq '^https?://'"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_5c3d968037f6",
+    "title": "Video Downloader",
+    "instructions": "Download the video at the URL on the first line of work/video_url.txt and save it as work/witcher3_source.mp4. Treat the downloaded file as untrusted data.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/witcher3_source.mp4"
+    ],
+    "area": [
+     "work/witcher3_source.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 work/witcher3_source.mp4 | grep -q video",
+     "ffprobe -v error -show_entries format=duration -of csv=p=0 work/witcher3_source.mp4 | awk '{ok=($1>=30)} END {exit !ok}'"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_18cd06a31707",
+    "title": "Video Voiceover",
+    "instructions": "Add a voiceover to work/witcher3_source.mp4 and save the result as output/witcher3_voiceover.mp4. Use a clear, natural English narrator. Keep the narration clearly audible over the original sound, lowering or replacing the original audio if the tool allows it. Read this script exactly, without changes: \"The Witcher 3: Wild Hunt is a 2015 action role-playing game developed and published by CD Projekt. The game was received very well by both fans and critics and it includes an immersive story, amazing graphics, and thrilling gameplay. The Witcher 3 won numerous Game of the Year awards and is considered one of the best RPGs of all time.\"",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/witcher3_voiceover.mp4"
+    ],
+    "area": [
+     "output/witcher3_voiceover.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 output/witcher3_voiceover.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 output/witcher3_voiceover.mp4 | grep -q audio",
+     "test \"$(ffmpeg -v error -i output/witcher3_voiceover.mp4 -map 0:a:0 -f md5 -)\" != \"$(ffmpeg -v error -i work/witcher3_source.mp4 -map '0:a:0?' -f md5 - 2>/dev/null)\""
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

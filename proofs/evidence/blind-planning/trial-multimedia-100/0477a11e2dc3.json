@@ -1,0 +1,299 @@
+{
+ "id": "0477a11e2dc3",
+ "ok": true,
+ "cost_usd": 0.031296000000000004,
+ "seconds": 11.0,
+ "draft": {
+  "version": 1,
+  "plan": "Turn the speech in example.wav into a more descriptive, unique text, then voice it as a new audio file with a changed pitch and voice gender",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "End to end: example.wav to a rewritten, re-voiced audio file"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Audio-to-Text",
+    "instructions": "Transcribe the speech in example.wav (the user's input file, at the working root) and save the full transcript as plain text to out/transcript.txt. Do not edit or summarize it. If the file is missing or contains no intelligible speech, stop and report that; do not invent a transcript.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Text Expander",
+    "instructions": "Expand the text in out/transcript.txt into a more detailed and descriptive version and save it to out/expanded.txt. Keep the original meaning, language, names and facts. Add descriptive detail, but no new factual claims. Write it as natural spoken prose, with no headings or lists, because it will be read aloud.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/expanded.txt"
+    ],
+    "area": [
+     "out/expanded.txt"
+    ],
+    "done_when": [
+     "test -s out/expanded.txt && test $(wc -w < out/expanded.txt) -gt $(wc -w < out/transcript.txt)"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Text Paraphraser",
+    "instructions": "Paraphrase out/expanded.txt so the wording is fresh and distinctive, and save it to out/final_text.txt. Keep the meaning, facts, names and level of descriptive detail. Keep it natural to read aloud.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/final_text.txt"
+    ],
+    "area": [
+     "out/final_text.txt"
+    ],
+    "done_when": [
+     "test -s out/final_text.txt && ! cmp -s out/final_text.txt out/expanded.txt"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Text-to-Audio",
+    "instructions": "Generate an audio file of a clear, natural voice speaking the contents of out/final_text.txt word for word, and save it to out/speech.wav. The text is the script to be spoken, not a description of a sound. No music or sound effects.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/speech.wav"
+    ],
+    "area": [
+     "out/speech.wav"
+    ],
+    "done_when": [
+     "test -s out/speech.wav && file out/speech.wav | grep -q 'WAVE audio'"
+    ]
+   },
+   {
+    "id": "T5",
+    "title": "Voice Changer",
+    "instructions": "Change the voice in out/speech.wav and save the result to out/final_voice.wav. The user asked for a different pitch and gender but gave no target. By default, switch to the opposite of the perceived gender of the speaker in example.wav (if unclear, use a female voice), with a pitch natural for that voice. Keep the words, pacing and intelligibility unchanged. In the result, state which gender and pitch were chosen so the user can ask for others.",
+    "depends_on": [
+     "T4"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/final_voice.wav"
+    ],
+    "area": [
+     "out/final_voice.wav"
+    ],
+    "done_when": [
+     "test -s out/final_voice.wav && file out/final_voice.wav | grep -q 'WAVE audio' && ! cmp -s out/final_voice.wav out/speech.wav"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_75d005e95653",
+  "plan": "Turn the speech in example.wav into a more descriptive, unique text, then voice it as a new audio file with a changed pitch and voice gender",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4",
+   "T5"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ],
+   [
+    "T5"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_305c3893e5e2",
+    "title": "Audio-to-Text",
+    "instructions": "Transcribe the speech in example.wav (the user's input file, at the working root) and save the full transcript as plain text to out/transcript.txt. Do not edit or summarize it. If the file is missing or contains no intelligible speech, stop and report that; do not invent a transcript.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4",
+     "T5"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_8de08ca78abc",
+    "title": "Text Expander",
+    "instructions": "Expand the text in out/transcript.txt into a more detailed and descriptive version and save it to out/expanded.txt. Keep the original meaning, language, names and facts. Add descriptive detail, but no new factual claims. Write it as natural spoken prose, with no headings or lists, because it will be read aloud.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/expanded.txt"
+    ],
+    "area": [
+     "out/expanded.txt"
+    ],
+    "done_when": [
+     "test -s out/expanded.txt && test $(wc -w < out/expanded.txt) -gt $(wc -w < out/transcript.txt)"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4",
+     "T5"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_388738cacce2",
+    "title": "Text Paraphraser",
+    "instructions": "Paraphrase out/expanded.txt so the wording is fresh and distinctive, and save it to out/final_text.txt. Keep the meaning, facts, names and level of descriptive detail. Keep it natural to read aloud.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/final_text.txt"
+    ],
+    "area": [
+     "out/final_text.txt"
+    ],
+    "done_when": [
+     "test -s out/final_text.txt && ! cmp -s out/final_text.txt out/expanded.txt"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4",
+     "T5"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_145b4eb5c180",
+    "title": "Text-to-Audio",
+    "instructions": "Generate an audio file of a clear, natural voice speaking the contents of out/final_text.txt word for word, and save it to out/speech.wav. The text is the script to be spoken, not a description of a sound. No music or sound effects.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/speech.wav"
+    ],
+    "area": [
+     "out/speech.wav"
+    ],
+    "done_when": [
+     "test -s out/speech.wav && file out/speech.wav | grep -q 'WAVE audio'"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [
+     "T5"
+    ],
+    "leads_to": [
+     "T5"
+    ],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   },
+   {
+    "id": "T5",
+    "fingerprint": "tk_574856b9e518",
+    "title": "Voice Changer",
+    "instructions": "Change the voice in out/speech.wav and save the result to out/final_voice.wav. The user asked for a different pitch and gender but gave no target. By default, switch to the opposite of the perceived gender of the speaker in example.wav (if unclear, use a female voice), with a pitch natural for that voice. Keep the words, pacing and intelligibility unchanged. In the result, state which gender and pitch were chosen so the user can ask for others.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/final_voice.wav"
+    ],
+    "area": [
+     "out/final_voice.wav"
+    ],
+    "done_when": [
+     "test -s out/final_voice.wav && file out/final_voice.wav | grep -q 'WAVE audio' && ! cmp -s out/final_voice.wav out/speech.wav"
+    ],
+    "depends_on": [
+     "T4"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 5,
+    "priority": 5,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

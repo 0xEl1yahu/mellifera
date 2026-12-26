@@ -1,0 +1,68 @@
+Recorded 2026-12-24T14:29:40.291Z
+
+===== COMMAND =====
+python3 - <<'E'
+p='spec_test.py';s=open(p).read()
+s=s.replace('''if __name__ == "__main__":
+    judge_golden()''','''def planned_defects():
+    """One wrong answer per planned defect, and one right answer beside it. The judge must tell them apart."""
+    ring = [(i, (i + 1) % 65) for i in range(65)]
+    f2 = [("never reports", 2, [(0, 1), (1, 0)], ("order", [])), ("misses a self-loop", 1, [(0, 0)], ("order", [0])),
+          ("names a task merely blocked", 3, [(0, 1), (1, 2), (2, 1)], ("loop", [0, 1, 2, 1])), ("only looks when nothing is ready", 3, [(1, 2), (2, 1)], ("order", [0])),
+          ("leaves out the closing task", 2, [(0, 1), (1, 0)], ("loop", [0, 1])), ("misses loops over 64", 65, ring, ("order", list(range(65))))]
+    f3 = [("matches part of a name", ["internal/api"], ["internal/apix"], True), ("case matters", ["Src"], ["src/x"], False), ("parent only if first", ["a/b"], ["a"], False),
+          (".. not resolved", ["x/../a"], ["a"], False), ("only English letters fold", ["É"], ["é/a"], False), (". covers too little", ["."], ["a"], False)]
+    bad = [n for n, *q in f2 if judge.f2(*q) is None] + [n for n, *q, a in f3 if judge.f3(*q, a) is None or judge.f3(*q, not a)]
+    bad += [q for q in [(65, ring, ("loop", [*range(65), 0])), (3, [(0, 1), (1, 2), (2, 1)], ("loop", [1, 2, 1])), (1, [(0, 0)], ("loop", [0, 0]))] if judge.f2(*q)]
+    check("judge rejects a sample of every planned defect", bad, len(f2) + len(f3) + 3)
+
+
+if __name__ == "__main__":
+    judge_golden()
+    planned_defects()''')
+open(p,'w').write(s)
+E
+S=/private/tmp/claude-501/s/026003281187/scratchpad
+python3 spec_test.py 2>&1 | cut -c1-300 &
+docker run --rm --network none --memory 6g --cpus 4 --tmpfs /tmp:exec,size=3g --user 65534 -e HOME=/tmp -e CARGO_NET_OFFLINE=true -e CARGO_HOME=/tmp/c -e PATH=/kani/toolchain/bin:/kani/bin:/usr/bin:/bin -v "$PWD/../../internal:/src:ro" -v "$S/kani:/h:ro" two-layer:kani sh -c "cp -r /cargo /tmp/c; mkdir /tmp/r; cp -r /src /tmp/r/internal; cd /tmp/r/internal/graph/rust; cat /h/a.rs >> src/area.rs; timeout 90 cargo-kani --harness normalize_short_unwind > /tmp/o 2>&1; grep -A2 -F 'Status: FAILURE' /tmp/o | grep Description | sort | uniq -c; grep -A12 'unsupported constructs' /tmp/o; grep -E 'VERIFICATION|CBMC|\*\* ' /tmp/o" &
+wait
+claude --version; claude --help | grep -i -A2 budget; docker ps -a --format '{{.Names}}' | grep '^gate-'; ls -d /private/tmp/gate.* 2>/dev/null; docker images --format '{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}' | grep two-layer
+
+===== OUTPUT =====
+      1 	 - Description: "unwinding assertion loop 0"
+warning: Found the following unsupported constructs:
+             - TerminatorKind::InlineAsm (5)
+             - call to LLVM intrinsic `llvm.aarch64.neon.sqdmulh.v2i32` (1)
+             - call to LLVM intrinsic `llvm.aarch64.neon.sqdmulh.v4i32` (1)
+             - call to LLVM intrinsic `llvm.aarch64.neon.sqdmulh.v8i16` (1)
+             - call to LLVM intrinsic `llvm.aarch64.neon.umaxp.v16i8` (1)
+             - caller_location (1)
+             - foreign function (6)
+             - simd_cast (2)
+         
+         Verification will fail if one or more of these constructs is reachable.
+         See https://model-checking.github.io/kani/rust-feature-support.html for more details.
+
+CBMC 6.11.0
+CBMC 6.11.0 (cbmc-6.11.0)
+CBMC version 6.11.0 (cbmc-6.11.0) 64-bit arm64 linux
+ ** 1 of 12927 failed (12926 undetermined)
+VERIFICATION:- FAILED
+ok   F3 judge and Go's golden answers: 24/24
+ok   judge rejects a sample of every planned defect: 15/15
+ok   F3 law and judge, each pair of paths: 27889/27889
+ok   F2 today's Rust obeys the rules: 4627/4627
+ok   F2 law and judge, each answer: 1009134/1009134
+ok   F2 law and judge, whether a loop exists: 4627/4627
+ok   F3 today's Rust obeys the rules: 29889/29889
+2.1.356 (Claude Code)
+  --max-budget-usd <amount>             Maximum dollar amount to spend on API
+                                        calls (only works with --print)
+  --mcp-config <configs...>             Load MCP servers from JSON files or
+(eval):26: no matches found: /private/tmp/gate.*
+two-layer:bendc de8f523033da 945MB
+two-layer:kani 8cb5f3ccd235 5.21GB
+two-layer:gate 3f8479819e44 392MB
+two-layer:under-test 3f8479819e44 392MB
+two-layer:rust 394d2ad9e290 1.59GB
+two-layer:kernel 39004d9c914c 5.54GB

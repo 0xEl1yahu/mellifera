@@ -1,0 +1,167 @@
+{
+ "id": "05aad1a54e7e",
+ "ok": true,
+ "cost_usd": 0.030986,
+ "seconds": 10.0,
+ "draft": {
+  "version": 1,
+  "plan": "Find the sentiment of an article excerpt about AI and break it down into simplified topics",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Sentiment, key topics and a plain-language version of the excerpt"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Text Sentiment Analysis",
+    "instructions": "Call Text Sentiment Analysis once on the text below. Save the result to out/sentiment.txt. Record whether it is positive, negative or neutral. The text weighs benefits against concerns, so also note any mixed tone the tool reports, and don't add findings it did not return.\n\nText: 'The rise of artificial intelligence (AI) and machine learning has brought unprecedented advancements in various fields like healthcare, education, finance, and many more. However, there are concerns related to privacy, job loss, and potential ethical dilemmas. Overall, these technologies have a great potential to improve our lives but must be used responsibly.'",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/sentiment.txt"
+    ],
+    "area": [
+     "out/sentiment.txt"
+    ],
+    "done_when": [
+     "grep -qiE 'positive|negative|neutral' out/sentiment.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Keyword Extractor",
+    "instructions": "Call Keyword Extractor once on the text below. Save the extracted keywords and phrases to out/keywords.txt, one per line. These are the basis for the topic breakdown, so where possible group them in the file under benefits, concerns and conclusion.\n\nText: 'The rise of artificial intelligence (AI) and machine learning has brought unprecedented advancements in various fields like healthcare, education, finance, and many more. However, there are concerns related to privacy, job loss, and potential ethical dilemmas. Overall, these technologies have a great potential to improve our lives but must be used responsibly.'",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/keywords.txt"
+    ],
+    "area": [
+     "out/keywords.txt"
+    ],
+    "done_when": [
+     "grep -qiE 'artificial intelligence|AI|machine learning' out/keywords.txt",
+     "grep -qiE 'privacy|job loss|ethic' out/keywords.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Text Simplifier",
+    "instructions": "Call Text Simplifier once on the text below. Save the simplified version to out/simplified.txt. Check that it keeps all three points: the advances in several fields, the concerns about privacy, jobs and ethics, and the need for responsible use.\n\nText: 'The rise of artificial intelligence (AI) and machine learning has brought unprecedented advancements in various fields like healthcare, education, finance, and many more. However, there are concerns related to privacy, job loss, and potential ethical dilemmas. Overall, these technologies have a great potential to improve our lives but must be used responsibly.'",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/simplified.txt"
+    ],
+    "area": [
+     "out/simplified.txt"
+    ],
+    "done_when": [
+     "test -s out/simplified.txt",
+     "grep -qi 'privacy' out/simplified.txt"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_ff6988eb3fb4",
+  "plan": "Find the sentiment of an article excerpt about AI and break it down into simplified topics",
+  "critical_path": [
+   "T1"
+  ],
+  "waves": [
+   [
+    "T1",
+    "T2",
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_2e55b246a162",
+    "title": "Text Sentiment Analysis",
+    "instructions": "Call Text Sentiment Analysis once on the text below. Save the result to out/sentiment.txt. Record whether it is positive, negative or neutral. The text weighs benefits against concerns, so also note any mixed tone the tool reports, and don't add findings it did not return.\n\nText: 'The rise of artificial intelligence (AI) and machine learning has brought unprecedented advancements in various fields like healthcare, education, finance, and many more. However, there are concerns related to privacy, job loss, and potential ethical dilemmas. Overall, these technologies have a great potential to improve our lives but must be used responsibly.'",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/sentiment.txt"
+    ],
+    "area": [
+     "out/sentiment.txt"
+    ],
+    "done_when": [
+     "grep -qiE 'positive|negative|neutral' out/sentiment.txt"
+    ],
+    "depends_on": [],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_dc90a2cc7192",
+    "title": "Keyword Extractor",
+    "instructions": "Call Keyword Extractor once on the text below. Save the extracted keywords and phrases to out/keywords.txt, one per line. These are the basis for the topic breakdown, so where possible group them in the file under benefits, concerns and conclusion.\n\nText: 'The rise of artificial intelligence (AI) and machine learning has brought unprecedented advancements in various fields like healthcare, education, finance, and many more. However, there are concerns related to privacy, job loss, and potential ethical dilemmas. Overall, these technologies have a great potential to improve our lives but must be used responsibly.'",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/keywords.txt"
+    ],
+    "area": [
+     "out/keywords.txt"
+    ],
+    "done_when": [
+     "grep -qiE 'artificial intelligence|AI|machine learning' out/keywords.txt",
+     "grep -qiE 'privacy|job loss|ethic' out/keywords.txt"
+    ],
+    "depends_on": [],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 1,
+    "priority": 2,
+    "on_critical_path": false
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_f164527addef",
+    "title": "Text Simplifier",
+    "instructions": "Call Text Simplifier once on the text below. Save the simplified version to out/simplified.txt. Check that it keeps all three points: the advances in several fields, the concerns about privacy, jobs and ethics, and the need for responsible use.\n\nText: 'The rise of artificial intelligence (AI) and machine learning has brought unprecedented advancements in various fields like healthcare, education, finance, and many more. However, there are concerns related to privacy, job loss, and potential ethical dilemmas. Overall, these technologies have a great potential to improve our lives but must be used responsibly.'",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/simplified.txt"
+    ],
+    "area": [
+     "out/simplified.txt"
+    ],
+    "done_when": [
+     "test -s out/simplified.txt",
+     "grep -qi 'privacy' out/simplified.txt"
+    ],
+    "depends_on": [],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 1,
+    "priority": 3,
+    "on_critical_path": false
+   }
+  ]
+ }
+}

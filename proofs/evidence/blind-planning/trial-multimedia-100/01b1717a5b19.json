@@ -1,0 +1,248 @@
+{
+ "id": "01b1717a5b19",
+ "ok": true,
+ "cost_usd": 0.028290000000000003,
+ "seconds": 8.7,
+ "draft": {
+  "version": 1,
+  "plan": "Turn the speech in example.wav into grammar-corrected speech and combine it with background.wav",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: example.wav to the final combined audio"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Audio-to-Text",
+    "instructions": "Call Audio-to-Text once on the input file example.wav. Save the full transcript, without summarizing or editing it, to out/transcript.txt. If example.wav is missing or contains no intelligible speech, stop and report that instead of inventing text.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Text Grammar Checker",
+    "instructions": "Call Text Grammar Checker once on the contents of out/transcript.txt. Apply its grammar corrections and save the complete corrected text to out/corrected.txt. Keep the speaker's meaning, wording and language: change only what grammar requires, and do not paraphrase, shorten or expand. If there are no errors, save the transcript unchanged. The file must contain only the text to be spoken, with no notes or lists of changes.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/corrected.txt"
+    ],
+    "area": [
+     "out/corrected.txt"
+    ],
+    "done_when": [
+     "test -s out/corrected.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Text-to-Audio",
+    "instructions": "Call Text-to-Audio once to generate spoken audio of the text in out/corrected.txt. Ask for a clear, natural speaking voice that reads the text exactly, word for word, in its own language, with no music or sound effects. Save the result to out/speech.wav. If the tool returns something other than speech of that text, report it as a failure.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/speech.wav"
+    ],
+    "area": [
+     "out/speech.wav"
+    ],
+    "done_when": [
+     "test -s out/speech.wav",
+     "head -c 4 out/speech.wav | grep -q RIFF"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Audio Splicer",
+    "instructions": "Call Audio Splicer once with out/speech.wav as the first input and background.wav as the second. The intent is for background.wav to play underneath the speech, so request an overlay or mix if the tool allows it, with the speech clearly audible. Save the result to out/final.wav. If the tool can only join the files end to end, still save the result, and state plainly in the report that the background follows the speech and does not play under it. If background.wav is missing, stop and report it.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/final.wav"
+    ],
+    "area": [
+     "out/final.wav"
+    ],
+    "done_when": [
+     "test -s out/final.wav",
+     "head -c 4 out/final.wav | grep -q RIFF",
+     "! cmp -s out/final.wav out/speech.wav"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_684102a19fc1",
+  "plan": "Turn the speech in example.wav into grammar-corrected speech and combine it with background.wav",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_c976a9b92729",
+    "title": "Audio-to-Text",
+    "instructions": "Call Audio-to-Text once on the input file example.wav. Save the full transcript, without summarizing or editing it, to out/transcript.txt. If example.wav is missing or contains no intelligible speech, stop and report that instead of inventing text.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_70850b2aa632",
+    "title": "Text Grammar Checker",
+    "instructions": "Call Text Grammar Checker once on the contents of out/transcript.txt. Apply its grammar corrections and save the complete corrected text to out/corrected.txt. Keep the speaker's meaning, wording and language: change only what grammar requires, and do not paraphrase, shorten or expand. If there are no errors, save the transcript unchanged. The file must contain only the text to be spoken, with no notes or lists of changes.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/corrected.txt"
+    ],
+    "area": [
+     "out/corrected.txt"
+    ],
+    "done_when": [
+     "test -s out/corrected.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_63ece90cf66f",
+    "title": "Text-to-Audio",
+    "instructions": "Call Text-to-Audio once to generate spoken audio of the text in out/corrected.txt. Ask for a clear, natural speaking voice that reads the text exactly, word for word, in its own language, with no music or sound effects. Save the result to out/speech.wav. If the tool returns something other than speech of that text, report it as a failure.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/speech.wav"
+    ],
+    "area": [
+     "out/speech.wav"
+    ],
+    "done_when": [
+     "test -s out/speech.wav",
+     "head -c 4 out/speech.wav | grep -q RIFF"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_823abd8f1609",
+    "title": "Audio Splicer",
+    "instructions": "Call Audio Splicer once with out/speech.wav as the first input and background.wav as the second. The intent is for background.wav to play underneath the speech, so request an overlay or mix if the tool allows it, with the speech clearly audible. Save the result to out/final.wav. If the tool can only join the files end to end, still save the result, and state plainly in the report that the background follows the speech and does not play under it. If background.wav is missing, stop and report it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/final.wav"
+    ],
+    "area": [
+     "out/final.wav"
+    ],
+    "done_when": [
+     "test -s out/final.wav",
+     "head -c 4 out/final.wav | grep -q RIFF",
+     "! cmp -s out/final.wav out/speech.wav"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

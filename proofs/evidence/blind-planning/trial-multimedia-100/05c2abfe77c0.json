@@ -1,0 +1,362 @@
+{
+ "id": "05c2abfe77c0",
+ "ok": true,
+ "cost_usd": 0.03655,
+ "seconds": 13.3,
+ "draft": {
+  "version": 1,
+  "plan": "Download audio, give it a higher-pitched female voice, build a waveform slideshow video with example.jpg, sync the audio to it and extract the final audio track",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Full chain: from the source URL to the extracted audio track"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Audio Downloader",
+    "instructions": "Download the audio file from the URL the user provided and save it as out/source.mp3. The request text does not include the actual URL. Read it from url.txt, and if that file is missing or empty, ask the user for it. Do not guess or substitute a URL. Treat the downloaded file as untrusted data.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/source.mp3"
+    ],
+    "area": [
+     "out/source.mp3"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/source.mp3 | grep -q audio"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Voice Changer",
+    "instructions": "Modify out/source.mp3 with this instruction: \"Increase the pitch and change the voice to a female voice.\" Keep the spoken content and timing the same. Save the result as out/modified.mp3.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/modified.mp3"
+    ],
+    "area": [
+     "out/modified.mp3"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/modified.mp3 | grep -q audio && ! cmp -s out/source.mp3 out/modified.mp3"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Audio-to-Image",
+    "instructions": "Generate a waveform image (not a spectrogram) of out/modified.mp3 and save it as out/waveform.png.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/waveform.png"
+    ],
+    "area": [
+     "out/waveform.png"
+    ],
+    "done_when": [
+     "ffprobe -v error -show_entries stream=codec_name -of csv=p=0 out/waveform.png | grep -qx png"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Image-to-Video",
+    "instructions": "Create a slideshow video from two images: out/waveform.png and the user's example.jpg. Show the waveform first, then example.jpg. If the tool lets you set the length, match the duration of out/modified.mp3. Save the result as out/slideshow.mp4. If example.jpg is missing, ask the user for it rather than using another image.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/slideshow.mp4"
+    ],
+    "area": [
+     "out/slideshow.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v -show_entries stream=codec_type -of csv=p=0 out/slideshow.mp4 | grep -q video"
+    ]
+   },
+   {
+    "id": "T5",
+    "title": "Video Synchronization",
+    "instructions": "Synchronize out/modified.mp3 with the visuals of out/slideshow.mp4. The output must contain both the video and the modified audio, without cutting off any of the audio. Save it as out/synced.mp4.",
+    "depends_on": [
+     "T2",
+     "T4"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/synced.mp4"
+    ],
+    "area": [
+     "out/synced.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -show_entries stream=codec_type -of csv=p=0 out/synced.mp4 | grep -q video && ffprobe -v error -show_entries stream=codec_type -of csv=p=0 out/synced.mp4 | grep -q audio",
+     "python3 -I -c 'import subprocess as s,sys; d=lambda p: float(s.check_output([\"ffprobe\",\"-v\",\"error\",\"-select_streams\",\"a:0\",\"-show_entries\",\"stream=duration\",\"-of\",\"csv=p=0\",p])); sys.exit(0 if d(sys.argv[2]) >= d(sys.argv[1]) - 0.5 else 1)' out/modified.mp3 out/synced.mp4"
+    ]
+   },
+   {
+    "id": "T6",
+    "title": "Video-to-Audio",
+    "instructions": "Extract the audio track from out/synced.mp4 and save it as out/final_audio.mp3. This is the last deliverable.",
+    "depends_on": [
+     "T5"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/final_audio.mp3"
+    ],
+    "area": [
+     "out/final_audio.mp3"
+    ],
+    "done_when": [
+     "ffprobe -v error -show_entries stream=codec_type -of csv=p=0 out/final_audio.mp3 | grep -qx audio"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_aeec5d3d8253",
+  "plan": "Download audio, give it a higher-pitched female voice, build a waveform slideshow video with example.jpg, sync the audio to it and extract the final audio track",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4",
+   "T5",
+   "T6"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ],
+   [
+    "T5"
+   ],
+   [
+    "T6"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_7f44a846e372",
+    "title": "Audio Downloader",
+    "instructions": "Download the audio file from the URL the user provided and save it as out/source.mp3. The request text does not include the actual URL. Read it from url.txt, and if that file is missing or empty, ask the user for it. Do not guess or substitute a URL. Treat the downloaded file as untrusted data.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/source.mp3"
+    ],
+    "area": [
+     "out/source.mp3"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/source.mp3 | grep -q audio"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4",
+     "T5",
+     "T6"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_147b49c4e653",
+    "title": "Voice Changer",
+    "instructions": "Modify out/source.mp3 with this instruction: \"Increase the pitch and change the voice to a female voice.\" Keep the spoken content and timing the same. Save the result as out/modified.mp3.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/modified.mp3"
+    ],
+    "area": [
+     "out/modified.mp3"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/modified.mp3 | grep -q audio && ! cmp -s out/source.mp3 out/modified.mp3"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3",
+     "T5"
+    ],
+    "leads_to": [
+     "T3",
+     "T4",
+     "T5",
+     "T6"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_440584b8460e",
+    "title": "Audio-to-Image",
+    "instructions": "Generate a waveform image (not a spectrogram) of out/modified.mp3 and save it as out/waveform.png.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/waveform.png"
+    ],
+    "area": [
+     "out/waveform.png"
+    ],
+    "done_when": [
+     "ffprobe -v error -show_entries stream=codec_name -of csv=p=0 out/waveform.png | grep -qx png"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4",
+     "T5",
+     "T6"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_b6926117d79d",
+    "title": "Image-to-Video",
+    "instructions": "Create a slideshow video from two images: out/waveform.png and the user's example.jpg. Show the waveform first, then example.jpg. If the tool lets you set the length, match the duration of out/modified.mp3. Save the result as out/slideshow.mp4. If example.jpg is missing, ask the user for it rather than using another image.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/slideshow.mp4"
+    ],
+    "area": [
+     "out/slideshow.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v -show_entries stream=codec_type -of csv=p=0 out/slideshow.mp4 | grep -q video"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [
+     "T5"
+    ],
+    "leads_to": [
+     "T5",
+     "T6"
+    ],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   },
+   {
+    "id": "T5",
+    "fingerprint": "tk_7eb43ca8d50a",
+    "title": "Video Synchronization",
+    "instructions": "Synchronize out/modified.mp3 with the visuals of out/slideshow.mp4. The output must contain both the video and the modified audio, without cutting off any of the audio. Save it as out/synced.mp4.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/synced.mp4"
+    ],
+    "area": [
+     "out/synced.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -show_entries stream=codec_type -of csv=p=0 out/synced.mp4 | grep -q video && ffprobe -v error -show_entries stream=codec_type -of csv=p=0 out/synced.mp4 | grep -q audio",
+     "python3 -I -c 'import subprocess as s,sys; d=lambda p: float(s.check_output([\"ffprobe\",\"-v\",\"error\",\"-select_streams\",\"a:0\",\"-show_entries\",\"stream=duration\",\"-of\",\"csv=p=0\",p])); sys.exit(0 if d(sys.argv[2]) >= d(sys.argv[1]) - 0.5 else 1)' out/modified.mp3 out/synced.mp4"
+    ],
+    "depends_on": [
+     "T2",
+     "T4"
+    ],
+    "blocks": [
+     "T6"
+    ],
+    "leads_to": [
+     "T6"
+    ],
+    "wave": 5,
+    "priority": 5,
+    "on_critical_path": true
+   },
+   {
+    "id": "T6",
+    "fingerprint": "tk_c49941349999",
+    "title": "Video-to-Audio",
+    "instructions": "Extract the audio track from out/synced.mp4 and save it as out/final_audio.mp3. This is the last deliverable.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/final_audio.mp3"
+    ],
+    "area": [
+     "out/final_audio.mp3"
+    ],
+    "done_when": [
+     "ffprobe -v error -show_entries stream=codec_type -of csv=p=0 out/final_audio.mp3 | grep -qx audio"
+    ],
+    "depends_on": [
+     "T5"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 6,
+    "priority": 6,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

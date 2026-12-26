@@ -1,0 +1,192 @@
+{
+ "id": "02c810b47fa4",
+ "ok": true,
+ "cost_usd": 0.02726,
+ "seconds": 8.5,
+ "draft": {
+  "version": 1,
+  "plan": "Replace the unclear speech in example.mp4 with a voiceover made from its transcript, then extract a representative still image",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: transcript, voiceover video and still image, end to end"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video-to-Text",
+    "instructions": "Call Video-to-Text on example.mp4 and save the full transcript as plain UTF-8 text in output/transcript.txt. Keep the speaker's wording and do not summarize or rewrite it. The speech is known to be unclear, so mark any passage that cannot be made out as [inaudible] rather than guessing, and report those passages so the user can fill them in.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/transcript.txt"
+    ],
+    "area": [
+     "output/transcript.txt"
+    ],
+    "done_when": [
+     "test -s output/transcript.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Video Voiceover",
+    "instructions": "Call Video Voiceover with example.mp4 as the video and the text of output/transcript.txt as the script. Replace the original unclear speech instead of mixing the voiceover over it. Do not read [inaudible] markers aloud. If there are any, ask the user for the missing words before generating. Save the result as output/example_voiceover.mp4 and leave example.mp4 unchanged. Check that the narration is not cut off and roughly follows the visuals, and report any clear mismatch.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/example_voiceover.mp4"
+    ],
+    "area": [
+     "output/example_voiceover.mp4"
+    ],
+    "done_when": [
+     "test -s output/example_voiceover.mp4",
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 output/example_voiceover.mp4 | grep -q audio",
+     "ffprobe -v error -select_streams v -show_entries stream=codec_type -of csv=p=0 output/example_voiceover.mp4 | grep -q video"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Video-to-Image",
+    "instructions": "Call Video-to-Image on output/example_voiceover.mp4 to extract one representative still and save it as output/representative.png. Choose a sharp, well-lit frame that shows the presenter or the main presentation content. Avoid title transitions, black frames, motion blur and closed eyes.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/representative.png"
+    ],
+    "area": [
+     "output/representative.png"
+    ],
+    "done_when": [
+     "test -s output/representative.png",
+     "file output/representative.png | grep -q 'PNG image data'"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_8e9ea4dbfd43",
+  "plan": "Replace the unclear speech in example.mp4 with a voiceover made from its transcript, then extract a representative still image",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_1c015e138ea3",
+    "title": "Video-to-Text",
+    "instructions": "Call Video-to-Text on example.mp4 and save the full transcript as plain UTF-8 text in output/transcript.txt. Keep the speaker's wording and do not summarize or rewrite it. The speech is known to be unclear, so mark any passage that cannot be made out as [inaudible] rather than guessing, and report those passages so the user can fill them in.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/transcript.txt"
+    ],
+    "area": [
+     "output/transcript.txt"
+    ],
+    "done_when": [
+     "test -s output/transcript.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_6de6240b63e8",
+    "title": "Video Voiceover",
+    "instructions": "Call Video Voiceover with example.mp4 as the video and the text of output/transcript.txt as the script. Replace the original unclear speech instead of mixing the voiceover over it. Do not read [inaudible] markers aloud. If there are any, ask the user for the missing words before generating. Save the result as output/example_voiceover.mp4 and leave example.mp4 unchanged. Check that the narration is not cut off and roughly follows the visuals, and report any clear mismatch.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/example_voiceover.mp4"
+    ],
+    "area": [
+     "output/example_voiceover.mp4"
+    ],
+    "done_when": [
+     "test -s output/example_voiceover.mp4",
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 output/example_voiceover.mp4 | grep -q audio",
+     "ffprobe -v error -select_streams v -show_entries stream=codec_type -of csv=p=0 output/example_voiceover.mp4 | grep -q video"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_191c9924ae14",
+    "title": "Video-to-Image",
+    "instructions": "Call Video-to-Image on output/example_voiceover.mp4 to extract one representative still and save it as output/representative.png. Choose a sharp, well-lit frame that shows the presenter or the main presentation content. Avoid title transitions, black frames, motion blur and closed eyes.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/representative.png"
+    ],
+    "area": [
+     "output/representative.png"
+    ],
+    "done_when": [
+     "test -s output/representative.png",
+     "file output/representative.png | grep -q 'PNG image data'"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

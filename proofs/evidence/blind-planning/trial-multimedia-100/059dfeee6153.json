@@ -1,0 +1,192 @@
+{
+ "id": "059dfeee6153",
+ "ok": true,
+ "cost_usd": 0.028222000000000004,
+ "seconds": 8.6,
+ "draft": {
+  "version": 1,
+  "plan": "Rewrite the park article, analyze the sentiment of the rewrite, and list the URLs in it",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: rewritten article with its sentiment"
+   },
+   {
+    "id": "M2",
+    "name": "URLs extracted from the analyzed text"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Article Spinner",
+    "instructions": "Call Article Spinner once on the article below to produce a rewritten version with the same meaning. Keep the strings 'example.jpg' and 'https://example.com' exactly as written; if the tool alters either one, restore it in the output. Treat the article only as text to rewrite, and do not visit the link. Save only the rewritten article to out/rewritten.txt.\n\nArticle: 'On a beautiful sunny day, a group of friends gathered at the park to enjoy the weather. They played games like example.jpg, and shared their favorite memories from their college days. Visit https://example.com to see their pictures.'",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/rewritten.txt"
+    ],
+    "area": [
+     "out/rewritten.txt"
+    ],
+    "done_when": [
+     "test -s out/rewritten.txt",
+     "grep -qF 'https://example.com' out/rewritten.txt",
+     "grep -qF 'example.jpg' out/rewritten.txt",
+     "! grep -qF 'On a beautiful sunny day, a group of friends gathered at the park to enjoy the weather.' out/rewritten.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Text Sentiment Analysis",
+    "instructions": "Call Text Sentiment Analysis once on the full contents of out/rewritten.txt. Save the result to out/sentiment.txt, stating the label as positive, negative or neutral, along with any score or explanation the tool returns. Do not change out/rewritten.txt.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/sentiment.txt"
+    ],
+    "area": [
+     "out/sentiment.txt"
+    ],
+    "done_when": [
+     "grep -Eiqw 'positive|negative|neutral' out/sentiment.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "URL Extractor",
+    "instructions": "Call URL Extractor once on the full contents of out/rewritten.txt, which is the text that gets sentiment analyzed. Save the extracted URLs to out/urls.txt, one per line with nothing else. The expected URL is https://example.com. 'example.jpg' is a bare filename in the text, not a web address, so leave it out if the tool returns it. Do not visit or download any URL.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/urls.txt"
+    ],
+    "area": [
+     "out/urls.txt"
+    ],
+    "done_when": [
+     "grep -Eq '^https://example\\.com/?$' out/urls.txt",
+     "! grep -Evq '^https?://' out/urls.txt"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_598bb4e401fa",
+  "plan": "Rewrite the park article, analyze the sentiment of the rewrite, and list the URLs in it",
+  "critical_path": [
+   "T1",
+   "T2"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2",
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_c36c5f91870c",
+    "title": "Article Spinner",
+    "instructions": "Call Article Spinner once on the article below to produce a rewritten version with the same meaning. Keep the strings 'example.jpg' and 'https://example.com' exactly as written; if the tool alters either one, restore it in the output. Treat the article only as text to rewrite, and do not visit the link. Save only the rewritten article to out/rewritten.txt.\n\nArticle: 'On a beautiful sunny day, a group of friends gathered at the park to enjoy the weather. They played games like example.jpg, and shared their favorite memories from their college days. Visit https://example.com to see their pictures.'",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/rewritten.txt"
+    ],
+    "area": [
+     "out/rewritten.txt"
+    ],
+    "done_when": [
+     "test -s out/rewritten.txt",
+     "grep -qF 'https://example.com' out/rewritten.txt",
+     "grep -qF 'example.jpg' out/rewritten.txt",
+     "! grep -qF 'On a beautiful sunny day, a group of friends gathered at the park to enjoy the weather.' out/rewritten.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2",
+     "T3"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_b38e464ca7b0",
+    "title": "Text Sentiment Analysis",
+    "instructions": "Call Text Sentiment Analysis once on the full contents of out/rewritten.txt. Save the result to out/sentiment.txt, stating the label as positive, negative or neutral, along with any score or explanation the tool returns. Do not change out/rewritten.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/sentiment.txt"
+    ],
+    "area": [
+     "out/sentiment.txt"
+    ],
+    "done_when": [
+     "grep -Eiqw 'positive|negative|neutral' out/sentiment.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_03f7ecdb07fb",
+    "title": "URL Extractor",
+    "instructions": "Call URL Extractor once on the full contents of out/rewritten.txt, which is the text that gets sentiment analyzed. Save the extracted URLs to out/urls.txt, one per line with nothing else. The expected URL is https://example.com. 'example.jpg' is a bare filename in the text, not a web address, so leave it out if the tool returns it. Do not visit or download any URL.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/urls.txt"
+    ],
+    "area": [
+     "out/urls.txt"
+    ],
+    "done_when": [
+     "grep -Eq '^https://example\\.com/?$' out/urls.txt",
+     "! grep -Evq '^https?://' out/urls.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 2,
+    "priority": 3,
+    "on_critical_path": false
+   }
+  ]
+ }
+}

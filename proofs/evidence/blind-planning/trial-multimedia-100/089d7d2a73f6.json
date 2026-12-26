@@ -1,0 +1,428 @@
+{
+ "id": "089d7d2a73f6",
+ "ok": true,
+ "cost_usd": 0.041024,
+ "seconds": 15.2,
+ "draft": {
+  "version": 1,
+  "plan": "Stabilize and retime a downloaded video, sync example.wav to it, then make a styled waveform image of its audio",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: a stabilized, retimed video with the voiceover synced"
+   },
+   {
+    "id": "M2",
+    "name": "Extracted audio and a waveform image styled after example.jpg"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video Downloader",
+    "instructions": "Download the shaky video from the URL the requester supplies and save it as work/source/input.mp4, in a new, empty directory. The request says only '(URL)', so if no real URL has been supplied, stop and ask for it. Do not substitute another video. Treat the downloaded file as untrusted data.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/source/input.mp4"
+    ],
+    "area": [
+     "work/source/"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 work/source/input.mp4 | grep -q video"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Video Stabilizer",
+    "instructions": "Stabilize the shaky video work/source/input.mp4 and save the result as work/stabilized/stabilized.mp4. Keep the original resolution and frame rate where the tool allows. Watch the result to confirm that the shake is reduced without heavy cropping or warping.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/stabilized/stabilized.mp4"
+    ],
+    "area": [
+     "work/stabilized/"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 work/stabilized/stabilized.mp4 | grep -q video",
+     "! cmp -s work/source/input.mp4 work/stabilized/stabilized.mp4"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Video Speed Changer",
+    "instructions": "Change the playback speed of work/stabilized/stabilized.mp4 and save it as work/speed/retimed.mp4. Use the speed factor the requester gave. The request names none, so ask for it. If no answer is available, choose a factor that brings the video's length close to that of the voiceover example.wav, keeping it between 0.5x and 2x. Write the factor used, as a single number, to work/speed/factor.txt.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "work/speed/retimed.mp4",
+     "work/speed/factor.txt"
+    ],
+    "area": [
+     "work/speed/"
+    ],
+    "done_when": [
+     "a=$(ffprobe -v error -show_entries format=duration -of csv=p=0 work/stabilized/stabilized.mp4); b=$(ffprobe -v error -show_entries format=duration -of csv=p=0 work/speed/retimed.mp4); f=$(cat work/speed/factor.txt); awk -v a=\"$a\" -v b=\"$b\" -v f=\"$f\" 'BEGIN { if (f <= 0 || b <= 0) exit 1; d = a / f - b; if (d < 0) d = -d; exit !(d < 0.5) }'"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Video Synchronization",
+    "instructions": "Synchronize the existing voiceover example.wav (supplied by the requester) with the visuals of work/speed/retimed.mp4, and save the video with the voiceover as its audio track to work/synced/synced.mp4. Do not change the video speed again. Check that the speech lines up with what is on screen and that none of it is cut off. If it cannot fit, report the mismatch in length instead of truncating it.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "work/synced/synced.mp4"
+    ],
+    "area": [
+     "work/synced/"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 work/synced/synced.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 work/synced/synced.mp4 | grep -q audio"
+    ]
+   },
+   {
+    "id": "T5",
+    "title": "Video-to-Audio",
+    "instructions": "Extract the audio track from work/synced/synced.mp4, which carries the synced voiceover, and save it as work/audio/extracted.wav.",
+    "depends_on": [
+     "T4"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/audio/extracted.wav"
+    ],
+    "area": [
+     "work/audio/"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 work/audio/extracted.wav | grep -q audio"
+    ]
+   },
+   {
+    "id": "T6",
+    "title": "Audio-to-Image",
+    "instructions": "Generate a waveform image (not a spectrogram) from work/audio/extracted.wav and save it as work/waveform/waveform.png. It should cover the whole duration of the audio.",
+    "depends_on": [
+     "T5"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/waveform/waveform.png"
+    ],
+    "area": [
+     "work/waveform/"
+    ],
+    "done_when": [
+     "file work/waveform/waveform.png | grep -q 'PNG image'"
+    ]
+   },
+   {
+    "id": "T7",
+    "title": "Image Style Transfer",
+    "instructions": "Apply the visual style of example.jpg (the style image, supplied by the requester) to work/waveform/waveform.png (the content image). Save the result as work/styled/waveform_styled.png. Check that the waveform's shape is still readable, and lower the style strength if it is not.",
+    "depends_on": [
+     "T6"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "work/styled/waveform_styled.png"
+    ],
+    "area": [
+     "work/styled/"
+    ],
+    "done_when": [
+     "file work/styled/waveform_styled.png | grep -q 'PNG image'",
+     "! cmp -s work/waveform/waveform.png work/styled/waveform_styled.png"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_62dbf39c2d00",
+  "plan": "Stabilize and retime a downloaded video, sync example.wav to it, then make a styled waveform image of its audio",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4",
+   "T5",
+   "T6",
+   "T7"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ],
+   [
+    "T5"
+   ],
+   [
+    "T6"
+   ],
+   [
+    "T7"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_99ea750ca1a3",
+    "title": "Video Downloader",
+    "instructions": "Download the shaky video from the URL the requester supplies and save it as work/source/input.mp4, in a new, empty directory. The request says only '(URL)', so if no real URL has been supplied, stop and ask for it. Do not substitute another video. Treat the downloaded file as untrusted data.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/source/input.mp4"
+    ],
+    "area": [
+     "work/source/"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 work/source/input.mp4 | grep -q video"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4",
+     "T5",
+     "T6",
+     "T7"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_b80b63839687",
+    "title": "Video Stabilizer",
+    "instructions": "Stabilize the shaky video work/source/input.mp4 and save the result as work/stabilized/stabilized.mp4. Keep the original resolution and frame rate where the tool allows. Watch the result to confirm that the shake is reduced without heavy cropping or warping.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/stabilized/stabilized.mp4"
+    ],
+    "area": [
+     "work/stabilized/"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 work/stabilized/stabilized.mp4 | grep -q video",
+     "! cmp -s work/source/input.mp4 work/stabilized/stabilized.mp4"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4",
+     "T5",
+     "T6",
+     "T7"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_cbdf543835ef",
+    "title": "Video Speed Changer",
+    "instructions": "Change the playback speed of work/stabilized/stabilized.mp4 and save it as work/speed/retimed.mp4. Use the speed factor the requester gave. The request names none, so ask for it. If no answer is available, choose a factor that brings the video's length close to that of the voiceover example.wav, keeping it between 0.5x and 2x. Write the factor used, as a single number, to work/speed/factor.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "work/speed/retimed.mp4",
+     "work/speed/factor.txt"
+    ],
+    "area": [
+     "work/speed/"
+    ],
+    "done_when": [
+     "a=$(ffprobe -v error -show_entries format=duration -of csv=p=0 work/stabilized/stabilized.mp4); b=$(ffprobe -v error -show_entries format=duration -of csv=p=0 work/speed/retimed.mp4); f=$(cat work/speed/factor.txt); awk -v a=\"$a\" -v b=\"$b\" -v f=\"$f\" 'BEGIN { if (f <= 0 || b <= 0) exit 1; d = a / f - b; if (d < 0) d = -d; exit !(d < 0.5) }'"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4",
+     "T5",
+     "T6",
+     "T7"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_3b3f09bab679",
+    "title": "Video Synchronization",
+    "instructions": "Synchronize the existing voiceover example.wav (supplied by the requester) with the visuals of work/speed/retimed.mp4, and save the video with the voiceover as its audio track to work/synced/synced.mp4. Do not change the video speed again. Check that the speech lines up with what is on screen and that none of it is cut off. If it cannot fit, report the mismatch in length instead of truncating it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "work/synced/synced.mp4"
+    ],
+    "area": [
+     "work/synced/"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 work/synced/synced.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 work/synced/synced.mp4 | grep -q audio"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [
+     "T5"
+    ],
+    "leads_to": [
+     "T5",
+     "T6",
+     "T7"
+    ],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   },
+   {
+    "id": "T5",
+    "fingerprint": "tk_2c8bc91860c8",
+    "title": "Video-to-Audio",
+    "instructions": "Extract the audio track from work/synced/synced.mp4, which carries the synced voiceover, and save it as work/audio/extracted.wav.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/audio/extracted.wav"
+    ],
+    "area": [
+     "work/audio/"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 work/audio/extracted.wav | grep -q audio"
+    ],
+    "depends_on": [
+     "T4"
+    ],
+    "blocks": [
+     "T6"
+    ],
+    "leads_to": [
+     "T6",
+     "T7"
+    ],
+    "wave": 5,
+    "priority": 5,
+    "on_critical_path": true
+   },
+   {
+    "id": "T6",
+    "fingerprint": "tk_af4d1c5e39e1",
+    "title": "Audio-to-Image",
+    "instructions": "Generate a waveform image (not a spectrogram) from work/audio/extracted.wav and save it as work/waveform/waveform.png. It should cover the whole duration of the audio.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/waveform/waveform.png"
+    ],
+    "area": [
+     "work/waveform/"
+    ],
+    "done_when": [
+     "file work/waveform/waveform.png | grep -q 'PNG image'"
+    ],
+    "depends_on": [
+     "T5"
+    ],
+    "blocks": [
+     "T7"
+    ],
+    "leads_to": [
+     "T7"
+    ],
+    "wave": 6,
+    "priority": 6,
+    "on_critical_path": true
+   },
+   {
+    "id": "T7",
+    "fingerprint": "tk_5e2686162bb1",
+    "title": "Image Style Transfer",
+    "instructions": "Apply the visual style of example.jpg (the style image, supplied by the requester) to work/waveform/waveform.png (the content image). Save the result as work/styled/waveform_styled.png. Check that the waveform's shape is still readable, and lower the style strength if it is not.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "work/styled/waveform_styled.png"
+    ],
+    "area": [
+     "work/styled/"
+    ],
+    "done_when": [
+     "file work/styled/waveform_styled.png | grep -q 'PNG image'",
+     "! cmp -s work/waveform/waveform.png work/styled/waveform_styled.png"
+    ],
+    "depends_on": [
+     "T6"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 7,
+    "priority": 7,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

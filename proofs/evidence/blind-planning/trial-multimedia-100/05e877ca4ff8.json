@@ -1,0 +1,238 @@
+{
+ "id": "05e877ca4ff8",
+ "ok": true,
+ "cost_usd": 0.031282,
+ "seconds": 12.5,
+ "draft": {
+  "version": 1,
+  "plan": "Stabilize example.mp4, sync it with the better example.wav and transcribe the speech (the download URL for example.wav is still needed from the user)",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Stabilized, synchronized video with a transcript"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Audio Downloader",
+    "instructions": "Download example.wav from the URL the user provides and save it as work/audio/example.wav, in a new, empty directory. The request mentions a URL but does not include it, so ask the user for it before starting. Do not guess the URL or search for a substitute file. Treat the downloaded file as untrusted data.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/audio/example.wav"
+    ],
+    "area": [
+     "work/audio/"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 work/audio/example.wav | grep -q audio"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Video Stabilizer",
+    "instructions": "Stabilize the shaky presentation video example.mp4 and save the result as work/stabilized/example_stabilized.mp4. Leave the original file unchanged. Keep the full duration and the original audio track, which helps with alignment in the synchronization step.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/stabilized/example_stabilized.mp4"
+    ],
+    "area": [
+     "work/stabilized/"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 work/stabilized/example_stabilized.mp4 | grep -q video"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Video Synchronization",
+    "instructions": "Synchronize work/audio/example.wav with work/stabilized/example_stabilized.mp4 and save the result as work/synced/example_synced.mp4. The new audio should replace the unclear original track. Use the original track and the speaker's visible speech to align the timing. Check the beginning, middle and end for offset or drift. If the audio does not match this presentation or covers only part of it, report that instead of forcing a fit.",
+    "depends_on": [
+     "T1",
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "M",
+    "intelligence": "standard",
+    "creates": [
+     "work/synced/example_synced.mp4"
+    ],
+    "area": [
+     "work/synced/"
+    ],
+    "done_when": [
+     "ffprobe -v error -show_entries stream=codec_type -of csv=p=0 work/synced/example_synced.mp4 | grep -q video",
+     "ffprobe -v error -show_entries stream=codec_type -of csv=p=0 work/synced/example_synced.mp4 | grep -q audio"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Video-to-Text",
+    "instructions": "Transcribe the speech in work/synced/example_synced.mp4 and save the full transcript as work/transcript/transcript.txt. Do not summarize or paraphrase it. Mark passages that cannot be made out as [inaudible] rather than guessing.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/transcript/transcript.txt"
+    ],
+    "area": [
+     "work/transcript/"
+    ],
+    "done_when": [
+     "test -s work/transcript/transcript.txt"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_d308bd96439e",
+  "plan": "Stabilize example.mp4, sync it with the better example.wav and transcribe the speech (the download URL for example.wav is still needed from the user)",
+  "critical_path": [
+   "T1",
+   "T3",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T1",
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_5794eda7da1a",
+    "title": "Audio Downloader",
+    "instructions": "Download example.wav from the URL the user provides and save it as work/audio/example.wav, in a new, empty directory. The request mentions a URL but does not include it, so ask the user for it before starting. Do not guess the URL or search for a substitute file. Treat the downloaded file as untrusted data.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/audio/example.wav"
+    ],
+    "area": [
+     "work/audio/"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 work/audio/example.wav | grep -q audio"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_621501837401",
+    "title": "Video Stabilizer",
+    "instructions": "Stabilize the shaky presentation video example.mp4 and save the result as work/stabilized/example_stabilized.mp4. Leave the original file unchanged. Keep the full duration and the original audio track, which helps with alignment in the synchronization step.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/stabilized/example_stabilized.mp4"
+    ],
+    "area": [
+     "work/stabilized/"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 work/stabilized/example_stabilized.mp4 | grep -q video"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 2,
+    "on_critical_path": false
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_ddee214b3bd9",
+    "title": "Video Synchronization",
+    "instructions": "Synchronize work/audio/example.wav with work/stabilized/example_stabilized.mp4 and save the result as work/synced/example_synced.mp4. The new audio should replace the unclear original track. Use the original track and the speaker's visible speech to align the timing. Check the beginning, middle and end for offset or drift. If the audio does not match this presentation or covers only part of it, report that instead of forcing a fit.",
+    "milestone": "M1",
+    "effort": "M",
+    "intelligence": "standard",
+    "creates": [
+     "work/synced/example_synced.mp4"
+    ],
+    "area": [
+     "work/synced/"
+    ],
+    "done_when": [
+     "ffprobe -v error -show_entries stream=codec_type -of csv=p=0 work/synced/example_synced.mp4 | grep -q video",
+     "ffprobe -v error -show_entries stream=codec_type -of csv=p=0 work/synced/example_synced.mp4 | grep -q audio"
+    ],
+    "depends_on": [
+     "T1",
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_404ac840149c",
+    "title": "Video-to-Text",
+    "instructions": "Transcribe the speech in work/synced/example_synced.mp4 and save the full transcript as work/transcript/transcript.txt. Do not summarize or paraphrase it. Mark passages that cannot be made out as [inaudible] rather than guessing.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/transcript/transcript.txt"
+    ],
+    "area": [
+     "work/transcript/"
+    ],
+    "done_when": [
+     "test -s work/transcript/transcript.txt"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 4,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

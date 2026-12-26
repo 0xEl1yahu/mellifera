@@ -1,0 +1,77 @@
+{
+ "id": "0071ed6999ce",
+ "ok": true,
+ "cost_usd": 0.017792,
+ "seconds": 5.6,
+ "draft": {
+  "version": 1,
+  "plan": "Work out how many minutes it takes to braid the hair of all 8 dancers",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Total braiding time in minutes calculated"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Calculator",
+    "instructions": "Call Calculator(formula) with the formula 8 * 5 * 30 / 60 (8 dancers x 5 braids each x 30 seconds per braid, divided by 60 seconds per minute). Write only the resulting number to answer.txt and report it as the total time in minutes.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "answer.txt"
+    ],
+    "area": [
+     "answer.txt"
+    ],
+    "done_when": [
+     "test \"$(cat answer.txt)\" = \"$((8 * 5 * 30 / 60))\""
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_afafe046d518",
+  "plan": "Work out how many minutes it takes to braid the hair of all 8 dancers",
+  "critical_path": [
+   "T1"
+  ],
+  "waves": [
+   [
+    "T1"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_e2fcf6c99a76",
+    "title": "Calculator",
+    "instructions": "Call Calculator(formula) with the formula 8 * 5 * 30 / 60 (8 dancers x 5 braids each x 30 seconds per braid, divided by 60 seconds per minute). Write only the resulting number to answer.txt and report it as the total time in minutes.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "answer.txt"
+    ],
+    "area": [
+     "answer.txt"
+    ],
+    "done_when": [
+     "test \"$(cat answer.txt)\" = \"$((8 * 5 * 30 / 60))\""
+    ],
+    "depends_on": [],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

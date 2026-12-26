@@ -1,0 +1,186 @@
+{
+ "id": "06c2b411d0d6",
+ "ok": true,
+ "cost_usd": 0.02368,
+ "seconds": 6.2,
+ "draft": {
+  "version": 1,
+  "plan": "Transcribe the speech in example.mp4, rewrite it into a unique version, and analyze the sentiment of the rewrite",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: example.mp4 transcribed, rewritten and sentiment analyzed end to end"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video-to-Text",
+    "instructions": "Call the Video-to-Text tool on example.mp4 to transcribe the speech. Save the full transcript as plain UTF-8 text to out/transcript.txt, without summarizing or editing it. If the tool returns no speech or an error, report that and do not create a placeholder file.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Article Spinner",
+    "instructions": "Call the Article Spinner tool on the full text of out/transcript.txt to produce a new, unique version through synonym and syntax changes. The rewrite must keep the original meaning, tone, names, numbers and facts, because its sentiment is analyzed next. Save the result as plain UTF-8 text to out/rewritten.txt.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/rewritten.txt"
+    ],
+    "area": [
+     "out/rewritten.txt"
+    ],
+    "done_when": [
+     "test -s out/rewritten.txt && ! cmp -s out/transcript.txt out/rewritten.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Text Sentiment Analysis",
+    "instructions": "Call the Text Sentiment Analysis tool on the full text of out/rewritten.txt. Save the result to out/sentiment.txt. The first line must be exactly one of: positive, negative, neutral. Put any score or explanation returned by the tool on the following lines.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/sentiment.txt"
+    ],
+    "area": [
+     "out/sentiment.txt"
+    ],
+    "done_when": [
+     "head -n 1 out/sentiment.txt | grep -Eqx 'positive|negative|neutral'"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_5eae8aef8c2d",
+  "plan": "Transcribe the speech in example.mp4, rewrite it into a unique version, and analyze the sentiment of the rewrite",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_057cfc001626",
+    "title": "Video-to-Text",
+    "instructions": "Call the Video-to-Text tool on example.mp4 to transcribe the speech. Save the full transcript as plain UTF-8 text to out/transcript.txt, without summarizing or editing it. If the tool returns no speech or an error, report that and do not create a placeholder file.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_e7951e38e039",
+    "title": "Article Spinner",
+    "instructions": "Call the Article Spinner tool on the full text of out/transcript.txt to produce a new, unique version through synonym and syntax changes. The rewrite must keep the original meaning, tone, names, numbers and facts, because its sentiment is analyzed next. Save the result as plain UTF-8 text to out/rewritten.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/rewritten.txt"
+    ],
+    "area": [
+     "out/rewritten.txt"
+    ],
+    "done_when": [
+     "test -s out/rewritten.txt && ! cmp -s out/transcript.txt out/rewritten.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_8222b7c6a007",
+    "title": "Text Sentiment Analysis",
+    "instructions": "Call the Text Sentiment Analysis tool on the full text of out/rewritten.txt. Save the result to out/sentiment.txt. The first line must be exactly one of: positive, negative, neutral. Put any score or explanation returned by the tool on the following lines.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/sentiment.txt"
+    ],
+    "area": [
+     "out/sentiment.txt"
+    ],
+    "done_when": [
+     "head -n 1 out/sentiment.txt | grep -Eqx 'positive|negative|neutral'"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

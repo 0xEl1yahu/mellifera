@@ -1,0 +1,525 @@
+{
+ "id": "00148a906e81",
+ "ok": true,
+ "cost_usd": 0.039791999999999994,
+ "seconds": 17.5,
+ "draft": {
+  "version": 1,
+  "plan": "Raise your self-awareness through outside feedback, self-observation and self-acceptance",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: get one round of feedback and review it"
+   },
+   {
+    "id": "M2",
+    "name": "Observe yourself directly and through others' reactions"
+   },
+   {
+    "id": "M3",
+    "name": "Accept what you learn and keep it going"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Ask people whose opinions you value to give you feedback.",
+    "instructions": "Choose two or three people whose judgement you trust. Ask each for one strength, one habit that gets in your way, and a recent example of each. Listen without defending yourself. Record the answers in self-awareness/feedback.md under a heading '## From' followed by the person's name or initials.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "M",
+    "intelligence": "standard",
+    "creates": [
+     "self-awareness/feedback.md"
+    ],
+    "area": [
+     "self-awareness/feedback.md"
+    ],
+    "done_when": [
+     "test \"$(grep -c '^## From ' self-awareness/feedback.md)\" -ge 2"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Review the feedback you get at work or school.",
+    "instructions": "Read the answers in self-awareness/feedback.md alongside any performance reviews, grades or comments from work or school. In self-awareness/patterns.md, list recurring themes as lines starting 'Pattern:', noting where each came from. Then choose one to work on, on a line starting 'Focus:'.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "high",
+    "creates": [
+     "self-awareness/patterns.md"
+    ],
+    "area": [
+     "self-awareness/patterns.md"
+    ],
+    "done_when": [
+     "grep -q '^Pattern:' self-awareness/patterns.md && grep -q '^Focus:' self-awareness/patterns.md"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Pay attention to how others react to you.",
+    "instructions": "Using the 'Focus:' line in self-awareness/patterns.md, watch people's faces, tone and replies during several conversations. In self-awareness/reactions.md, add a line starting 'Observed:' for each, saying what you did, how they reacted and whether it matches the feedback.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M2",
+    "effort": "M",
+    "intelligence": "standard",
+    "creates": [
+     "self-awareness/reactions.md"
+    ],
+    "area": [
+     "self-awareness/reactions.md"
+    ],
+    "done_when": [
+     "test \"$(grep -c '^Observed:' self-awareness/reactions.md)\" -ge 3"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Get a friend to film you so you can watch yourself.",
+    "instructions": "Ask a friend to film you in an ordinary conversation or while explaining something, with the consent of everyone recorded. Watch it with the 'Focus:' line from self-awareness/patterns.md in mind. In self-awareness/video-notes.md, write lines starting 'Saw:' about posture, tone and habits, including at least one thing you did well. Keep the video itself private.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M2",
+    "effort": "M",
+    "intelligence": "standard",
+    "creates": [
+     "self-awareness/video-notes.md"
+    ],
+    "area": [
+     "self-awareness/video-notes.md"
+    ],
+    "done_when": [
+     "test \"$(grep -c '^Saw:' self-awareness/video-notes.md)\" -ge 3"
+    ]
+   },
+   {
+    "id": "T5",
+    "title": "Talk to yourself when you perform a new task.\n",
+    "instructions": "Pick a task you have not done before. While doing it, say aloud what you are trying, what you feel and why you make each choice. Afterwards, add lines starting 'Noticed:' to self-awareness/self-talk.md about how you handle uncertainty and mistakes.",
+    "depends_on": [],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "self-awareness/self-talk.md"
+    ],
+    "area": [
+     "self-awareness/self-talk.md"
+    ],
+    "done_when": [
+     "grep -q '^Noticed:' self-awareness/self-talk.md"
+    ]
+   },
+   {
+    "id": "T6",
+    "title": "Focus on progress when practicing self observation.\n",
+    "instructions": "Compare the notes in self-awareness/reactions.md, video-notes.md and self-talk.md with the 'Focus:' line in patterns.md. In self-awareness/progress.md, write lines starting 'Progress:' for improvements, however small, and one line starting 'Next:' for the next thing to practise. Do not turn it into a list of faults.",
+    "depends_on": [
+     "T3",
+     "T4",
+     "T5"
+    ],
+    "milestone": "M3",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "self-awareness/progress.md"
+    ],
+    "area": [
+     "self-awareness/progress.md"
+    ],
+    "done_when": [
+     "grep -q '^Progress:' self-awareness/progress.md && grep -q '^Next:' self-awareness/progress.md"
+    ]
+   },
+   {
+    "id": "T7",
+    "title": "Practice positive self-talk.\n",
+    "instructions": "Take up to three self-critical thoughts that came up while observing yourself (see self-awareness/self-talk.md and video-notes.md). In self-awareness/reframes.md, write each on a line starting 'Thought:', followed by a line starting 'Reframe:' that is honest, kind and points to an action. Use the reframes when the thought returns.",
+    "depends_on": [
+     "T4",
+     "T5"
+    ],
+    "milestone": "M3",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "self-awareness/reframes.md"
+    ],
+    "area": [
+     "self-awareness/reframes.md"
+    ],
+    "done_when": [
+     "grep -q '^Thought:' self-awareness/reframes.md && grep -q '^Reframe:' self-awareness/reframes.md"
+    ]
+   },
+   {
+    "id": "T8",
+    "title": "Accept yourself as a unique individual.\n",
+    "instructions": "Read self-awareness/progress.md and reframes.md. In self-awareness/acceptance.md, write lines starting 'I value:' for qualities that are your own, and lines starting 'I accept:' for traits you will live with rather than fight. Do not compare yourself with other people.",
+    "depends_on": [
+     "T6",
+     "T7"
+    ],
+    "milestone": "M3",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "self-awareness/acceptance.md"
+    ],
+    "area": [
+     "self-awareness/acceptance.md"
+    ],
+    "done_when": [
+     "grep -q '^I value:' self-awareness/acceptance.md && grep -q '^I accept:' self-awareness/acceptance.md"
+    ]
+   },
+   {
+    "id": "T9",
+    "title": "Surround yourself with other self-aware people.\n",
+    "instructions": "Name one or two people who reflect honestly on their own behaviour and take feedback well. Arrange regular time with them, such as a recurring conversation where you each share one thing you noticed about yourself. In self-awareness/support.md, record each on a line starting 'Person:' and the arrangement on a line starting 'Check-in:'.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M3",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "self-awareness/support.md"
+    ],
+    "area": [
+     "self-awareness/support.md"
+    ],
+    "done_when": [
+     "grep -q '^Person:' self-awareness/support.md && grep -q '^Check-in:' self-awareness/support.md"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_8732e6a60242",
+  "plan": "Raise your self-awareness through outside feedback, self-observation and self-acceptance",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T6",
+   "T8"
+  ],
+  "waves": [
+   [
+    "T1",
+    "T5"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T4",
+    "T3",
+    "T9"
+   ],
+   [
+    "T6",
+    "T7"
+   ],
+   [
+    "T8"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_3a089efbe929",
+    "title": "Ask people whose opinions you value to give you feedback.",
+    "instructions": "Choose two or three people whose judgement you trust. Ask each for one strength, one habit that gets in your way, and a recent example of each. Listen without defending yourself. Record the answers in self-awareness/feedback.md under a heading '## From' followed by the person's name or initials.",
+    "milestone": "M1",
+    "effort": "M",
+    "intelligence": "standard",
+    "creates": [
+     "self-awareness/feedback.md"
+    ],
+    "area": [
+     "self-awareness/feedback.md"
+    ],
+    "done_when": [
+     "test \"$(grep -c '^## From ' self-awareness/feedback.md)\" -ge 2"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4",
+     "T6",
+     "T7",
+     "T8",
+     "T9"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_8d9c1cbfa449",
+    "title": "Review the feedback you get at work or school.",
+    "instructions": "Read the answers in self-awareness/feedback.md alongside any performance reviews, grades or comments from work or school. In self-awareness/patterns.md, list recurring themes as lines starting 'Pattern:', noting where each came from. Then choose one to work on, on a line starting 'Focus:'.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "high",
+    "creates": [
+     "self-awareness/patterns.md"
+    ],
+    "area": [
+     "self-awareness/patterns.md"
+    ],
+    "done_when": [
+     "grep -q '^Pattern:' self-awareness/patterns.md && grep -q '^Focus:' self-awareness/patterns.md"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3",
+     "T4",
+     "T9"
+    ],
+    "leads_to": [
+     "T3",
+     "T4",
+     "T6",
+     "T7",
+     "T8",
+     "T9"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_1912dd1954a6",
+    "title": "Pay attention to how others react to you.",
+    "instructions": "Using the 'Focus:' line in self-awareness/patterns.md, watch people's faces, tone and replies during several conversations. In self-awareness/reactions.md, add a line starting 'Observed:' for each, saying what you did, how they reacted and whether it matches the feedback.",
+    "milestone": "M2",
+    "effort": "M",
+    "intelligence": "standard",
+    "creates": [
+     "self-awareness/reactions.md"
+    ],
+    "area": [
+     "self-awareness/reactions.md"
+    ],
+    "done_when": [
+     "test \"$(grep -c '^Observed:' self-awareness/reactions.md)\" -ge 3"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T6"
+    ],
+    "leads_to": [
+     "T6",
+     "T8"
+    ],
+    "wave": 3,
+    "priority": 4,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_1fdfff39aa8b",
+    "title": "Get a friend to film you so you can watch yourself.",
+    "instructions": "Ask a friend to film you in an ordinary conversation or while explaining something, with the consent of everyone recorded. Watch it with the 'Focus:' line from self-awareness/patterns.md in mind. In self-awareness/video-notes.md, write lines starting 'Saw:' about posture, tone and habits, including at least one thing you did well. Keep the video itself private.",
+    "milestone": "M2",
+    "effort": "M",
+    "intelligence": "standard",
+    "creates": [
+     "self-awareness/video-notes.md"
+    ],
+    "area": [
+     "self-awareness/video-notes.md"
+    ],
+    "done_when": [
+     "test \"$(grep -c '^Saw:' self-awareness/video-notes.md)\" -ge 3"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T6",
+     "T7"
+    ],
+    "leads_to": [
+     "T6",
+     "T7",
+     "T8"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": false
+   },
+   {
+    "id": "T5",
+    "fingerprint": "tk_8a2bf474e1b0",
+    "title": "Talk to yourself when you perform a new task.\n",
+    "instructions": "Pick a task you have not done before. While doing it, say aloud what you are trying, what you feel and why you make each choice. Afterwards, add lines starting 'Noticed:' to self-awareness/self-talk.md about how you handle uncertainty and mistakes.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "self-awareness/self-talk.md"
+    ],
+    "area": [
+     "self-awareness/self-talk.md"
+    ],
+    "done_when": [
+     "grep -q '^Noticed:' self-awareness/self-talk.md"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T6",
+     "T7"
+    ],
+    "leads_to": [
+     "T6",
+     "T7",
+     "T8"
+    ],
+    "wave": 1,
+    "priority": 5,
+    "on_critical_path": false
+   },
+   {
+    "id": "T6",
+    "fingerprint": "tk_7ce67aa455dc",
+    "title": "Focus on progress when practicing self observation.\n",
+    "instructions": "Compare the notes in self-awareness/reactions.md, video-notes.md and self-talk.md with the 'Focus:' line in patterns.md. In self-awareness/progress.md, write lines starting 'Progress:' for improvements, however small, and one line starting 'Next:' for the next thing to practise. Do not turn it into a list of faults.",
+    "milestone": "M3",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "self-awareness/progress.md"
+    ],
+    "area": [
+     "self-awareness/progress.md"
+    ],
+    "done_when": [
+     "grep -q '^Progress:' self-awareness/progress.md && grep -q '^Next:' self-awareness/progress.md"
+    ],
+    "depends_on": [
+     "T3",
+     "T4",
+     "T5"
+    ],
+    "blocks": [
+     "T8"
+    ],
+    "leads_to": [
+     "T8"
+    ],
+    "wave": 4,
+    "priority": 6,
+    "on_critical_path": true
+   },
+   {
+    "id": "T7",
+    "fingerprint": "tk_60fee307d41b",
+    "title": "Practice positive self-talk.\n",
+    "instructions": "Take up to three self-critical thoughts that came up while observing yourself (see self-awareness/self-talk.md and video-notes.md). In self-awareness/reframes.md, write each on a line starting 'Thought:', followed by a line starting 'Reframe:' that is honest, kind and points to an action. Use the reframes when the thought returns.",
+    "milestone": "M3",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "self-awareness/reframes.md"
+    ],
+    "area": [
+     "self-awareness/reframes.md"
+    ],
+    "done_when": [
+     "grep -q '^Thought:' self-awareness/reframes.md && grep -q '^Reframe:' self-awareness/reframes.md"
+    ],
+    "depends_on": [
+     "T4",
+     "T5"
+    ],
+    "blocks": [
+     "T8"
+    ],
+    "leads_to": [
+     "T8"
+    ],
+    "wave": 4,
+    "priority": 7,
+    "on_critical_path": false
+   },
+   {
+    "id": "T8",
+    "fingerprint": "tk_53eeef95433a",
+    "title": "Accept yourself as a unique individual.\n",
+    "instructions": "Read self-awareness/progress.md and reframes.md. In self-awareness/acceptance.md, write lines starting 'I value:' for qualities that are your own, and lines starting 'I accept:' for traits you will live with rather than fight. Do not compare yourself with other people.",
+    "milestone": "M3",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "self-awareness/acceptance.md"
+    ],
+    "area": [
+     "self-awareness/acceptance.md"
+    ],
+    "done_when": [
+     "grep -q '^I value:' self-awareness/acceptance.md && grep -q '^I accept:' self-awareness/acceptance.md"
+    ],
+    "depends_on": [
+     "T6",
+     "T7"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 5,
+    "priority": 8,
+    "on_critical_path": true
+   },
+   {
+    "id": "T9",
+    "fingerprint": "tk_f59d20da8272",
+    "title": "Surround yourself with other self-aware people.\n",
+    "instructions": "Name one or two people who reflect honestly on their own behaviour and take feedback well. Arrange regular time with them, such as a recurring conversation where you each share one thing you noticed about yourself. In self-awareness/support.md, record each on a line starting 'Person:' and the arrangement on a line starting 'Check-in:'.",
+    "milestone": "M3",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "self-awareness/support.md"
+    ],
+    "area": [
+     "self-awareness/support.md"
+    ],
+    "done_when": [
+     "grep -q '^Person:' self-awareness/support.md && grep -q '^Check-in:' self-awareness/support.md"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 9,
+    "on_critical_path": false
+   }
+  ]
+ }
+}

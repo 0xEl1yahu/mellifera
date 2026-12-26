@@ -1,0 +1,252 @@
+{
+ "id": "089098032cf1",
+ "ok": true,
+ "cost_usd": 0.033188,
+ "seconds": 12.3,
+ "draft": {
+  "version": 1,
+  "plan": "Sync example.wav to example.mp4, transcribe the speech, find its positive parts and add a voiceover that reveals them",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: synchronized video with a transcript"
+   },
+   {
+    "id": "M2",
+    "name": "Positive parts identified and revealed in a new voiceover"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video Synchronization",
+    "instructions": "Call Video Synchronization once with the video example.mp4 and the voiceover audio example.wav. Align the timing of the speech with the visuals and save the result as out/synced.mp4. Do not overwrite either input. Check that the speech matches the on-screen action at the start, middle and end, and that no speech is cut off. If either input is missing or unreadable, stop and report it.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/synced.mp4"
+    ],
+    "area": [
+     "out/synced.mp4"
+    ],
+    "done_when": [
+     "test -s out/synced.mp4"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Video-to-Text",
+    "instructions": "Call Video-to-Text once on out/synced.mp4 to transcribe the speech. Save the transcript as out/transcript.txt, one sentence per line. Keep the wording as spoken, and include timestamps if the tool returns them. If no speech is found or the text is unintelligible, stop and report it. Do not invent content.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Text Sentiment Analysis",
+    "instructions": "Call Text Sentiment Analysis once on out/transcript.txt, asking for a label (positive, negative or neutral) for each sentence. Save the results as out/sentiment.txt, one line per sentence in the form LABEL<tab>sentence, with the label in capitals and any timestamp kept with the sentence. If the tool returns only one overall label, report that the positive parts could not be separated. If no sentence is positive, report that and do not relabel anything.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/sentiment.txt"
+    ],
+    "area": [
+     "out/sentiment.txt"
+    ],
+    "done_when": [
+     "grep -q '^POSITIVE' out/sentiment.txt"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Video Voiceover",
+    "instructions": "First write a short narration script following the guidance 'Reveal the positive parts of the video'. Base it only on the sentences marked POSITIVE in out/sentiment.txt, adding no claims that are not in them. Follow their order in the video, use their timestamps if present, and keep the script short enough to fit the video's length. Save it as out/voiceover_script.txt. Then call Video Voiceover once with out/synced.mp4 and that script, and save the result as out/final.mp4. Keep the original synchronized speech audible where the tool allows it, without the two voices overlapping. If the tool can only replace the audio track, say so in the report. Check that the narration is audible, fits the visuals and is not cut off.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/voiceover_script.txt",
+     "out/final.mp4"
+    ],
+    "area": [
+     "out/voiceover_script.txt",
+     "out/final.mp4"
+    ],
+    "done_when": [
+     "test -s out/voiceover_script.txt",
+     "test -s out/final.mp4"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_e8f957ff0e9a",
+  "plan": "Sync example.wav to example.mp4, transcribe the speech, find its positive parts and add a voiceover that reveals them",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_621cada50150",
+    "title": "Video Synchronization",
+    "instructions": "Call Video Synchronization once with the video example.mp4 and the voiceover audio example.wav. Align the timing of the speech with the visuals and save the result as out/synced.mp4. Do not overwrite either input. Check that the speech matches the on-screen action at the start, middle and end, and that no speech is cut off. If either input is missing or unreadable, stop and report it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/synced.mp4"
+    ],
+    "area": [
+     "out/synced.mp4"
+    ],
+    "done_when": [
+     "test -s out/synced.mp4"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_950d2223570e",
+    "title": "Video-to-Text",
+    "instructions": "Call Video-to-Text once on out/synced.mp4 to transcribe the speech. Save the transcript as out/transcript.txt, one sentence per line. Keep the wording as spoken, and include timestamps if the tool returns them. If no speech is found or the text is unintelligible, stop and report it. Do not invent content.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_d033d9d660b1",
+    "title": "Text Sentiment Analysis",
+    "instructions": "Call Text Sentiment Analysis once on out/transcript.txt, asking for a label (positive, negative or neutral) for each sentence. Save the results as out/sentiment.txt, one line per sentence in the form LABEL<tab>sentence, with the label in capitals and any timestamp kept with the sentence. If the tool returns only one overall label, report that the positive parts could not be separated. If no sentence is positive, report that and do not relabel anything.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/sentiment.txt"
+    ],
+    "area": [
+     "out/sentiment.txt"
+    ],
+    "done_when": [
+     "grep -q '^POSITIVE' out/sentiment.txt"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_6cab9ea622d6",
+    "title": "Video Voiceover",
+    "instructions": "First write a short narration script following the guidance 'Reveal the positive parts of the video'. Base it only on the sentences marked POSITIVE in out/sentiment.txt, adding no claims that are not in them. Follow their order in the video, use their timestamps if present, and keep the script short enough to fit the video's length. Save it as out/voiceover_script.txt. Then call Video Voiceover once with out/synced.mp4 and that script, and save the result as out/final.mp4. Keep the original synchronized speech audible where the tool allows it, without the two voices overlapping. If the tool can only replace the audio track, say so in the report. Check that the narration is audible, fits the visuals and is not cut off.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/voiceover_script.txt",
+     "out/final.mp4"
+    ],
+    "area": [
+     "out/voiceover_script.txt",
+     "out/final.mp4"
+    ],
+    "done_when": [
+     "test -s out/voiceover_script.txt",
+     "test -s out/final.mp4"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

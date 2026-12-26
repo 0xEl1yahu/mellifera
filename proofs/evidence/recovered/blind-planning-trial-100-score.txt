@@ -1,0 +1,15 @@
+Recorded 2026-12-23T17:47:26.589Z
+
+exit 0
+100
+100 plans frozen 10e1f3f917038be77c893ce274b187a0e7f1310ba7baea7ef73d64546d78eeba
+
+[exited with code 0]
+unchanged (71 entries)
+100 plans; 100 accepted by Mellifera; tasks 2-12; waves up to 8; with shared areas 2; PROBLEMS {}
+
+100 of 100 gave a plan Mellifera accepted; cost $3.09
+average: tasks 4.13  want tasks 3.78  waves 3.69  want waves 3.59  steps f1 0.90  order f1 0.74
+evals/evals/runs/trial-multimedia-100/01a37d0d42de.json
+evals/evals/runs/trial-multimedia-100/0900bf033e96.json
+exact (steps and order both 1.00): 47 of 101

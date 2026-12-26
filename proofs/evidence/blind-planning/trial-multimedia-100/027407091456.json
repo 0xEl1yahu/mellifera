@@ -1,0 +1,238 @@
+{
+ "id": "027407091456",
+ "ok": true,
+ "cost_usd": 0.02938,
+ "seconds": 9.6,
+ "draft": {
+  "version": 1,
+  "plan": "Simplify the script, stabilize the video, add a voiceover from the simplified script, and extract the final audio",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "End to end: stabilized video with simplified voiceover and its extracted audio"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Text Simplifier",
+    "instructions": "Call Text Simplifier once on the contents of example.txt. Rewrite it in plain, easy language, keeping the meaning, key facts and order so it still matches the visuals of example.mp4 and reads naturally aloud. Save the result to output/script_simplified.txt. Leave example.txt unchanged.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/script_simplified.txt"
+    ],
+    "area": [
+     "output/script_simplified.txt"
+    ],
+    "done_when": [
+     "test -s output/script_simplified.txt && ! cmp -s example.txt output/script_simplified.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Video Stabilizer",
+    "instructions": "Call Video Stabilizer once on example.mp4 to reduce camera shake. Keep the original duration and, as far as the tool allows, the resolution and frame rate. Save the result to output/stabilized.mp4. Leave example.mp4 unchanged.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/stabilized.mp4"
+    ],
+    "area": [
+     "output/stabilized.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 output/stabilized.mp4 | grep -q video && ! cmp -s example.mp4 output/stabilized.mp4"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Video Voiceover",
+    "instructions": "Call Video Voiceover once with the video output/stabilized.mp4 and the script output/script_simplified.txt. Use a clear, natural narration voice in the script's language. The narration should fit within the video's duration without cutting off. If the tool offers the choice, make the voiceover the main audio and keep any original sound low enough that speech is clear. Save the result to output/final.mp4. Check by playback that the narration is complete and reasonably timed to the visuals, and report any mismatch.",
+    "depends_on": [
+     "T1",
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/final.mp4"
+    ],
+    "area": [
+     "output/final.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 output/final.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 output/final.mp4 | grep -q audio"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Video-to-Audio",
+    "instructions": "Call Video-to-Audio once on output/final.mp4 to extract its full audio track, including the voiceover. Save it to output/final_audio.mp3.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/final_audio.mp3"
+    ],
+    "area": [
+     "output/final_audio.mp3"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 output/final_audio.mp3 | grep -q audio"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_6232d0340ff2",
+  "plan": "Simplify the script, stabilize the video, add a voiceover from the simplified script, and extract the final audio",
+  "critical_path": [
+   "T1",
+   "T3",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T1",
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_50faaa7000f1",
+    "title": "Text Simplifier",
+    "instructions": "Call Text Simplifier once on the contents of example.txt. Rewrite it in plain, easy language, keeping the meaning, key facts and order so it still matches the visuals of example.mp4 and reads naturally aloud. Save the result to output/script_simplified.txt. Leave example.txt unchanged.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/script_simplified.txt"
+    ],
+    "area": [
+     "output/script_simplified.txt"
+    ],
+    "done_when": [
+     "test -s output/script_simplified.txt && ! cmp -s example.txt output/script_simplified.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_00a5b31e5faa",
+    "title": "Video Stabilizer",
+    "instructions": "Call Video Stabilizer once on example.mp4 to reduce camera shake. Keep the original duration and, as far as the tool allows, the resolution and frame rate. Save the result to output/stabilized.mp4. Leave example.mp4 unchanged.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/stabilized.mp4"
+    ],
+    "area": [
+     "output/stabilized.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 output/stabilized.mp4 | grep -q video && ! cmp -s example.mp4 output/stabilized.mp4"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 2,
+    "on_critical_path": false
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_592a1c8ba4ee",
+    "title": "Video Voiceover",
+    "instructions": "Call Video Voiceover once with the video output/stabilized.mp4 and the script output/script_simplified.txt. Use a clear, natural narration voice in the script's language. The narration should fit within the video's duration without cutting off. If the tool offers the choice, make the voiceover the main audio and keep any original sound low enough that speech is clear. Save the result to output/final.mp4. Check by playback that the narration is complete and reasonably timed to the visuals, and report any mismatch.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/final.mp4"
+    ],
+    "area": [
+     "output/final.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 output/final.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 output/final.mp4 | grep -q audio"
+    ],
+    "depends_on": [
+     "T1",
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_8e847a2636a3",
+    "title": "Video-to-Audio",
+    "instructions": "Call Video-to-Audio once on output/final.mp4 to extract its full audio track, including the voiceover. Save it to output/final_audio.mp3.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/final_audio.mp3"
+    ],
+    "area": [
+     "output/final_audio.mp3"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 output/final_audio.mp3 | grep -q audio"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 4,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

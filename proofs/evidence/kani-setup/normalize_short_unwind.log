@@ -1,0 +1,26 @@
+rc 1
+  12926 	 - Status: UNDETERMINED
+     88 	 - Location: ../../../../../home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/io/error.rs:1073:28 in function std::io::ErrorKind::from_prim
+     22 	 - Description: "Rust intrinsic assumption failed"
+     21 	 - Location: ../../../../../home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ptr/non_null.rs:453:18 in function std::ptr::NonNull::<dyn std::error::Error + std::marker::Send + std::marker::Sync>::as_ref::<'_>
+     13 	 - Description: "assertion failed"
+     12 	 - Location: ../../../../../home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/io/error.rs:524:65 in function <std::io::Error as std::fmt::Display>::fmt::{closure#0}
+     12 	 - Location: ../../../../../home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/io/error.rs:504:82 in function core::io::error::<impl std::fmt::Debug for core::io::error::repr::Repr>::fmt::{closure#0}::{closure#0}
+      8 	 - Location: ../../../../c/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.157/src/error.rs:444:13 in function <serde_json::Error as std::fmt::Debug>::fmt
+      8 	 - Location: ../../../../c/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.157/src/error.rs:443:13 in function <serde_json::Error as std::fmt::Debug>::fmt
+      8 	 - Location: ../../../../c/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.157/src/error.rs:442:13 in function <serde_json::Error as std::fmt::Debug>::fmt
+      8 	 - Location: ../../../../c/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.157/src/error.rs:362:52 in function <serde_json::error::ErrorCode as std::fmt::Display>::fmt
+      8 	 - Location: ../../../../c/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.157/src/error.rs:352:15 in function serde_json::Error::fix_position::<{closure@serde_json::Deserializer<serde_json::de::StrRead<'_>>::fix_position::{closure#0}}>
+      8 	 - Location: ../../../../c/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.157/src/error.rs:351:12 in function serde_json::Error::fix_position::<{closure@serde_json::Deserializer<serde_json::de::StrRead<'_>>::fix_position::{closure#0}}>
+      7 	 - Location: ../../../../c/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.157/src/error.rs:361:15 in function <serde_json::error::ErrorCode as std::fmt::Display>::fmt
+      7 	 - Location: ../../../../../home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/num/error.rs:85:10 in function <std::num::IntErrorKind as std::fmt::Debug>::fmt
+      7 	 - Location: ../../../../../home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/io/error.rs:764:23 in function <std::io::ErrorKind as std::fmt::Debug>::fmt
+      7 	 - Location: ../../../../../home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/io/error.rs:1010:15 in function std::io::ErrorKind::as_str
+      7 	 - Location: ../../../../../home/runner/.rustup/toolchains/beta-2026-12-22-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/alloc/src/collections/mod.rs:135:15 in function <std::collections::TryReserveErrorKind as std::clone::Clone>::clone
+      6 	 - Location: ../../../../c/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.157/src/error.rs:555:15 in function serde_json::error::starts_with_digit
+      6 	 - Location: ../../../../c/registry/src/index.crates.io-1949cf8c6b5b557f/serde_json-1.0.157/src/error.rs:492:13 in function <serde_json::error::JsonUnexpected<'_> as std::fmt::Display>::fmt
+Verification Time: 1.9398363s
+
+Manual Harness Summary:
+Verification failed for - area::smoke::normalize_short_unwind
+Complete - 0 successfully verified harnesses, 1 failures, 1 total.

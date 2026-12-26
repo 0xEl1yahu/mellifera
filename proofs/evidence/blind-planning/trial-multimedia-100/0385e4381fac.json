@@ -1,0 +1,186 @@
+{
+ "id": "0385e4381fac",
+ "ok": true,
+ "cost_usd": 0.040952,
+ "seconds": 9.8,
+ "draft": {
+  "version": 1,
+  "plan": "Find a video closely related to the topics discussed in example.wav",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: from audio to a matching video"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Audio-to-Text",
+    "instructions": "Call Audio-to-Text on example.wav and save the full transcript to out/transcript.txt. If the speech is not in English, keep the original language and note which it is at the top of the file. If the tool fails or returns no speech, report that and do not invent content.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Keyword Extractor",
+    "instructions": "Call Keyword Extractor on the text in out/transcript.txt. Save the main topics and key phrases to out/keywords.txt, one per line, most central first. Drop filler and passing mentions.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/keywords.txt"
+    ],
+    "area": [
+     "out/keywords.txt"
+    ],
+    "done_when": [
+     "test -s out/keywords.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Video Search",
+    "instructions": "Call Video Search with one query built from the most central phrases in out/keywords.txt. Compare the titles and descriptions of the results with those topics and pick the video that covers the most of the central ones. Write out/video.md with its title, URL, the topics it matches and any main topics it misses. Say that the match was judged from search result text, not from watching the video. Use only URLs the search returned. If nothing matches well, say so and do not present a weak result as a close match.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/video.md"
+    ],
+    "area": [
+     "out/video.md"
+    ],
+    "done_when": [
+     "grep -Eq 'https?://' out/video.md"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_23c1341ae07a",
+  "plan": "Find a video closely related to the topics discussed in example.wav",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_a43df8988db4",
+    "title": "Audio-to-Text",
+    "instructions": "Call Audio-to-Text on example.wav and save the full transcript to out/transcript.txt. If the speech is not in English, keep the original language and note which it is at the top of the file. If the tool fails or returns no speech, report that and do not invent content.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_ba7a6cde677e",
+    "title": "Keyword Extractor",
+    "instructions": "Call Keyword Extractor on the text in out/transcript.txt. Save the main topics and key phrases to out/keywords.txt, one per line, most central first. Drop filler and passing mentions.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/keywords.txt"
+    ],
+    "area": [
+     "out/keywords.txt"
+    ],
+    "done_when": [
+     "test -s out/keywords.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_d712909a91ed",
+    "title": "Video Search",
+    "instructions": "Call Video Search with one query built from the most central phrases in out/keywords.txt. Compare the titles and descriptions of the results with those topics and pick the video that covers the most of the central ones. Write out/video.md with its title, URL, the topics it matches and any main topics it misses. Say that the match was judged from search result text, not from watching the video. Use only URLs the search returned. If nothing matches well, say so and do not present a weak result as a close match.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/video.md"
+    ],
+    "area": [
+     "out/video.md"
+    ],
+    "done_when": [
+     "grep -Eq 'https?://' out/video.md"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

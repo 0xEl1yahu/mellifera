@@ -1,0 +1,189 @@
+{
+ "id": "07a4447b981b",
+ "ok": true,
+ "cost_usd": 0.027638,
+ "seconds": 8.7,
+ "draft": {
+  "version": 1,
+  "plan": "Turn example.wav into an image, style it with example_style.jpg, and make a slideshow video alternating between the original and styled images",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "End to end: audio image, styled copy, alternating slideshow"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Audio-to-Image",
+    "instructions": "Call Audio-to-Image once on example.wav to generate a visual representation of the audio. Ask for a spectrogram, which gives style transfer more texture to work on than a plain waveform. Save the result as out/audio_representation.png. If example.wav is missing or unreadable, stop and report it. Do not substitute other audio.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/audio_representation.png"
+    ],
+    "area": [
+     "out/audio_representation.png"
+    ],
+    "done_when": [
+     "test -s out/audio_representation.png && file out/audio_representation.png | grep -q 'PNG image'"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Image Style Transfer",
+    "instructions": "Call Image Style Transfer once, with out/audio_representation.png as the content image and example_style.jpg as the style image. Save the result as out/audio_representation_styled.png and leave the original unchanged. If example_style.jpg is missing or unreadable, stop and report it. Do not substitute another style image.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/audio_representation_styled.png"
+    ],
+    "area": [
+     "out/audio_representation_styled.png"
+    ],
+    "done_when": [
+     "test -s out/audio_representation_styled.png && file out/audio_representation_styled.png | grep -q 'PNG image' && ! cmp -s out/audio_representation.png out/audio_representation_styled.png"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Image-to-Video",
+    "instructions": "Call Image-to-Video once to make a slideshow from two images: out/audio_representation.png first, then out/audio_representation_styled.png. The slideshow must alternate between the original and the styled image. If the tool offers repeat or duration settings, have it switch back and forth several times. If it can only show each image once, keep that result and report the limitation. Save the video as out/slideshow.mp4. The tool takes only images, so do not claim that the video includes the audio.",
+    "depends_on": [
+     "T1",
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/slideshow.mp4"
+    ],
+    "area": [
+     "out/slideshow.mp4"
+    ],
+    "done_when": [
+     "test -s out/slideshow.mp4 && file out/slideshow.mp4 | grep -Eq 'MP4|ISO Media'"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_2822d265868a",
+  "plan": "Turn example.wav into an image, style it with example_style.jpg, and make a slideshow video alternating between the original and styled images",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_b6c3930c24fd",
+    "title": "Audio-to-Image",
+    "instructions": "Call Audio-to-Image once on example.wav to generate a visual representation of the audio. Ask for a spectrogram, which gives style transfer more texture to work on than a plain waveform. Save the result as out/audio_representation.png. If example.wav is missing or unreadable, stop and report it. Do not substitute other audio.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/audio_representation.png"
+    ],
+    "area": [
+     "out/audio_representation.png"
+    ],
+    "done_when": [
+     "test -s out/audio_representation.png && file out/audio_representation.png | grep -q 'PNG image'"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2",
+     "T3"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_caf17db11424",
+    "title": "Image Style Transfer",
+    "instructions": "Call Image Style Transfer once, with out/audio_representation.png as the content image and example_style.jpg as the style image. Save the result as out/audio_representation_styled.png and leave the original unchanged. If example_style.jpg is missing or unreadable, stop and report it. Do not substitute another style image.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/audio_representation_styled.png"
+    ],
+    "area": [
+     "out/audio_representation_styled.png"
+    ],
+    "done_when": [
+     "test -s out/audio_representation_styled.png && file out/audio_representation_styled.png | grep -q 'PNG image' && ! cmp -s out/audio_representation.png out/audio_representation_styled.png"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_4f0cfeffffdc",
+    "title": "Image-to-Video",
+    "instructions": "Call Image-to-Video once to make a slideshow from two images: out/audio_representation.png first, then out/audio_representation_styled.png. The slideshow must alternate between the original and the styled image. If the tool offers repeat or duration settings, have it switch back and forth several times. If it can only show each image once, keep that result and report the limitation. Save the video as out/slideshow.mp4. The tool takes only images, so do not claim that the video includes the audio.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/slideshow.mp4"
+    ],
+    "area": [
+     "out/slideshow.mp4"
+    ],
+    "done_when": [
+     "test -s out/slideshow.mp4 && file out/slideshow.mp4 | grep -Eq 'MP4|ISO Media'"
+    ],
+    "depends_on": [
+     "T1",
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

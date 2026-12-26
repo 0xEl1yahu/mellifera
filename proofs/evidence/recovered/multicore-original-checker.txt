@@ -1,0 +1,66 @@
+Recorded 2026-12-23T21:06:43.132Z
+
+===== COMMAND =====
+S=/private/tmp/claude-501/s/026003281187/scratchpad/checkperf; cd /Users/elibelilty/Projects/go-harnesstool/.worktrees/results/trial; ls $S; cat > $S/th.py <<'E'
+import sys,json,subprocess,os,time,resource
+sys.path.insert(0,'/Users/elibelilty/Projects/go-harnesstool/.worktrees/results/trial'); sys.dont_write_bytecode=True
+from trial import PROF,T
+S=sys.argv[1]; n=os.cpu_count()
+names={}
+for j in json.load(open(S+'/jobs.json')):
+    if j['Name'].endswith('|bend'): names[j['Name'][:-5]]=j['Input']
+for k,f in names.items():
+    if not any(x in k for x in('|5000','9805','clashes|1200')): continue
+    if 'random' in k and '1200' in k: continue
+    for t in sorted({1,2,4,8,n}):
+        v=[]; cpu=[]; ok=set()
+        for _ in range(3):
+            a=time.time(); c0=resource.getrusage(resource.RUSAGE_CHILDREN)
+            p=subprocess.run(['/usr/bin/sandbox-exec','-p',PROF['bend'],T+'/bin/bend','+RTS','--threads',str(t),'-RTS'],stdin=open(f),capture_output=True,cwd='/',env={'PATH':'/usr/bin:/bin'},timeout=120)
+            c1=resource.getrusage(resource.RUSAGE_CHILDREN); v.append(time.time()-a); cpu.append(c1.ru_utime+c1.ru_stime-c0.ru_utime-c0.ru_stime); ok.add((p.returncode,p.stdout.decode().strip(),p.stderr.decode().strip()[:150]))
+        print(f"{k:32} threads {t:2} wall {sorted(v)[1]*1000:8.0f} ms  cpu {sorted(cpu)[1]*1000:8.0f} ms",ok,flush=True)
+E
+caffeinate -ims python3 $S/th.py $S
+
+===== OUTPUT =====
+1.txt
+10.txt
+11.txt
+13.txt
+14.txt
+16.txt
+17.txt
+2.txt
+3.txt
+5.txt
+6.txt
+7.txt
+9.txt
+cp.py
+jobs.json
+out.json
+chain|5000                       threads  1 wall      486 ms  cpu      484 ms {(0, 'valid', '')}
+chain|5000                       threads  2 wall      494 ms  cpu      491 ms {(0, 'valid', '')}
+chain|5000                       threads  4 wall      501 ms  cpu      497 ms {(0, 'valid', '')}
+chain|5000                       threads  8 wall      495 ms  cpu      492 ms {(0, 'valid', '')}
+chain|5000                       threads 18 wall      491 ms  cpu      488 ms {(0, 'valid', '')}
+no dependencies|5000             threads  1 wall      335 ms  cpu      332 ms {(0, 'valid', '')}
+no dependencies|5000             threads  2 wall      333 ms  cpu      331 ms {(0, 'valid', '')}
+no dependencies|5000             threads  4 wall      337 ms  cpu      334 ms {(0, 'valid', '')}
+no dependencies|5000             threads  8 wall      332 ms  cpu      330 ms {(0, 'valid', '')}
+no dependencies|5000             threads 18 wall      336 ms  cpu      333 ms {(0, 'valid', '')}
+random, some clashes|5000        threads  1 wall      684 ms  cpu      681 ms {(0, 'valid', '')}
+random, some clashes|5000        threads  2 wall      682 ms  cpu      680 ms {(0, 'valid', '')}
+random, some clashes|5000        threads  4 wall      686 ms  cpu      684 ms {(0, 'valid', '')}
+random, some clashes|5000        threads  8 wall      683 ms  cpu      681 ms {(0, 'valid', '')}
+random, some clashes|5000        threads 18 wall      684 ms  cpu      681 ms {(0, 'valid', '')}
+every task clashes|1200          threads  1 wall     7017 ms  cpu     7006 ms {(0, 'valid', '')}
+every task clashes|1200          threads  2 wall     6922 ms  cpu     6911 ms {(0, 'valid', '')}
+every task clashes|1200          threads  4 wall     6998 ms  cpu     6989 ms {(0, 'valid', '')}
+every task clashes|1200          threads  8 wall     6938 ms  cpu     6927 ms {(0, 'valid', '')}
+every task clashes|1200          threads 18 wall     6941 ms  cpu     6918 ms {(0, 'valid', '')}
+real workflow|9805               threads  1 wall     2847 ms  cpu     2843 ms {(0, 'valid', '')}
+real workflow|9805               threads  2 wall     2833 ms  cpu     2829 ms {(0, 'valid', '')}
+real workflow|9805               threads  4 wall     2873 ms  cpu     2868 ms {(0, 'valid', '')}
+real workflow|9805               threads  8 wall     2851 ms  cpu     2846 ms {(0, 'valid', '')}
+real workflow|9805               threads 18 wall     2840 ms  cpu     2835 ms {(0, 'valid', '')}

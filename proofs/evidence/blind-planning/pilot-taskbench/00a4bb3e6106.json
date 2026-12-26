@@ -1,0 +1,186 @@
+{
+ "id": "00a4bb3e6106",
+ "ok": true,
+ "cost_usd": 0.023919999999999997,
+ "seconds": 6.7,
+ "draft": {
+  "version": 1,
+  "plan": "Turn example.wav into an image styled after example.jpg, then extract any text from the stylized image",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Audio visualized, styled and read by OCR"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Audio-to-Image",
+    "instructions": "Call the Audio-to-Image tool on example.wav to make a visual representation of the audio. Prefer a spectrogram, which has richer texture than a plain waveform for style transfer. Save the result as out/audio_visual.png. If the tool fails or example.wav is missing or unreadable, report that instead of substituting another file.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/audio_visual.png"
+    ],
+    "area": [
+     "out/audio_visual.png"
+    ],
+    "done_when": [
+     "test -s out/audio_visual.png"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Image Style Transfer",
+    "instructions": "Call the Image Style Transfer tool with out/audio_visual.png as the content image and example.jpg as the style image. Save the result as out/stylized.png. Keep the structure of the audio visualization recognizable while clearly applying the colors and textures of example.jpg.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/stylized.png"
+    ],
+    "area": [
+     "out/stylized.png"
+    ],
+    "done_when": [
+     "test -s out/stylized.png"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Image-to-Text",
+    "instructions": "Call the Image-to-Text (OCR) tool on out/stylized.png. Save exactly the text it returns to out/extracted_text.txt, without inventing or correcting anything. Style transfer may leave no readable text: in that case write the single line 'No text detected'. If the OCR call itself fails, report the failure and do not write that line.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/extracted_text.txt"
+    ],
+    "area": [
+     "out/extracted_text.txt"
+    ],
+    "done_when": [
+     "test -s out/extracted_text.txt"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_ef5c7d6fe6fa",
+  "plan": "Turn example.wav into an image styled after example.jpg, then extract any text from the stylized image",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_0046e4150295",
+    "title": "Audio-to-Image",
+    "instructions": "Call the Audio-to-Image tool on example.wav to make a visual representation of the audio. Prefer a spectrogram, which has richer texture than a plain waveform for style transfer. Save the result as out/audio_visual.png. If the tool fails or example.wav is missing or unreadable, report that instead of substituting another file.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/audio_visual.png"
+    ],
+    "area": [
+     "out/audio_visual.png"
+    ],
+    "done_when": [
+     "test -s out/audio_visual.png"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_ca96af049481",
+    "title": "Image Style Transfer",
+    "instructions": "Call the Image Style Transfer tool with out/audio_visual.png as the content image and example.jpg as the style image. Save the result as out/stylized.png. Keep the structure of the audio visualization recognizable while clearly applying the colors and textures of example.jpg.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/stylized.png"
+    ],
+    "area": [
+     "out/stylized.png"
+    ],
+    "done_when": [
+     "test -s out/stylized.png"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_443c7e2e4e9c",
+    "title": "Image-to-Text",
+    "instructions": "Call the Image-to-Text (OCR) tool on out/stylized.png. Save exactly the text it returns to out/extracted_text.txt, without inventing or correcting anything. Style transfer may leave no readable text: in that case write the single line 'No text detected'. If the OCR call itself fails, report the failure and do not write that line.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/extracted_text.txt"
+    ],
+    "area": [
+     "out/extracted_text.txt"
+    ],
+    "done_when": [
+     "test -s out/extracted_text.txt"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

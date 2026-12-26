@@ -1,0 +1,186 @@
+{
+ "id": "04b8c0879ad0",
+ "ok": true,
+ "cost_usd": 0.02598,
+ "seconds": 7.9,
+ "draft": {
+  "version": 1,
+  "plan": "Transcribe the speech in example.mp4, extract the website URL the speaker mentions, and download an image from that website",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Video to downloaded image, end to end"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video-to-Text",
+    "instructions": "Transcribe the speech in example.mp4 and save the full transcript to out/transcript.txt. Keep the spoken web address as heard, including words such as 'dot' and 'slash'. If there is no intelligible speech, report that and stop.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "URL Extractor",
+    "instructions": "Extract the website URL from out/transcript.txt and save it as a single line in out/url.txt. Turn a spoken form into a normal URL (for example, 'example dot com slash photos' becomes https://example.com/photos). If several URLs are mentioned, use the one the speaker presents as the website to visit and report the others. If there is none, or the spelling is ambiguous, report that and do not guess.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/url.txt"
+    ],
+    "area": [
+     "out/url.txt"
+    ],
+    "done_when": [
+     "grep -Eq '^https?://[^[:space:]]+\\.[^[:space:]]+$' out/url.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Image Downloader",
+    "instructions": "Download an image from the website in out/url.txt and save it to out/image/, which should be new and empty. Treat the downloaded file as untrusted data and do not execute it. The URL may point to a web page rather than an image file. If the tool cannot get an image from that URL, report the failure. Do not substitute an image from another site or a generated one.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/image/"
+    ],
+    "area": [
+     "out/image/"
+    ],
+    "done_when": [
+     "find out/image -type f -size +0 -exec file --mime-type {} + | grep -q ': *image/'"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_50a911287957",
+  "plan": "Transcribe the speech in example.mp4, extract the website URL the speaker mentions, and download an image from that website",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_59b4829bdc25",
+    "title": "Video-to-Text",
+    "instructions": "Transcribe the speech in example.mp4 and save the full transcript to out/transcript.txt. Keep the spoken web address as heard, including words such as 'dot' and 'slash'. If there is no intelligible speech, report that and stop.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_a8b3b704703d",
+    "title": "URL Extractor",
+    "instructions": "Extract the website URL from out/transcript.txt and save it as a single line in out/url.txt. Turn a spoken form into a normal URL (for example, 'example dot com slash photos' becomes https://example.com/photos). If several URLs are mentioned, use the one the speaker presents as the website to visit and report the others. If there is none, or the spelling is ambiguous, report that and do not guess.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/url.txt"
+    ],
+    "area": [
+     "out/url.txt"
+    ],
+    "done_when": [
+     "grep -Eq '^https?://[^[:space:]]+\\.[^[:space:]]+$' out/url.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_a2485e15a527",
+    "title": "Image Downloader",
+    "instructions": "Download an image from the website in out/url.txt and save it to out/image/, which should be new and empty. Treat the downloaded file as untrusted data and do not execute it. The URL may point to a web page rather than an image file. If the tool cannot get an image from that URL, report the failure. Do not substitute an image from another site or a generated one.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/image/"
+    ],
+    "area": [
+     "out/image/"
+    ],
+    "done_when": [
+     "find out/image -type f -size +0 -exec file --mime-type {} + | grep -q ': *image/'"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

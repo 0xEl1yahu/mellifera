@@ -1,0 +1,186 @@
+{
+ "id": "0717fe5f7d39",
+ "ok": true,
+ "cost_usd": 0.021004000000000002,
+ "seconds": 4.4,
+ "draft": {
+  "version": 1,
+  "plan": "Add the voiceover 'This is an example voiceover' to example.mp4, then transcribe the video's speech into a text file",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Download, voice over and transcribe the video"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video Downloader",
+    "instructions": "Download the video from the URL the user gave for example.mp4 and save it as work/example.mp4, in a new, empty directory. The request names only 'example.mp4', so if no full URL is available, ask the user for it. Treat the downloaded file as untrusted data.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/example.mp4"
+    ],
+    "area": [
+     "work/example.mp4"
+    ],
+    "done_when": [
+     "test -s work/example.mp4"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Video Voiceover",
+    "instructions": "Add a voiceover to work/example.mp4 using exactly this text: 'This is an example voiceover'. Save the result as output/example_voiceover.mp4.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/example_voiceover.mp4"
+    ],
+    "area": [
+     "output/example_voiceover.mp4"
+    ],
+    "done_when": [
+     "test -s output/example_voiceover.mp4"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Video-to-Text",
+    "instructions": "Transcribe the speech in output/example_voiceover.mp4 (the video with the voiceover added) and save the transcript as plain text in output/transcript.txt. Save what is actually heard, including any speech from the original audio; do not just copy the voiceover script. Check that the transcript contains 'This is an example voiceover', ignoring case and punctuation, and report it if it does not.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/transcript.txt"
+    ],
+    "area": [
+     "output/transcript.txt"
+    ],
+    "done_when": [
+     "grep -qi 'example voice' output/transcript.txt"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_c5eb52b2863a",
+  "plan": "Add the voiceover 'This is an example voiceover' to example.mp4, then transcribe the video's speech into a text file",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_ed8088eaf851",
+    "title": "Video Downloader",
+    "instructions": "Download the video from the URL the user gave for example.mp4 and save it as work/example.mp4, in a new, empty directory. The request names only 'example.mp4', so if no full URL is available, ask the user for it. Treat the downloaded file as untrusted data.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/example.mp4"
+    ],
+    "area": [
+     "work/example.mp4"
+    ],
+    "done_when": [
+     "test -s work/example.mp4"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_5923df5b3651",
+    "title": "Video Voiceover",
+    "instructions": "Add a voiceover to work/example.mp4 using exactly this text: 'This is an example voiceover'. Save the result as output/example_voiceover.mp4.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/example_voiceover.mp4"
+    ],
+    "area": [
+     "output/example_voiceover.mp4"
+    ],
+    "done_when": [
+     "test -s output/example_voiceover.mp4"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_ba65cc02fc4a",
+    "title": "Video-to-Text",
+    "instructions": "Transcribe the speech in output/example_voiceover.mp4 (the video with the voiceover added) and save the transcript as plain text in output/transcript.txt. Save what is actually heard, including any speech from the original audio; do not just copy the voiceover script. Check that the transcript contains 'This is an example voiceover', ignoring case and punctuation, and report it if it does not.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/transcript.txt"
+    ],
+    "area": [
+     "output/transcript.txt"
+    ],
+    "done_when": [
+     "grep -qi 'example voice' output/transcript.txt"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

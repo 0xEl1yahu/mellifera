@@ -1,0 +1,192 @@
+{
+ "id": "011e624e2606",
+ "ok": true,
+ "cost_usd": 0.026328,
+ "seconds": 7.6,
+ "draft": {
+  "version": 1,
+  "plan": "Synchronize example.wav with example.mp4, extract the synced audio track and transcribe it to text",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "End to end: synced video, extracted audio and transcript"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video Synchronization",
+    "instructions": "Call Video Synchronization once with the video example.mp4 and the voiceover example.wav. Align the voiceover's timing with the visuals and save the result as out/synced.mp4. Leave both input files unchanged. The output's audio track must carry the voiceover from example.wav, not only any original sound in the video. Play the result to check that speech and visuals line up, since the file checks can't prove that.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/synced.mp4"
+    ],
+    "area": [
+     "out/synced.mp4"
+    ],
+    "done_when": [
+     "test -s out/synced.mp4",
+     "ffprobe -v error -select_streams v -show_entries stream=codec_type -of csv=p=0 out/synced.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/synced.mp4 | grep -q audio"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Video-to-Audio",
+    "instructions": "Call Video-to-Audio once on out/synced.mp4, the synchronized video (not the original example.mp4). Save the extracted audio track as out/synced_audio.wav.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/synced_audio.wav"
+    ],
+    "area": [
+     "out/synced_audio.wav"
+    ],
+    "done_when": [
+     "test -s out/synced_audio.wav",
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/synced_audio.wav | grep -q audio"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Audio-to-Text",
+    "instructions": "Call Audio-to-Text once on out/synced_audio.wav. Save the full transcription as plain UTF-8 text in out/transcript.txt, without summarizing, translating or rewriting it. If the transcript is empty or clearly doesn't match the voiceover, report that as a failure.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "grep -q '[[:alpha:]]' out/transcript.txt"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_52627d11a455",
+  "plan": "Synchronize example.wav with example.mp4, extract the synced audio track and transcribe it to text",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_409b1c76f4fd",
+    "title": "Video Synchronization",
+    "instructions": "Call Video Synchronization once with the video example.mp4 and the voiceover example.wav. Align the voiceover's timing with the visuals and save the result as out/synced.mp4. Leave both input files unchanged. The output's audio track must carry the voiceover from example.wav, not only any original sound in the video. Play the result to check that speech and visuals line up, since the file checks can't prove that.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/synced.mp4"
+    ],
+    "area": [
+     "out/synced.mp4"
+    ],
+    "done_when": [
+     "test -s out/synced.mp4",
+     "ffprobe -v error -select_streams v -show_entries stream=codec_type -of csv=p=0 out/synced.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/synced.mp4 | grep -q audio"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_57ab23fb3ee5",
+    "title": "Video-to-Audio",
+    "instructions": "Call Video-to-Audio once on out/synced.mp4, the synchronized video (not the original example.mp4). Save the extracted audio track as out/synced_audio.wav.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/synced_audio.wav"
+    ],
+    "area": [
+     "out/synced_audio.wav"
+    ],
+    "done_when": [
+     "test -s out/synced_audio.wav",
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/synced_audio.wav | grep -q audio"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_0c5738e68d09",
+    "title": "Audio-to-Text",
+    "instructions": "Call Audio-to-Text once on out/synced_audio.wav. Save the full transcription as plain UTF-8 text in out/transcript.txt, without summarizing, translating or rewriting it. If the transcript is empty or clearly doesn't match the voiceover, report that as a failure.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "grep -q '[[:alpha:]]' out/transcript.txt"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

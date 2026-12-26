@@ -1,0 +1,178 @@
+{
+ "id": "0078e7a538ab",
+ "ok": true,
+ "cost_usd": 0.025412,
+ "seconds": 7.8,
+ "draft": {
+  "version": 1,
+  "plan": "Extract the hard-to-read text from example.jpg and find related images on the internet",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: text extracted and images found from that text"
+   },
+   {
+    "id": "M2",
+    "name": "Add visually similar images"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Image-to-Text",
+    "instructions": "Run OCR on the user's image example.jpg. Save the extracted text to results/extracted_text.txt, keeping the original line breaks. The user says the text is hard to read, so mark any uncertain or unreadable parts as [unclear] instead of guessing. If no text can be read at all, write NO_TEXT_FOUND and report that to the user. Give the user the extracted text.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "results/extracted_text.txt"
+    ],
+    "area": [
+     "results/extracted_text.txt"
+    ],
+    "done_when": [
+     "test -s results/extracted_text.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Image Search",
+    "instructions": "Read results/extracted_text.txt, which holds the OCR text from example.jpg. Build a short search query from its distinctive words, such as names, titles or phrases, leaving out [unclear] parts, and search for related images. Save the query and the result URLs, each with a one-line description, to results/text_search_images.md, and show them to the user. If the file says NO_TEXT_FOUND or has no usable words, do not invent a query: record that in the output file and say so.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "results/text_search_images.md"
+    ],
+    "area": [
+     "results/text_search_images.md"
+    ],
+    "done_when": [
+     "grep -Eq 'https?://|NO_TEXT_FOUND|no usable words' results/text_search_images.md"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Image Search (by Image)",
+    "instructions": "Run a similar-image search using the user's image example.jpg as input. Save the result URLs, each with a one-line description of how it relates to the original, to results/similar_images.md, and show them to the user. If nothing is found, write NO_MATCHES in the file and say so.",
+    "depends_on": [],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "results/similar_images.md"
+    ],
+    "area": [
+     "results/similar_images.md"
+    ],
+    "done_when": [
+     "grep -Eq 'https?://|NO_MATCHES' results/similar_images.md"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_ea990dc9aedc",
+  "plan": "Extract the hard-to-read text from example.jpg and find related images on the internet",
+  "critical_path": [
+   "T1",
+   "T2"
+  ],
+  "waves": [
+   [
+    "T1",
+    "T3"
+   ],
+   [
+    "T2"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_1017baa190b0",
+    "title": "Image-to-Text",
+    "instructions": "Run OCR on the user's image example.jpg. Save the extracted text to results/extracted_text.txt, keeping the original line breaks. The user says the text is hard to read, so mark any uncertain or unreadable parts as [unclear] instead of guessing. If no text can be read at all, write NO_TEXT_FOUND and report that to the user. Give the user the extracted text.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "results/extracted_text.txt"
+    ],
+    "area": [
+     "results/extracted_text.txt"
+    ],
+    "done_when": [
+     "test -s results/extracted_text.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_a3f9128abd63",
+    "title": "Image Search",
+    "instructions": "Read results/extracted_text.txt, which holds the OCR text from example.jpg. Build a short search query from its distinctive words, such as names, titles or phrases, leaving out [unclear] parts, and search for related images. Save the query and the result URLs, each with a one-line description, to results/text_search_images.md, and show them to the user. If the file says NO_TEXT_FOUND or has no usable words, do not invent a query: record that in the output file and say so.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "results/text_search_images.md"
+    ],
+    "area": [
+     "results/text_search_images.md"
+    ],
+    "done_when": [
+     "grep -Eq 'https?://|NO_TEXT_FOUND|no usable words' results/text_search_images.md"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_176d4e9921b7",
+    "title": "Image Search (by Image)",
+    "instructions": "Run a similar-image search using the user's image example.jpg as input. Save the result URLs, each with a one-line description of how it relates to the original, to results/similar_images.md, and show them to the user. If nothing is found, write NO_MATCHES in the file and say so.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "results/similar_images.md"
+    ],
+    "area": [
+     "results/similar_images.md"
+    ],
+    "done_when": [
+     "grep -Eq 'https?://|NO_MATCHES' results/similar_images.md"
+    ],
+    "depends_on": [],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 1,
+    "priority": 3,
+    "on_critical_path": false
+   }
+  ]
+ }
+}

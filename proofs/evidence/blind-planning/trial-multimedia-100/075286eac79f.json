@@ -1,0 +1,200 @@
+{
+ "id": "075286eac79f",
+ "ok": true,
+ "cost_usd": 0.025481999999999998,
+ "seconds": 7.3,
+ "draft": {
+  "version": 1,
+  "plan": "Download example.wav, make the voice sound female, then add reverb and equalization",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: audio downloaded and voice changed to female"
+   },
+   {
+    "id": "M2",
+    "name": "Reverb and equalization applied to the final audio"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Audio Downloader",
+    "instructions": "Download the audio file 'example.wav' and save it unchanged as audio/example.wav. The request gives only the name 'example.wav', not a full URL. Use it as the source if it resolves. If it does not, ask the user for the full URL and do not substitute another file.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "audio/example.wav"
+    ],
+    "area": [
+     "audio/example.wav"
+    ],
+    "done_when": [
+     "test -s audio/example.wav",
+     "file audio/example.wav | grep -q 'WAVE audio'"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Voice Changer",
+    "instructions": "Take audio/example.wav and change the voice to sound female. Adjust pitch and vocal timbre so it sounds natural, keeping the words, timing and clarity intact. Save the result as audio/example_female.wav in WAV format and leave the original unchanged.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "audio/example_female.wav"
+    ],
+    "area": [
+     "audio/example_female.wav"
+    ],
+    "done_when": [
+     "test -s audio/example_female.wav",
+     "file audio/example_female.wav | grep -q 'WAVE audio'",
+     "test -s audio/example.wav && ! cmp -s audio/example.wav audio/example_female.wav"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Audio Effects",
+    "instructions": "Take audio/example_female.wav and apply equalization, then reverb. For equalization, cut low rumble below about 80 Hz, reduce any muddiness around 200-400 Hz and add a gentle presence boost around 3-5 kHz. For reverb, use a light, small-room setting that keeps speech clear. Avoid clipping. Save the result as audio/example_final.wav in WAV format.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "audio/example_final.wav"
+    ],
+    "area": [
+     "audio/example_final.wav"
+    ],
+    "done_when": [
+     "test -s audio/example_final.wav",
+     "file audio/example_final.wav | grep -q 'WAVE audio'",
+     "test -s audio/example_female.wav && ! cmp -s audio/example_female.wav audio/example_final.wav"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_cc3218fed657",
+  "plan": "Download example.wav, make the voice sound female, then add reverb and equalization",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_0aa6821df0a2",
+    "title": "Audio Downloader",
+    "instructions": "Download the audio file 'example.wav' and save it unchanged as audio/example.wav. The request gives only the name 'example.wav', not a full URL. Use it as the source if it resolves. If it does not, ask the user for the full URL and do not substitute another file.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "audio/example.wav"
+    ],
+    "area": [
+     "audio/example.wav"
+    ],
+    "done_when": [
+     "test -s audio/example.wav",
+     "file audio/example.wav | grep -q 'WAVE audio'"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_ed00b33ea639",
+    "title": "Voice Changer",
+    "instructions": "Take audio/example.wav and change the voice to sound female. Adjust pitch and vocal timbre so it sounds natural, keeping the words, timing and clarity intact. Save the result as audio/example_female.wav in WAV format and leave the original unchanged.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "audio/example_female.wav"
+    ],
+    "area": [
+     "audio/example_female.wav"
+    ],
+    "done_when": [
+     "test -s audio/example_female.wav",
+     "file audio/example_female.wav | grep -q 'WAVE audio'",
+     "test -s audio/example.wav && ! cmp -s audio/example.wav audio/example_female.wav"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_8dee373a7c6f",
+    "title": "Audio Effects",
+    "instructions": "Take audio/example_female.wav and apply equalization, then reverb. For equalization, cut low rumble below about 80 Hz, reduce any muddiness around 200-400 Hz and add a gentle presence boost around 3-5 kHz. For reverb, use a light, small-room setting that keeps speech clear. Avoid clipping. Save the result as audio/example_final.wav in WAV format.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "audio/example_final.wav"
+    ],
+    "area": [
+     "audio/example_final.wav"
+    ],
+    "done_when": [
+     "test -s audio/example_final.wav",
+     "file audio/example_final.wav | grep -q 'WAVE audio'",
+     "test -s audio/example_female.wav && ! cmp -s audio/example_female.wav audio/example_final.wav"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

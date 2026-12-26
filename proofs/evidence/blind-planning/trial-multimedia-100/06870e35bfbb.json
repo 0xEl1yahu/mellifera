@@ -1,0 +1,303 @@
+{
+ "id": "06870e35bfbb",
+ "ok": true,
+ "cost_usd": 0.031992,
+ "seconds": 5.4,
+ "draft": {
+  "version": 1,
+  "plan": "Make a two-image slideshow from a generated video frame and example.jpg, then a waveform image of its audio (the slideshow may have no audio track, which would block the waveform)",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: slideshow video built from the generated frame and example.jpg"
+   },
+   {
+    "id": "M2",
+    "name": "Slideshow audio extracted and shown as a waveform"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Text-to-Video",
+    "instructions": "Call Text-to-Video once with the text 'example.text' as the description. If a file named example.text exists, use its contents as the description; otherwise use the literal string. Save the result as out/generated.mp4.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/generated.mp4"
+    ],
+    "area": [
+     "out/generated.mp4"
+    ],
+    "done_when": [
+     "file out/generated.mp4 | grep -q 'MP4'"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Video-to-Image",
+    "instructions": "Call Video-to-Image once on out/generated.mp4 to extract one representative still frame (not a blank or transition frame). Save it as out/frame.png.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/frame.png"
+    ],
+    "area": [
+     "out/frame.png"
+    ],
+    "done_when": [
+     "file out/frame.png | grep -q 'PNG image data'"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Image-to-Video",
+    "instructions": "Call Image-to-Video once with out/frame.png as the first image and example.jpg as the second. Save the slideshow as out/slideshow.mp4. example.jpg is a supplied input: if it is missing, stop and report it rather than substituting another image.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/slideshow.mp4"
+    ],
+    "area": [
+     "out/slideshow.mp4"
+    ],
+    "done_when": [
+     "file out/slideshow.mp4 | grep -q 'MP4'"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Video-to-Audio",
+    "instructions": "Call Video-to-Audio once on out/slideshow.mp4 and save the track as out/slideshow.wav. A slideshow made from two still images may have no audio track or only silence. If so, stop and tell the user. Do not generate or add audio without their approval.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/slideshow.wav"
+    ],
+    "area": [
+     "out/slideshow.wav"
+    ],
+    "done_when": [
+     "file out/slideshow.wav | grep -q 'WAVE audio'"
+    ]
+   },
+   {
+    "id": "T5",
+    "title": "Audio-to-Image",
+    "instructions": "Call Audio-to-Image once on out/slideshow.wav, asking for a waveform (not a spectrogram). Save it as out/waveform.png. If the waveform is completely flat, report that the slideshow audio is silent.",
+    "depends_on": [
+     "T4"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/waveform.png"
+    ],
+    "area": [
+     "out/waveform.png"
+    ],
+    "done_when": [
+     "file out/waveform.png | grep -q 'PNG image data'"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_082c2c2e1d56",
+  "plan": "Make a two-image slideshow from a generated video frame and example.jpg, then a waveform image of its audio (the slideshow may have no audio track, which would block the waveform)",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4",
+   "T5"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ],
+   [
+    "T5"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_2be6f0fadc3f",
+    "title": "Text-to-Video",
+    "instructions": "Call Text-to-Video once with the text 'example.text' as the description. If a file named example.text exists, use its contents as the description; otherwise use the literal string. Save the result as out/generated.mp4.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/generated.mp4"
+    ],
+    "area": [
+     "out/generated.mp4"
+    ],
+    "done_when": [
+     "file out/generated.mp4 | grep -q 'MP4'"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4",
+     "T5"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_d7a145cc7760",
+    "title": "Video-to-Image",
+    "instructions": "Call Video-to-Image once on out/generated.mp4 to extract one representative still frame (not a blank or transition frame). Save it as out/frame.png.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/frame.png"
+    ],
+    "area": [
+     "out/frame.png"
+    ],
+    "done_when": [
+     "file out/frame.png | grep -q 'PNG image data'"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4",
+     "T5"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_958865304937",
+    "title": "Image-to-Video",
+    "instructions": "Call Image-to-Video once with out/frame.png as the first image and example.jpg as the second. Save the slideshow as out/slideshow.mp4. example.jpg is a supplied input: if it is missing, stop and report it rather than substituting another image.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/slideshow.mp4"
+    ],
+    "area": [
+     "out/slideshow.mp4"
+    ],
+    "done_when": [
+     "file out/slideshow.mp4 | grep -q 'MP4'"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4",
+     "T5"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_0979c954fb65",
+    "title": "Video-to-Audio",
+    "instructions": "Call Video-to-Audio once on out/slideshow.mp4 and save the track as out/slideshow.wav. A slideshow made from two still images may have no audio track or only silence. If so, stop and tell the user. Do not generate or add audio without their approval.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/slideshow.wav"
+    ],
+    "area": [
+     "out/slideshow.wav"
+    ],
+    "done_when": [
+     "file out/slideshow.wav | grep -q 'WAVE audio'"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [
+     "T5"
+    ],
+    "leads_to": [
+     "T5"
+    ],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   },
+   {
+    "id": "T5",
+    "fingerprint": "tk_936fd2e36737",
+    "title": "Audio-to-Image",
+    "instructions": "Call Audio-to-Image once on out/slideshow.wav, asking for a waveform (not a spectrogram). Save it as out/waveform.png. If the waveform is completely flat, report that the slideshow audio is silent.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/waveform.png"
+    ],
+    "area": [
+     "out/waveform.png"
+    ],
+    "done_when": [
+     "file out/waveform.png | grep -q 'PNG image data'"
+    ],
+    "depends_on": [
+     "T4"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 5,
+    "priority": 5,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

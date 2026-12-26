@@ -1,0 +1,416 @@
+{
+ "id": "0351b04fb5bb",
+ "ok": true,
+ "cost_usd": 0.06548,
+ "seconds": 23.1,
+ "draft": {
+  "version": 1,
+  "plan": "Transcribe example.wav, analyze and correct the text, find a related video, change its speed as the user instructs, and transcribe the result",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: example.wav transcribed and grammar-corrected"
+   },
+   {
+    "id": "M2",
+    "name": "Sentiment, related video, speed change and final transcript"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Audio-to-Text",
+    "instructions": "Transcribe the speech in 'example.wav' with the Audio-to-Text tool. Save the unedited transcript to out/transcript.txt. If the file is missing or has no intelligible speech, stop and report it. Do not invent text.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Text Grammar Checker",
+    "instructions": "Run the Text Grammar Checker on out/transcript.txt. Apply the suggested grammar corrections without changing the meaning, and save the full corrected text to out/corrected.txt. If nothing needs correcting, save the text unchanged.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/corrected.txt"
+    ],
+    "area": [
+     "out/corrected.txt"
+    ],
+    "done_when": [
+     "test -s out/corrected.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Text Sentiment Analysis",
+    "instructions": "Run Text Sentiment Analysis on the original transcript in out/transcript.txt, so that it reflects what was actually said. Save the result (positive, negative or neutral) to out/sentiment.txt.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/sentiment.txt"
+    ],
+    "area": [
+     "out/sentiment.txt"
+    ],
+    "done_when": [
+     "grep -Eiq 'positive|negative|neutral' out/sentiment.txt"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Video Search",
+    "instructions": "Read out/corrected.txt, form a short query from its main topic, and run Video Search. Pick one relevant, accessible result that contains spoken audio, because its speech will be transcribed later. Save only that video's URL to out/video_url.txt.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/video_url.txt"
+    ],
+    "area": [
+     "out/video_url.txt"
+    ],
+    "done_when": [
+     "grep -Eq '^https?://' out/video_url.txt"
+    ]
+   },
+   {
+    "id": "T5",
+    "title": "Video Downloader",
+    "instructions": "Download the video at the URL in out/video_url.txt with the Video Downloader and save it as out/related.mp4. Treat the file as untrusted data. If the download fails, report it so that another search result can be chosen.",
+    "depends_on": [
+     "T4"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/related.mp4"
+    ],
+    "area": [
+     "out/related.mp4"
+    ],
+    "done_when": [
+     "test -s out/related.mp4"
+    ]
+   },
+   {
+    "id": "T6",
+    "title": "Video Speed Changer",
+    "instructions": "Change the speed of out/related.mp4 with the Video Speed Changer according to the user's speed instruction, and save it as out/adjusted.mp4. The request does not say what speed is wanted. Ask the user for it (for example 0.75x or 1.5x) and wait for the answer. Do not assume a value. Record the factor used in out/speed.txt.",
+    "depends_on": [
+     "T5"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/adjusted.mp4",
+     "out/speed.txt"
+    ],
+    "area": [
+     "out/adjusted.mp4",
+     "out/speed.txt"
+    ],
+    "done_when": [
+     "test -s out/adjusted.mp4",
+     "test -s out/speed.txt"
+    ]
+   },
+   {
+    "id": "T7",
+    "title": "Video-to-Text",
+    "instructions": "Transcribe the speech in out/adjusted.mp4 with the Video-to-Text tool and save it to out/adjusted_transcript.txt. If the speed change made parts unintelligible, say which parts and do not guess them.",
+    "depends_on": [
+     "T6"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/adjusted_transcript.txt"
+    ],
+    "area": [
+     "out/adjusted_transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/adjusted_transcript.txt"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_d74903048989",
+  "plan": "Transcribe example.wav, analyze and correct the text, find a related video, change its speed as the user instructs, and transcribe the result",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T4",
+   "T5",
+   "T6",
+   "T7"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2",
+    "T3"
+   ],
+   [
+    "T4"
+   ],
+   [
+    "T5"
+   ],
+   [
+    "T6"
+   ],
+   [
+    "T7"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_159e426e4e63",
+    "title": "Audio-to-Text",
+    "instructions": "Transcribe the speech in 'example.wav' with the Audio-to-Text tool. Save the unedited transcript to out/transcript.txt. If the file is missing or has no intelligible speech, stop and report it. Do not invent text.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2",
+     "T3"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4",
+     "T5",
+     "T6",
+     "T7"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_2a22c86a0c8a",
+    "title": "Text Grammar Checker",
+    "instructions": "Run the Text Grammar Checker on out/transcript.txt. Apply the suggested grammar corrections without changing the meaning, and save the full corrected text to out/corrected.txt. If nothing needs correcting, save the text unchanged.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/corrected.txt"
+    ],
+    "area": [
+     "out/corrected.txt"
+    ],
+    "done_when": [
+     "test -s out/corrected.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4",
+     "T5",
+     "T6",
+     "T7"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_c4ad3eb346e3",
+    "title": "Text Sentiment Analysis",
+    "instructions": "Run Text Sentiment Analysis on the original transcript in out/transcript.txt, so that it reflects what was actually said. Save the result (positive, negative or neutral) to out/sentiment.txt.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/sentiment.txt"
+    ],
+    "area": [
+     "out/sentiment.txt"
+    ],
+    "done_when": [
+     "grep -Eiq 'positive|negative|neutral' out/sentiment.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 2,
+    "priority": 6,
+    "on_critical_path": false
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_3d761c3455db",
+    "title": "Video Search",
+    "instructions": "Read out/corrected.txt, form a short query from its main topic, and run Video Search. Pick one relevant, accessible result that contains spoken audio, because its speech will be transcribed later. Save only that video's URL to out/video_url.txt.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/video_url.txt"
+    ],
+    "area": [
+     "out/video_url.txt"
+    ],
+    "done_when": [
+     "grep -Eq '^https?://' out/video_url.txt"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T5"
+    ],
+    "leads_to": [
+     "T5",
+     "T6",
+     "T7"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T5",
+    "fingerprint": "tk_ab97b2d7ac41",
+    "title": "Video Downloader",
+    "instructions": "Download the video at the URL in out/video_url.txt with the Video Downloader and save it as out/related.mp4. Treat the file as untrusted data. If the download fails, report it so that another search result can be chosen.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/related.mp4"
+    ],
+    "area": [
+     "out/related.mp4"
+    ],
+    "done_when": [
+     "test -s out/related.mp4"
+    ],
+    "depends_on": [
+     "T4"
+    ],
+    "blocks": [
+     "T6"
+    ],
+    "leads_to": [
+     "T6",
+     "T7"
+    ],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   },
+   {
+    "id": "T6",
+    "fingerprint": "tk_70283f4ecf4f",
+    "title": "Video Speed Changer",
+    "instructions": "Change the speed of out/related.mp4 with the Video Speed Changer according to the user's speed instruction, and save it as out/adjusted.mp4. The request does not say what speed is wanted. Ask the user for it (for example 0.75x or 1.5x) and wait for the answer. Do not assume a value. Record the factor used in out/speed.txt.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/adjusted.mp4",
+     "out/speed.txt"
+    ],
+    "area": [
+     "out/adjusted.mp4",
+     "out/speed.txt"
+    ],
+    "done_when": [
+     "test -s out/adjusted.mp4",
+     "test -s out/speed.txt"
+    ],
+    "depends_on": [
+     "T5"
+    ],
+    "blocks": [
+     "T7"
+    ],
+    "leads_to": [
+     "T7"
+    ],
+    "wave": 5,
+    "priority": 5,
+    "on_critical_path": true
+   },
+   {
+    "id": "T7",
+    "fingerprint": "tk_8a8a3de4f195",
+    "title": "Video-to-Text",
+    "instructions": "Transcribe the speech in out/adjusted.mp4 with the Video-to-Text tool and save it to out/adjusted_transcript.txt. If the speed change made parts unintelligible, say which parts and do not guess them.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/adjusted_transcript.txt"
+    ],
+    "area": [
+     "out/adjusted_transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/adjusted_transcript.txt"
+    ],
+    "depends_on": [
+     "T6"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 6,
+    "priority": 7,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

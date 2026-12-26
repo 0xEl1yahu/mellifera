@@ -1,0 +1,305 @@
+{
+ "id": "00b7c1ea9f63",
+ "ok": true,
+ "cost_usd": 0.0345,
+ "seconds": 11.9,
+ "draft": {
+  "version": 1,
+  "plan": "Make a stabilized beach sunset video, then combine its audio with example.wav and add reverb",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Whole chain: text to stabilized video to reverberated combined audio"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Text-to-Video",
+    "instructions": "Call Text-to-Video once with the description 'The beautiful sunset at the beach'. Ask for a soundtrack, such as ambient waves, if the tool accepts that, because a later step extracts the audio. Save the result as out/sunset.mp4.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/sunset.mp4"
+    ],
+    "area": [
+     "out/sunset.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v -show_entries stream=codec_type -of csv=p=0 out/sunset.mp4 | grep -q video"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Video Stabilizer",
+    "instructions": "Call Video Stabilizer on out/sunset.mp4 and save the result as out/sunset_stabilized.mp4. Keep any audio track the input has.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/sunset_stabilized.mp4"
+    ],
+    "area": [
+     "out/sunset_stabilized.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v -show_entries stream=codec_type -of csv=p=0 out/sunset_stabilized.mp4 | grep -q video",
+     "! cmp -s out/sunset.mp4 out/sunset_stabilized.mp4"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Video-to-Audio",
+    "instructions": "Call Video-to-Audio on out/sunset_stabilized.mp4 and save the track as out/sunset_audio.wav. If the video has no audio track, stop and report that to the user. Do not substitute silence or other audio without their approval.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/sunset_audio.wav"
+    ],
+    "area": [
+     "out/sunset_audio.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/sunset_audio.wav | grep -q audio"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Audio Splicer",
+    "instructions": "Call Audio Splicer with out/sunset_audio.wav first and the user's example.wav second, and save the single output as out/combined.wav. example.wav is supplied by the user and must not be modified. If it is missing, stop and ask for it.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/combined.wav"
+    ],
+    "area": [
+     "out/combined.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/combined.wav | grep -q audio",
+     "d() { ffprobe -v error -show_entries format=duration -of csv=p=0 \"$1\"; }; awk -v c=\"$(d out/combined.wav)\" -v a=\"$(d out/sunset_audio.wav)\" -v b=\"$(d example.wav)\" 'BEGIN { exit !(a > 0 && b > 0 && c + 0.1 >= a && c + 0.1 >= b) }'"
+    ]
+   },
+   {
+    "id": "T5",
+    "title": "Audio Effects",
+    "instructions": "Call Audio Effects on out/combined.wav with the instruction 'Apply a reverb effect' and save the result as out/combined_reverb.wav. This is the final audio. Deliver it along with out/sunset_stabilized.mp4.",
+    "depends_on": [
+     "T4"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/combined_reverb.wav"
+    ],
+    "area": [
+     "out/combined_reverb.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/combined_reverb.wav | grep -q audio",
+     "! cmp -s out/combined.wav out/combined_reverb.wav"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_37a49c9015cc",
+  "plan": "Make a stabilized beach sunset video, then combine its audio with example.wav and add reverb",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4",
+   "T5"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ],
+   [
+    "T5"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_f327e8aa79f0",
+    "title": "Text-to-Video",
+    "instructions": "Call Text-to-Video once with the description 'The beautiful sunset at the beach'. Ask for a soundtrack, such as ambient waves, if the tool accepts that, because a later step extracts the audio. Save the result as out/sunset.mp4.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/sunset.mp4"
+    ],
+    "area": [
+     "out/sunset.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v -show_entries stream=codec_type -of csv=p=0 out/sunset.mp4 | grep -q video"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4",
+     "T5"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_3dc03b4ff5fa",
+    "title": "Video Stabilizer",
+    "instructions": "Call Video Stabilizer on out/sunset.mp4 and save the result as out/sunset_stabilized.mp4. Keep any audio track the input has.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/sunset_stabilized.mp4"
+    ],
+    "area": [
+     "out/sunset_stabilized.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v -show_entries stream=codec_type -of csv=p=0 out/sunset_stabilized.mp4 | grep -q video",
+     "! cmp -s out/sunset.mp4 out/sunset_stabilized.mp4"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4",
+     "T5"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_625e551cb3fc",
+    "title": "Video-to-Audio",
+    "instructions": "Call Video-to-Audio on out/sunset_stabilized.mp4 and save the track as out/sunset_audio.wav. If the video has no audio track, stop and report that to the user. Do not substitute silence or other audio without their approval.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/sunset_audio.wav"
+    ],
+    "area": [
+     "out/sunset_audio.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/sunset_audio.wav | grep -q audio"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4",
+     "T5"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_d173043f7561",
+    "title": "Audio Splicer",
+    "instructions": "Call Audio Splicer with out/sunset_audio.wav first and the user's example.wav second, and save the single output as out/combined.wav. example.wav is supplied by the user and must not be modified. If it is missing, stop and ask for it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/combined.wav"
+    ],
+    "area": [
+     "out/combined.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/combined.wav | grep -q audio",
+     "d() { ffprobe -v error -show_entries format=duration -of csv=p=0 \"$1\"; }; awk -v c=\"$(d out/combined.wav)\" -v a=\"$(d out/sunset_audio.wav)\" -v b=\"$(d example.wav)\" 'BEGIN { exit !(a > 0 && b > 0 && c + 0.1 >= a && c + 0.1 >= b) }'"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [
+     "T5"
+    ],
+    "leads_to": [
+     "T5"
+    ],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   },
+   {
+    "id": "T5",
+    "fingerprint": "tk_f2f2e11a6c92",
+    "title": "Audio Effects",
+    "instructions": "Call Audio Effects on out/combined.wav with the instruction 'Apply a reverb effect' and save the result as out/combined_reverb.wav. This is the final audio. Deliver it along with out/sunset_stabilized.mp4.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/combined_reverb.wav"
+    ],
+    "area": [
+     "out/combined_reverb.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/combined_reverb.wav | grep -q audio",
+     "! cmp -s out/combined.wav out/combined_reverb.wav"
+    ],
+    "depends_on": [
+     "T4"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 5,
+    "priority": 5,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

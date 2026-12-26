@@ -1,0 +1,246 @@
+{
+ "id": "04fb680c005f",
+ "ok": true,
+ "cost_usd": 0.031866,
+ "seconds": 10.7,
+ "draft": {
+  "version": 1,
+  "plan": "Change the speed of example.mp4, stabilize it, sync example.wav to it and extract the resulting audio. The speed setting was not included in the request and is needed before T1 can run.",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "End to end: speed change, stabilization, sync and audio extraction"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video Speed Changer",
+    "instructions": "Adjust the playback speed of example.mp4 and save the result as outputs/speed_adjusted.mp4. The user mentioned specified instructions but did not include the speed factor or any time ranges. Ask the user for them before running the tool, and do not assume a value. A speed factor of 1 would leave the video unchanged, so confirm if that is what is given.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/speed_adjusted.mp4"
+    ],
+    "area": [
+     "outputs/speed_adjusted.mp4"
+    ],
+    "done_when": [
+     "a=$(ffprobe -v error -show_entries format=duration -of csv=p=0 example.mp4) && b=$(ffprobe -v error -show_entries format=duration -of csv=p=0 outputs/speed_adjusted.mp4) && awk -v a=\"$a\" -v b=\"$b\" 'BEGIN{d=a-b; if(d<0)d=-d; exit !(b>0 && d>0.1)}'"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Video Stabilizer",
+    "instructions": "Stabilize outputs/speed_adjusted.mp4 and save the result as outputs/stabilized.mp4. Keep the adjusted playback speed and duration.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/stabilized.mp4"
+    ],
+    "area": [
+     "outputs/stabilized.mp4"
+    ],
+    "done_when": [
+     "a=$(ffprobe -v error -show_entries format=duration -of csv=p=0 outputs/speed_adjusted.mp4) && b=$(ffprobe -v error -show_entries format=duration -of csv=p=0 outputs/stabilized.mp4) && awk -v a=\"$a\" -v b=\"$b\" 'BEGIN{d=a-b; if(d<0)d=-d; exit !(b>0 && d<0.5)}'",
+     "! cmp -s outputs/speed_adjusted.mp4 outputs/stabilized.mp4"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Video Synchronization",
+    "instructions": "Synchronize the timing of example.wav with the visuals of outputs/stabilized.mp4 and save the result as outputs/synchronized.mp4. The output must contain both the video and the synchronized example.wav audio, replacing any original audio track. If the audio and video durations differ greatly, report this to the user and do not silently cut content.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "outputs/synchronized.mp4"
+    ],
+    "area": [
+     "outputs/synchronized.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v -show_entries stream=codec_type -of csv=p=0 outputs/synchronized.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 outputs/synchronized.mp4 | grep -q audio"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Video-to-Audio",
+    "instructions": "Extract the synchronized audio track from outputs/synchronized.mp4 and save it as outputs/synchronized_audio.wav.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/synchronized_audio.wav"
+    ],
+    "area": [
+     "outputs/synchronized_audio.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 outputs/synchronized_audio.wav | grep -q audio"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_10d8371f38f9",
+  "plan": "Change the speed of example.mp4, stabilize it, sync example.wav to it and extract the resulting audio. The speed setting was not included in the request and is needed before T1 can run.",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_55b2287e7829",
+    "title": "Video Speed Changer",
+    "instructions": "Adjust the playback speed of example.mp4 and save the result as outputs/speed_adjusted.mp4. The user mentioned specified instructions but did not include the speed factor or any time ranges. Ask the user for them before running the tool, and do not assume a value. A speed factor of 1 would leave the video unchanged, so confirm if that is what is given.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/speed_adjusted.mp4"
+    ],
+    "area": [
+     "outputs/speed_adjusted.mp4"
+    ],
+    "done_when": [
+     "a=$(ffprobe -v error -show_entries format=duration -of csv=p=0 example.mp4) && b=$(ffprobe -v error -show_entries format=duration -of csv=p=0 outputs/speed_adjusted.mp4) && awk -v a=\"$a\" -v b=\"$b\" 'BEGIN{d=a-b; if(d<0)d=-d; exit !(b>0 && d>0.1)}'"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_a32399b27aad",
+    "title": "Video Stabilizer",
+    "instructions": "Stabilize outputs/speed_adjusted.mp4 and save the result as outputs/stabilized.mp4. Keep the adjusted playback speed and duration.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/stabilized.mp4"
+    ],
+    "area": [
+     "outputs/stabilized.mp4"
+    ],
+    "done_when": [
+     "a=$(ffprobe -v error -show_entries format=duration -of csv=p=0 outputs/speed_adjusted.mp4) && b=$(ffprobe -v error -show_entries format=duration -of csv=p=0 outputs/stabilized.mp4) && awk -v a=\"$a\" -v b=\"$b\" 'BEGIN{d=a-b; if(d<0)d=-d; exit !(b>0 && d<0.5)}'",
+     "! cmp -s outputs/speed_adjusted.mp4 outputs/stabilized.mp4"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_481b8e9e00aa",
+    "title": "Video Synchronization",
+    "instructions": "Synchronize the timing of example.wav with the visuals of outputs/stabilized.mp4 and save the result as outputs/synchronized.mp4. The output must contain both the video and the synchronized example.wav audio, replacing any original audio track. If the audio and video durations differ greatly, report this to the user and do not silently cut content.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "outputs/synchronized.mp4"
+    ],
+    "area": [
+     "outputs/synchronized.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v -show_entries stream=codec_type -of csv=p=0 outputs/synchronized.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 outputs/synchronized.mp4 | grep -q audio"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_2281095d21e4",
+    "title": "Video-to-Audio",
+    "instructions": "Extract the synchronized audio track from outputs/synchronized.mp4 and save it as outputs/synchronized_audio.wav.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/synchronized_audio.wav"
+    ],
+    "area": [
+     "outputs/synchronized_audio.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 outputs/synchronized_audio.wav | grep -q audio"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

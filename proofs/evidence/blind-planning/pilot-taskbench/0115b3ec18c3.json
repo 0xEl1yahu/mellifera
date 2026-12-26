@@ -1,0 +1,139 @@
+{
+ "id": "0115b3ec18c3",
+ "ok": true,
+ "cost_usd": 0.026917999999999997,
+ "seconds": 8.4,
+ "draft": {
+  "version": 1,
+  "plan": "Extract the main keywords from a movie review and determine the sentiment attached to each",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Keywords extracted and each one given a sentiment"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Keyword Extractor",
+    "instructions": "Call the Keyword Extractor tool once on this review: \"The movie was visually stunning and had great sound effects. However, the storyline was not as captivating as it could have been. Overall, I enjoyed it, but I wouldn't watch it again.\"\n\nSave the main keywords and phrases to out/keywords.txt, one per line. Keep the words that carry the opinion with their subject, including negations (for example visuals: 'visually stunning'; sound effects: 'great'; storyline: 'not as captivating'; overall: 'enjoyed'; rewatching: 'wouldn't watch it again'). These examples show the format. Base the list on the tool's output, and add an opinion point from the review only if the tool missed it.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/keywords.txt"
+    ],
+    "area": [
+     "out/keywords.txt"
+    ],
+    "done_when": [
+     "test -s out/keywords.txt",
+     "grep -qi 'storyline' out/keywords.txt",
+     "grep -qi 'sound' out/keywords.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Text Sentiment Analysis",
+    "instructions": "Read the keywords and phrases in out/keywords.txt. Call the Text Sentiment Analysis tool once, passing those phrases together with the review they came from: \"The movie was visually stunning and had great sound effects. However, the storyline was not as captivating as it could have been. Overall, I enjoyed it, but I wouldn't watch it again.\" Ask for a label for each phrase and one for the review as a whole.\n\nSave the result to out/sentiment.md as a table with the columns Keyword, Phrase from the review, and Sentiment (positive, negative or neutral), with one row for every line of out/keywords.txt. Below the table, add a line starting 'Overall:' that gives the sentiment of the whole review and notes that it is mixed if praise and criticism both appear. Judge each phrase in context, so that negations such as 'not as captivating' and 'wouldn't watch it again' are not read as positive. If the tool returns only one label for the whole text, assign the per-keyword labels from the review's wording and say so in the file.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/sentiment.md"
+    ],
+    "area": [
+     "out/sentiment.md"
+    ],
+    "done_when": [
+     "grep -Eqi 'storyline.*negative' out/sentiment.md",
+     "grep -Eqi 'sound.*positive' out/sentiment.md",
+     "grep -q '^Overall:' out/sentiment.md"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_50b670496d38",
+  "plan": "Extract the main keywords from a movie review and determine the sentiment attached to each",
+  "critical_path": [
+   "T1",
+   "T2"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_cc8c0559978a",
+    "title": "Keyword Extractor",
+    "instructions": "Call the Keyword Extractor tool once on this review: \"The movie was visually stunning and had great sound effects. However, the storyline was not as captivating as it could have been. Overall, I enjoyed it, but I wouldn't watch it again.\"\n\nSave the main keywords and phrases to out/keywords.txt, one per line. Keep the words that carry the opinion with their subject, including negations (for example visuals: 'visually stunning'; sound effects: 'great'; storyline: 'not as captivating'; overall: 'enjoyed'; rewatching: 'wouldn't watch it again'). These examples show the format. Base the list on the tool's output, and add an opinion point from the review only if the tool missed it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/keywords.txt"
+    ],
+    "area": [
+     "out/keywords.txt"
+    ],
+    "done_when": [
+     "test -s out/keywords.txt",
+     "grep -qi 'storyline' out/keywords.txt",
+     "grep -qi 'sound' out/keywords.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_e08a8563db60",
+    "title": "Text Sentiment Analysis",
+    "instructions": "Read the keywords and phrases in out/keywords.txt. Call the Text Sentiment Analysis tool once, passing those phrases together with the review they came from: \"The movie was visually stunning and had great sound effects. However, the storyline was not as captivating as it could have been. Overall, I enjoyed it, but I wouldn't watch it again.\" Ask for a label for each phrase and one for the review as a whole.\n\nSave the result to out/sentiment.md as a table with the columns Keyword, Phrase from the review, and Sentiment (positive, negative or neutral), with one row for every line of out/keywords.txt. Below the table, add a line starting 'Overall:' that gives the sentiment of the whole review and notes that it is mixed if praise and criticism both appear. Judge each phrase in context, so that negations such as 'not as captivating' and 'wouldn't watch it again' are not read as positive. If the tool returns only one label for the whole text, assign the per-keyword labels from the review's wording and say so in the file.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/sentiment.md"
+    ],
+    "area": [
+     "out/sentiment.md"
+    ],
+    "done_when": [
+     "grep -Eqi 'storyline.*negative' out/sentiment.md",
+     "grep -Eqi 'sound.*positive' out/sentiment.md",
+     "grep -q '^Overall:' out/sentiment.md"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

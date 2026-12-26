@@ -1,0 +1,194 @@
+{
+ "id": "088af720a405",
+ "ok": true,
+ "cost_usd": 0.034314000000000004,
+ "seconds": 12.5,
+ "draft": {
+  "version": 1,
+  "plan": "Apply equalization and reverb to the audio of example.mp4 and synchronize the enhanced audio with the original video",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "End to end: extract the audio, enhance it and put it back on the video"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video-to-Audio",
+    "instructions": "Extract the full audio track from example.mp4 and save it as work/original_audio.wav. Use lossless WAV and keep the source sample rate and channel count. Do not modify example.mp4. If the video has no audio track, stop and report it.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/original_audio.wav"
+    ],
+    "area": [
+     "work/original_audio.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 work/original_audio.wav | grep -qx audio"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Audio Effects",
+    "instructions": "Apply these effects to work/original_audio.wav and save the result as work/enhanced_audio.wav. The audio is for a presentation, so clarity comes first. Equalization: high-pass at about 80 Hz, a slight cut around 250-400 Hz to reduce muddiness, and a gentle boost of 2-3 dB around 3-5 kHz for presence. Reverb: subtle small-room reverb with a short decay (under 1 second) and a low wet mix (about 10%), so that any speech stays clear. Avoid clipping. Do not change the tempo or add a delay at the start, and keep the duration the same as the input (trim any reverb tail) so it stays in sync with the video.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "work/enhanced_audio.wav"
+    ],
+    "area": [
+     "work/enhanced_audio.wav"
+    ],
+    "done_when": [
+     "a=$(ffprobe -v error -show_entries format=duration -of csv=p=0 work/original_audio.wav) && b=$(ffprobe -v error -show_entries format=duration -of csv=p=0 work/enhanced_audio.wav) && awk -v a=\"$a\" -v b=\"$b\" 'BEGIN{d=a-b; if(d<0)d=-d; exit !(a>0 && b>0 && d<0.1)}'",
+     "a=$(ffmpeg -v error -i work/original_audio.wav -f md5 -) && b=$(ffmpeg -v error -i work/enhanced_audio.wav -f md5 -) && test \"$a\" != \"$b\""
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Video Synchronization",
+    "instructions": "Synchronize work/enhanced_audio.wav with the visuals of example.mp4 and save the result as output/example_enhanced.mp4. The enhanced audio must replace the original audio track, not be mixed with it. It was made from that track, so it should start at time 0 with no offset or time stretching. Keep the video picture, resolution and frame rate unchanged, and do not overwrite example.mp4. Check lip sync or slide timing near the start, middle and end.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/example_enhanced.mp4"
+    ],
+    "area": [
+     "output/example_enhanced.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -show_entries stream=codec_type -of csv=p=0 output/example_enhanced.mp4 | grep -qx video",
+     "test \"$(ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 output/example_enhanced.mp4 | grep -c audio)\" -eq 1",
+     "a=$(ffprobe -v error -show_entries format=duration -of csv=p=0 example.mp4) && b=$(ffprobe -v error -show_entries format=duration -of csv=p=0 output/example_enhanced.mp4) && awk -v a=\"$a\" -v b=\"$b\" 'BEGIN{d=a-b; if(d<0)d=-d; exit !(a>0 && b>0 && d<0.2)}'",
+     "a=$(ffmpeg -v error -i example.mp4 -map 0:a:0 -f md5 -) && b=$(ffmpeg -v error -i output/example_enhanced.mp4 -map 0:a:0 -f md5 -) && test \"$a\" != \"$b\""
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_d9e3ff3481c9",
+  "plan": "Apply equalization and reverb to the audio of example.mp4 and synchronize the enhanced audio with the original video",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_856e34fe9171",
+    "title": "Video-to-Audio",
+    "instructions": "Extract the full audio track from example.mp4 and save it as work/original_audio.wav. Use lossless WAV and keep the source sample rate and channel count. Do not modify example.mp4. If the video has no audio track, stop and report it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "work/original_audio.wav"
+    ],
+    "area": [
+     "work/original_audio.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 work/original_audio.wav | grep -qx audio"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_151fcf3f6cda",
+    "title": "Audio Effects",
+    "instructions": "Apply these effects to work/original_audio.wav and save the result as work/enhanced_audio.wav. The audio is for a presentation, so clarity comes first. Equalization: high-pass at about 80 Hz, a slight cut around 250-400 Hz to reduce muddiness, and a gentle boost of 2-3 dB around 3-5 kHz for presence. Reverb: subtle small-room reverb with a short decay (under 1 second) and a low wet mix (about 10%), so that any speech stays clear. Avoid clipping. Do not change the tempo or add a delay at the start, and keep the duration the same as the input (trim any reverb tail) so it stays in sync with the video.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "work/enhanced_audio.wav"
+    ],
+    "area": [
+     "work/enhanced_audio.wav"
+    ],
+    "done_when": [
+     "a=$(ffprobe -v error -show_entries format=duration -of csv=p=0 work/original_audio.wav) && b=$(ffprobe -v error -show_entries format=duration -of csv=p=0 work/enhanced_audio.wav) && awk -v a=\"$a\" -v b=\"$b\" 'BEGIN{d=a-b; if(d<0)d=-d; exit !(a>0 && b>0 && d<0.1)}'",
+     "a=$(ffmpeg -v error -i work/original_audio.wav -f md5 -) && b=$(ffmpeg -v error -i work/enhanced_audio.wav -f md5 -) && test \"$a\" != \"$b\""
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_8a1c4151005b",
+    "title": "Video Synchronization",
+    "instructions": "Synchronize work/enhanced_audio.wav with the visuals of example.mp4 and save the result as output/example_enhanced.mp4. The enhanced audio must replace the original audio track, not be mixed with it. It was made from that track, so it should start at time 0 with no offset or time stretching. Keep the video picture, resolution and frame rate unchanged, and do not overwrite example.mp4. Check lip sync or slide timing near the start, middle and end.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/example_enhanced.mp4"
+    ],
+    "area": [
+     "output/example_enhanced.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -show_entries stream=codec_type -of csv=p=0 output/example_enhanced.mp4 | grep -qx video",
+     "test \"$(ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 output/example_enhanced.mp4 | grep -c audio)\" -eq 1",
+     "a=$(ffprobe -v error -show_entries format=duration -of csv=p=0 example.mp4) && b=$(ffprobe -v error -show_entries format=duration -of csv=p=0 output/example_enhanced.mp4) && awk -v a=\"$a\" -v b=\"$b\" 'BEGIN{d=a-b; if(d<0)d=-d; exit !(a>0 && b>0 && d<0.2)}'",
+     "a=$(ffmpeg -v error -i example.mp4 -map 0:a:0 -f md5 -) && b=$(ffmpeg -v error -i output/example_enhanced.mp4 -map 0:a:0 -f md5 -) && test \"$a\" != \"$b\""
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

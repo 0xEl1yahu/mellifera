@@ -1,0 +1,307 @@
+{
+ "id": "07a6b06a39f2",
+ "ok": true,
+ "cost_usd": 0.032188,
+ "seconds": 10.9,
+ "draft": {
+  "version": 1,
+  "plan": "Transcribe example.mp4, voice over its main topics, then extract and clean the new audio",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: transcript to topics to a voiced-over video"
+   },
+   {
+    "id": "M2",
+    "name": "Extract the new audio and reduce its noise"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video-to-Text",
+    "instructions": "Call Video-to-Text on example.mp4 to transcribe all the speech in it. Save the full transcript as plain text to out/transcript.txt. Do not summarize or edit it. If the video has no intelligible speech, report that and fail the task instead of writing placeholder text.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Topic Generator",
+    "instructions": "Call Topic Generator with the contents of out/transcript.txt as input. Save a list of relevant topics to out/topics.txt, one per line, in the transcript's language. The list will be read aloud as a voiceover, so keep each topic short and speakable, and drop any topic the transcript does not support.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/topics.txt"
+    ],
+    "area": [
+     "out/topics.txt"
+    ],
+    "done_when": [
+     "test -s out/topics.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Video Voiceover",
+    "instructions": "Call Video Voiceover on example.mp4, using the contents of out/topics.txt as the script. A short lead-in such as 'Topics covered in this video' is fine; add no other content. If the tool allows it, keep the original audio underneath at a lower volume so the voiceover is clear; if it can only replace the audio, do that and say so in the result. Save the video to out/example_voiceover.mp4 and leave example.mp4 unchanged.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/example_voiceover.mp4"
+    ],
+    "area": [
+     "out/example_voiceover.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 out/example_voiceover.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 out/example_voiceover.mp4 | grep -q audio"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Video-to-Audio",
+    "instructions": "Call Video-to-Audio on out/example_voiceover.mp4 (the new video, not the original example.mp4) to extract its full audio track. Save it to out/voiceover_audio.wav.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/voiceover_audio.wav"
+    ],
+    "area": [
+     "out/voiceover_audio.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 out/voiceover_audio.wav | grep -q audio"
+    ]
+   },
+   {
+    "id": "T5",
+    "title": "Audio Noise Reduction",
+    "instructions": "Call Audio Noise Reduction on out/voiceover_audio.wav to reduce background noise and unwanted sounds while keeping the speech intact. Save the result to out/voiceover_audio_clean.wav and keep the uncleaned file. This cleaned audio is the final deliverable.",
+    "depends_on": [
+     "T4"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/voiceover_audio_clean.wav"
+    ],
+    "area": [
+     "out/voiceover_audio_clean.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 out/voiceover_audio_clean.wav | grep -q audio",
+     "! cmp -s out/voiceover_audio.wav out/voiceover_audio_clean.wav"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_357b152d2bc6",
+  "plan": "Transcribe example.mp4, voice over its main topics, then extract and clean the new audio",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4",
+   "T5"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ],
+   [
+    "T5"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_941d8e630338",
+    "title": "Video-to-Text",
+    "instructions": "Call Video-to-Text on example.mp4 to transcribe all the speech in it. Save the full transcript as plain text to out/transcript.txt. Do not summarize or edit it. If the video has no intelligible speech, report that and fail the task instead of writing placeholder text.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4",
+     "T5"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_b40960217c3a",
+    "title": "Topic Generator",
+    "instructions": "Call Topic Generator with the contents of out/transcript.txt as input. Save a list of relevant topics to out/topics.txt, one per line, in the transcript's language. The list will be read aloud as a voiceover, so keep each topic short and speakable, and drop any topic the transcript does not support.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/topics.txt"
+    ],
+    "area": [
+     "out/topics.txt"
+    ],
+    "done_when": [
+     "test -s out/topics.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4",
+     "T5"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_6389f7fe09b1",
+    "title": "Video Voiceover",
+    "instructions": "Call Video Voiceover on example.mp4, using the contents of out/topics.txt as the script. A short lead-in such as 'Topics covered in this video' is fine; add no other content. If the tool allows it, keep the original audio underneath at a lower volume so the voiceover is clear; if it can only replace the audio, do that and say so in the result. Save the video to out/example_voiceover.mp4 and leave example.mp4 unchanged.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/example_voiceover.mp4"
+    ],
+    "area": [
+     "out/example_voiceover.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 out/example_voiceover.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 out/example_voiceover.mp4 | grep -q audio"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4",
+     "T5"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_094598fa952e",
+    "title": "Video-to-Audio",
+    "instructions": "Call Video-to-Audio on out/example_voiceover.mp4 (the new video, not the original example.mp4) to extract its full audio track. Save it to out/voiceover_audio.wav.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/voiceover_audio.wav"
+    ],
+    "area": [
+     "out/voiceover_audio.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 out/voiceover_audio.wav | grep -q audio"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [
+     "T5"
+    ],
+    "leads_to": [
+     "T5"
+    ],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   },
+   {
+    "id": "T5",
+    "fingerprint": "tk_eeb01422d515",
+    "title": "Audio Noise Reduction",
+    "instructions": "Call Audio Noise Reduction on out/voiceover_audio.wav to reduce background noise and unwanted sounds while keeping the speech intact. Save the result to out/voiceover_audio_clean.wav and keep the uncleaned file. This cleaned audio is the final deliverable.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/voiceover_audio_clean.wav"
+    ],
+    "area": [
+     "out/voiceover_audio_clean.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 out/voiceover_audio_clean.wav | grep -q audio",
+     "! cmp -s out/voiceover_audio.wav out/voiceover_audio_clean.wav"
+    ],
+    "depends_on": [
+     "T4"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 5,
+    "priority": 5,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

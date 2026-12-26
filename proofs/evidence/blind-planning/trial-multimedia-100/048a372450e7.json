@@ -1,0 +1,242 @@
+{
+ "id": "048a372450e7",
+ "ok": true,
+ "cost_usd": 0.027218,
+ "seconds": 8.3,
+ "draft": {
+  "version": 1,
+  "plan": "Extract the French text from example.jpg, correct it, simplify it and translate it to English",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Image to simplified English text, end to end"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Image-to-Text",
+    "instructions": "Run OCR on the provided image 'example.jpg' and extract all of its French text. Keep accents, punctuation and paragraph order. Do not correct, simplify or translate anything. Mark unreadable parts as [illegible] rather than guessing. Save the result as UTF-8 to output/01_french_raw.txt. If the image is missing or contains no readable text, report that and stop.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/01_french_raw.txt"
+    ],
+    "area": [
+     "output/01_french_raw.txt"
+    ],
+    "done_when": [
+     "test -s output/01_french_raw.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Text Grammar Checker",
+    "instructions": "Check the French text in output/01_french_raw.txt and correct its grammar, spelling, accents and punctuation, including obvious OCR mistakes. Keep the meaning, names, numbers and any [illegible] marks unchanged. Keep the text in French. Save only the corrected text to output/02_french_corrected.txt.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/02_french_corrected.txt"
+    ],
+    "area": [
+     "output/02_french_corrected.txt"
+    ],
+    "done_when": [
+     "test -s output/02_french_corrected.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Text Simplifier",
+    "instructions": "Rewrite the French text in output/02_french_corrected.txt in simpler, clearer French, using short sentences and common words. Do not drop facts, names, numbers or [illegible] marks, and do not add information. Keep the text in French and grammatically correct. Save the result to output/03_french_simplified.txt.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/03_french_simplified.txt"
+    ],
+    "area": [
+     "output/03_french_simplified.txt"
+    ],
+    "done_when": [
+     "test -s output/03_french_simplified.txt"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Text Translator",
+    "instructions": "Translate the French text in output/03_french_simplified.txt into plain, natural English. Keep the meaning, names, numbers, paragraph order and any [illegible] marks. Save the result to output/04_english.txt.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/04_english.txt"
+    ],
+    "area": [
+     "output/04_english.txt"
+    ],
+    "done_when": [
+     "test -s output/04_english.txt"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_37c7b7f74625",
+  "plan": "Extract the French text from example.jpg, correct it, simplify it and translate it to English",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_cfa29c2d7200",
+    "title": "Image-to-Text",
+    "instructions": "Run OCR on the provided image 'example.jpg' and extract all of its French text. Keep accents, punctuation and paragraph order. Do not correct, simplify or translate anything. Mark unreadable parts as [illegible] rather than guessing. Save the result as UTF-8 to output/01_french_raw.txt. If the image is missing or contains no readable text, report that and stop.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/01_french_raw.txt"
+    ],
+    "area": [
+     "output/01_french_raw.txt"
+    ],
+    "done_when": [
+     "test -s output/01_french_raw.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_a67ddf4e5360",
+    "title": "Text Grammar Checker",
+    "instructions": "Check the French text in output/01_french_raw.txt and correct its grammar, spelling, accents and punctuation, including obvious OCR mistakes. Keep the meaning, names, numbers and any [illegible] marks unchanged. Keep the text in French. Save only the corrected text to output/02_french_corrected.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/02_french_corrected.txt"
+    ],
+    "area": [
+     "output/02_french_corrected.txt"
+    ],
+    "done_when": [
+     "test -s output/02_french_corrected.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_ecf968a9f0f0",
+    "title": "Text Simplifier",
+    "instructions": "Rewrite the French text in output/02_french_corrected.txt in simpler, clearer French, using short sentences and common words. Do not drop facts, names, numbers or [illegible] marks, and do not add information. Keep the text in French and grammatically correct. Save the result to output/03_french_simplified.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/03_french_simplified.txt"
+    ],
+    "area": [
+     "output/03_french_simplified.txt"
+    ],
+    "done_when": [
+     "test -s output/03_french_simplified.txt"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_cdf3107faeda",
+    "title": "Text Translator",
+    "instructions": "Translate the French text in output/03_french_simplified.txt into plain, natural English. Keep the meaning, names, numbers, paragraph order and any [illegible] marks. Save the result to output/04_english.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/04_english.txt"
+    ],
+    "area": [
+     "output/04_english.txt"
+    ],
+    "done_when": [
+     "test -s output/04_english.txt"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

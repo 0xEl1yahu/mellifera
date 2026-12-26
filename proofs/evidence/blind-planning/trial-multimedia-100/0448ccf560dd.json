@@ -1,0 +1,131 @@
+{
+ "id": "0448ccf560dd",
+ "ok": true,
+ "cost_usd": 0.020734,
+ "seconds": 4.2,
+ "draft": {
+  "version": 1,
+  "plan": "Create an image of 'A beautiful sunset at the beach with palm trees.' in the visual style of example.jpg",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Styled sunset image produced end to end"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Text-to-Image",
+    "instructions": "Call Text-to-Image once with the description 'A beautiful sunset at the beach with palm trees.'. Save the result as output/content.png. This is the content image for the style transfer, so do not add style wording to the description.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/content.png"
+    ],
+    "area": [
+     "output/content.png"
+    ],
+    "done_when": [
+     "test -s output/content.png"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Image Style Transfer",
+    "instructions": "Call Image Style Transfer once, with output/content.png as the content image and example.jpg (supplied by the user) as the style image. Save the result as output/styled_sunset.png. Check that the beach, sunset and palm trees are still recognisable and that the style of example.jpg is visible. If example.jpg is not available, stop and ask the user for it; do not substitute another image.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/styled_sunset.png"
+    ],
+    "area": [
+     "output/styled_sunset.png"
+    ],
+    "done_when": [
+     "test -s output/styled_sunset.png"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_9d9198228feb",
+  "plan": "Create an image of 'A beautiful sunset at the beach with palm trees.' in the visual style of example.jpg",
+  "critical_path": [
+   "T1",
+   "T2"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_4ac8ec8f2362",
+    "title": "Text-to-Image",
+    "instructions": "Call Text-to-Image once with the description 'A beautiful sunset at the beach with palm trees.'. Save the result as output/content.png. This is the content image for the style transfer, so do not add style wording to the description.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/content.png"
+    ],
+    "area": [
+     "output/content.png"
+    ],
+    "done_when": [
+     "test -s output/content.png"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_f4a5c7f7d262",
+    "title": "Image Style Transfer",
+    "instructions": "Call Image Style Transfer once, with output/content.png as the content image and example.jpg (supplied by the user) as the style image. Save the result as output/styled_sunset.png. Check that the beach, sunset and palm trees are still recognisable and that the style of example.jpg is visible. If example.jpg is not available, stop and ask the user for it; do not substitute another image.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/styled_sunset.png"
+    ],
+    "area": [
+     "output/styled_sunset.png"
+    ],
+    "done_when": [
+     "test -s output/styled_sunset.png"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

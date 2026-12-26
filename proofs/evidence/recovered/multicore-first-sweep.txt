@@ -1,0 +1,54 @@
+Recorded 2026-12-23T21:07:28.450Z
+
+===== COMMAND =====
+cd /private/tmp/claude-501/s/026003281187/scratchpad; cat > bendpar/t.py <<'E'
+import subprocess,time,resource,sys,json
+B='/private/tmp/claude-501/s/026003281187/scratchpad/bendpar'; S=B.replace('bendpar','checkperf')
+F={'random 5000':'11','real 9805':'17','clash 1200':'14'}
+F={k:f'{S}/{v}.txt' for k,v in F.items()}
+def heads(): 
+    for k,f in F.items(): print(k,open(f).read(40))
+heads()
+def go(v,t,f,runs):
+    w=[];cpu=[];o=set();mem=0
+    for _ in range(runs):
+        a=time.time();c=resource.getrusage(resource.RUSAGE_CHILDREN)
+        try: p=subprocess.run([f'{B}/{v}/waves','+RTS','--threads',str(t),'--gpu','off','-RTS'],stdin=open(f),capture_output=True,timeout=30); o.add((p.returncode,p.stdout.decode().strip(),p.stderr.decode()[:80]))
+        except subprocess.TimeoutExpired: o.add('timeout')
+        d=resource.getrusage(resource.RUSAGE_CHILDREN);w.append(time.time()-a);cpu.append(d.ru_utime+d.ru_stime-c.ru_utime-c.ru_stime)
+    return sorted(w)[runs//2]*1000,sorted(cpu)[runs//2]*1000,o
+part=sys.argv[1]
+if part=='sweep':
+    for k,f in F.items():
+        for v in('share4','share5','share6','clone4','clone5','clone6'):
+            w,c,o=go(v,18,f,1); print(f'{k:12} {v} threads 18 wall {w:7.0f} cpu {c:7.0f}',o,flush=True)
+else:
+    for k,f in F.items():
+        for t in(1,2,4,6,8,12,18):
+            w,c,o=go(part,t,f,3); print(f'{k:12} {part} threads {t:2} wall {w:7.0f} cpu {c:7.0f}',o,flush=True)
+E
+caffeinate -ims python3 bendpar/t.py sweep
+
+===== OUTPUT =====
+random 5000 0 5000 7533 2500 28 6 638 8 821 8 1424 8
+real 9805 0 9805 24027 0 8 0 738 0 739 0 740 0 741
+clash 1200 0 1200 0 719400 1200 0 1 0 2 0 3 0 4 0 5
+random 5000  share4 threads 18 wall     369 cpu     965 {(0, 'valid', '')}
+random 5000  share5 threads 18 wall     317 cpu     962 {(0, 'valid', '')}
+random 5000  share6 threads 18 wall     303 cpu     949 {(0, 'valid', '')}
+random 5000  clone4 threads 18 wall     323 cpu     801 {(0, 'valid', '')}
+random 5000  clone5 threads 18 wall     321 cpu     864 {(0, 'valid', '')}
+random 5000  clone6 threads 18 wall     321 cpu     877 {(0, 'valid', '')}
+real 9805    share4 threads 18 wall     215 cpu    3198 {(0, 'valid', '')}
+real 9805    share5 threads 18 wall     220 cpu    3211 {(0, 'valid', '')}
+real 9805    share6 threads 18 wall     215 cpu    3214 {(0, 'valid', '')}
+real 9805    clone4 threads 18 wall     227 cpu    2698 {(0, 'valid', '')}
+real 9805    clone5 threads 18 wall     256 cpu    2732 {(0, 'valid', '')}
+real 9805    clone6 threads 18 wall     201 cpu    2764 {(0, 'valid', '')}
+clash 1200   share4 threads 18 wall     914 cpu   12617 {(0, 'valid', '')}
+clash 1200   share5 threads 18 wall     928 cpu   12768 {(0, 'valid', '')}
+clash 1200   share6 threads 18 wall     923 cpu   13291 {(0, 'valid', '')}
+clash 1200   clone4 threads 18 wall    1030 cpu   10608 {(0, 'valid', '')}
+clash 1200   clone5 threads 18 wall     995 cpu   11852 {(0, 'valid', '')}
+clash 1200   clone6 threads 18 wall    1196 cpu   14314 {(0, 'valid', '')}
+Shell cwd was reset to /Users/elibelilty/Projects/go-harnesstool

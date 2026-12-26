@@ -1,0 +1,250 @@
+{
+ "id": "086a38b7c22d",
+ "ok": true,
+ "cost_usd": 0.032134,
+ "seconds": 11.4,
+ "draft": {
+  "version": 1,
+  "plan": "Sync example.wav to example.mp4, add the voiceover, then extract the final audio and draw its waveform",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: the video synchronized with its audio track"
+   },
+   {
+    "id": "M2",
+    "name": "Voiceover added, audio extracted and waveform generated"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video Synchronization",
+    "instructions": "Call Video Synchronization once with the video example.mp4 and the audio track example.wav. Align the timing of the audio with the visuals and keep the full picture. Save the result as out/synced.mp4. Leave both input files unchanged.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/synced.mp4"
+    ],
+    "area": [
+     "out/synced.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 out/synced.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 out/synced.mp4 | grep -q audio"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Video Voiceover",
+    "instructions": "Call Video Voiceover once on out/synced.mp4 with exactly this script: 'This is an example voiceover text.' Add the speech over the existing synchronized audio. Do not replace that audio, and keep the voiceover clearly audible and in time with the video. Save the result as out/final.mp4. If the tool can only replace the audio track, report that instead of accepting the loss of the original audio.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/final.mp4"
+    ],
+    "area": [
+     "out/final.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 out/final.mp4 | grep -q video",
+     "a=$(ffmpeg -v error -i out/synced.mp4 -map 0:a:0 -f md5 -) && b=$(ffmpeg -v error -i out/final.mp4 -map 0:a:0 -f md5 -) && test \"$a\" != \"$b\""
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Video-to-Audio",
+    "instructions": "Call Video-to-Audio once on out/final.mp4 to extract its whole audio track, including the voiceover. Save it as out/final_audio.wav.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/final_audio.wav"
+    ],
+    "area": [
+     "out/final_audio.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 out/final_audio.wav | grep -q audio"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Audio-to-Image",
+    "instructions": "Call Audio-to-Image once on out/final_audio.wav. Ask for a waveform (amplitude over time), not a spectrogram, covering the full duration. Save it as out/waveform.png.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/waveform.png"
+    ],
+    "area": [
+     "out/waveform.png"
+    ],
+    "done_when": [
+     "test -s out/waveform.png && file out/waveform.png | grep -q 'PNG image data'"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_ed7edcb1c5bf",
+  "plan": "Sync example.wav to example.mp4, add the voiceover, then extract the final audio and draw its waveform",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_0c1f8b48729c",
+    "title": "Video Synchronization",
+    "instructions": "Call Video Synchronization once with the video example.mp4 and the audio track example.wav. Align the timing of the audio with the visuals and keep the full picture. Save the result as out/synced.mp4. Leave both input files unchanged.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/synced.mp4"
+    ],
+    "area": [
+     "out/synced.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 out/synced.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 out/synced.mp4 | grep -q audio"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_57fe46001164",
+    "title": "Video Voiceover",
+    "instructions": "Call Video Voiceover once on out/synced.mp4 with exactly this script: 'This is an example voiceover text.' Add the speech over the existing synchronized audio. Do not replace that audio, and keep the voiceover clearly audible and in time with the video. Save the result as out/final.mp4. If the tool can only replace the audio track, report that instead of accepting the loss of the original audio.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/final.mp4"
+    ],
+    "area": [
+     "out/final.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 out/final.mp4 | grep -q video",
+     "a=$(ffmpeg -v error -i out/synced.mp4 -map 0:a:0 -f md5 -) && b=$(ffmpeg -v error -i out/final.mp4 -map 0:a:0 -f md5 -) && test \"$a\" != \"$b\""
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_a0835fc38ba6",
+    "title": "Video-to-Audio",
+    "instructions": "Call Video-to-Audio once on out/final.mp4 to extract its whole audio track, including the voiceover. Save it as out/final_audio.wav.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/final_audio.wav"
+    ],
+    "area": [
+     "out/final_audio.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 out/final_audio.wav | grep -q audio"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_8bf3be06a560",
+    "title": "Audio-to-Image",
+    "instructions": "Call Audio-to-Image once on out/final_audio.wav. Ask for a waveform (amplitude over time), not a spectrogram, covering the full duration. Save it as out/waveform.png.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/waveform.png"
+    ],
+    "area": [
+     "out/waveform.png"
+    ],
+    "done_when": [
+     "test -s out/waveform.png && file out/waveform.png | grep -q 'PNG image data'"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

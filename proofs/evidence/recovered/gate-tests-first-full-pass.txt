@@ -1,0 +1,95 @@
+Recorded 2026-12-24T14:21:02.737Z
+
+===== COMMAND =====
+S=/private/tmp/claude-501/s/026003281187/scratchpad
+python3 - <<'E'
+p='inside.sh';s=open(p).read()
+s=s.replace("""grep -qE '^(Error: )?BendTT( infrastructure:|: out of scope)' /tmp/out && exit 3
+exit 1""","""# Only a stated failure counts as a refusal. A crash, or a proof the kernel can't express, says nothing either way.
+[ "$(head -n 1 /tmp/out)" = "SOME PROOFS FAIL" ] && ! grep -qE 'BendTT( infrastructure:|: out of scope)' /tmp/out && exit 1
+exit 3""").replace("3 unsupported,","3 no verdict,")
+open(p,'w').write(s)
+p='gate.sh';s=open(p).read()
+s=s.replace('finish 3 "unsupported by the kernel"','finish 3 "no verdict: unsupported or crashed"').replace("3 unsupported,","3 no verdict,");open(p,'w').write(s)
+p='gate_test.py';s=open(p).read()
+i=s.index('submit("endless"');j=s.index('\n\n\ndef one')
+s=s[:i]+'''RUNAWAY = HEAD + SLOW + "def L.always(x):\\n  {==}\\n\\ndef waste() -> {spin(200n, 0n) == 0n : Nat}:\\n  {==}\\n"
+@case(124, "out of time")
+def endless(c): c.put("sub/PROOF.bend", RUNAWAY); c.policy["seconds"] = "2"
+@case(137, "out of memory")
+def memory_hog(c): c.put("sub/PROOF.bend", RUNAWAY); c.policy["seconds"] = "60"
+submit("checker_crash", 3, "no verdict", proof=HEAD + HOG + "def L.always(x):\\n  {==}\\n\\ndef waste() -> {grow(60n, [1n]) == [1n] : List<&2, Nat>}:\\n  {==}\\n")'''+s[j:]
+open(p,'w').write(s)
+E
+docker build -q --target gate -t two-layer:gate --build-context crate=../../internal/graph/rust . 
+IMG=$(docker image inspect two-layer:gate --format '{{.Id}}'); time python3 gate_test.py $IMG
+# Can CI's compiler build the worker offline?
+docker run --rm --network none --read-only --tmpfs /tmp:exec,size=2g --user 65534 -e CARGO_HOME=/tmp/c -v "$PWD/../../internal/graph:/src:ro" two-layer:rust sh -c 'cp -r /cargo /tmp/c && cp -r /src /tmp/graph && cd /tmp/graph/rust && cargo test --release --locked --offline 2>&1 | tail -15; cargo build --release --locked --offline 2>&1 | tail -2; rustc --version; echo "{\"protocol\":1,\"operation\":\"analyze\"}" | ./target/release/mellifera-graph'
+
+===== OUTPUT =====
+sha256:3f8479819e449a2a277ce138ebe8bbeb514bd69b97a2428973d902367fbbe436
+ok   true_proof 
+ok   false_claim 
+ok   unsafe_proof 
+ok   unsafe_by_question_mark 
+ok   circular_proof 
+ok   no_proof 
+ok   hole 
+ok   own_open_law 
+ok   unsafe_helper 
+ok   restated_law 
+ok   weaker_type 
+ok   redefines_spec 
+ok   redefines_base 
+ok   prints_success 
+ok   empty_files 
+ok   foreign_js 
+ok   hub_package 
+ok   path_import 
+ok   nul_hides_import 
+ok   code_imports_laws 
+ok   extra_file 
+ok   hidden_file 
+ok   linked_file 
+ok   huge_file 
+ok   edited_policy 
+ok   edited_law 
+ok   edited_spec 
+ok   edited_source 
+ok   added_source 
+ok   linked_source 
+ok   hidden_build_script 
+ok   swapped_docker 
+ok   missing_image 
+ok   image_by_tag 
+ok   swapped_kernel 
+ok   plain_bash 
+ok   env_kernel 
+ok   env_path 
+ok   env_docker 
+ok   env_bash 
+ok   env_perl 
+ok   endless 
+ok   memory_hog 
+ok   checker_crash 
+44/44
+python3 gate_test.py $IMG  13.57s user 8.05s system 130% cpu 16.528 total
+failures:
+
+---- corpus::analyses_and_next_steps_match_corpus stdout ----
+
+thread 'corpus::analyses_and_next_steps_match_corpus' (361) panicked at src/corpus.rs:7:44:
+called `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    corpus::analyses_and_next_steps_match_corpus
+
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `--bin mellifera-graph`
+    Finished `release` profile [optimized] target(s) in 0.00s
+rustc 1.100.1 (20ddd0171 2026-11-25)
+{"protocol":1,"operation":"analyze","error":{"code":"bad-request","message":"request: missing field milestones"}}
+mellifera_graph: bad-request: request: missing field milestones

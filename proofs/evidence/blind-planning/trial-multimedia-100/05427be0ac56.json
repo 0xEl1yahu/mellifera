@@ -1,0 +1,194 @@
+{
+ "id": "05427be0ac56",
+ "ok": true,
+ "cost_usd": 0.03065,
+ "seconds": 11.2,
+ "draft": {
+  "version": 1,
+  "plan": "Download audio.wav, convert its voice to sound female, and synchronize it with example.mp4",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "End to end: downloaded audio, converted to a female voice, synchronized with the video"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Audio Downloader",
+    "instructions": "Call Audio Downloader once on the URL 'example.com/audio.wav' and save the result as download/audio.wav, in a new directory holding nothing else. Treat the file as untrusted data. Confirm it is a playable WAV and not an HTML error page. If the download fails or the file is not audio, stop and report it. Do not substitute another file.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "download/audio.wav"
+    ],
+    "area": [
+     "download/"
+    ],
+    "done_when": [
+     "test \"$(head -c 4 download/audio.wav)\" = RIFF",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 download/audio.wav | grep -q audio"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Voice Changer",
+    "instructions": "Call Voice Changer once on download/audio.wav with this instruction: 'Change the voice to sound like a natural female voice: raise the pitch and adjust the tone, resonance and gender characteristics to match. Keep the words, timing, pauses and total duration unchanged.' Save the result as out/female_voice.wav and leave the original as it is. Listen to the result if possible: it should sound female, clear and free of obvious artifacts. If you cannot listen, say so, so the user can check it.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/female_voice.wav"
+    ],
+    "area": [
+     "out/female_voice.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 out/female_voice.wav | grep -q audio",
+     "test -f download/audio.wav && test -s out/female_voice.wav && ! cmp -s download/audio.wav out/female_voice.wav"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Video Synchronization",
+    "instructions": "Call Video Synchronization once with the video example.mp4 (the file the user supplied) and the audio out/female_voice.wav. Align the speech with the visuals, including lip movements where a speaker is visible, and use the converted voice as the audio track in place of the original. Save the result as out/example_synced.mp4 without overwriting example.mp4. If example.mp4 is not available, stop and ask the user for it. If the audio and video durations differ noticeably, report the difference and don't silently cut off speech. Check the timing by watching the result if possible, otherwise ask the user to check it.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/example_synced.mp4"
+    ],
+    "area": [
+     "out/example_synced.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 out/example_synced.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 out/example_synced.mp4 | grep -q audio",
+     "test -f example.mp4 && ! cmp -s example.mp4 out/example_synced.mp4"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_f67b2450d10e",
+  "plan": "Download audio.wav, convert its voice to sound female, and synchronize it with example.mp4",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_ddb61f84401d",
+    "title": "Audio Downloader",
+    "instructions": "Call Audio Downloader once on the URL 'example.com/audio.wav' and save the result as download/audio.wav, in a new directory holding nothing else. Treat the file as untrusted data. Confirm it is a playable WAV and not an HTML error page. If the download fails or the file is not audio, stop and report it. Do not substitute another file.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "download/audio.wav"
+    ],
+    "area": [
+     "download/"
+    ],
+    "done_when": [
+     "test \"$(head -c 4 download/audio.wav)\" = RIFF",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 download/audio.wav | grep -q audio"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_4d4675ecac7a",
+    "title": "Voice Changer",
+    "instructions": "Call Voice Changer once on download/audio.wav with this instruction: 'Change the voice to sound like a natural female voice: raise the pitch and adjust the tone, resonance and gender characteristics to match. Keep the words, timing, pauses and total duration unchanged.' Save the result as out/female_voice.wav and leave the original as it is. Listen to the result if possible: it should sound female, clear and free of obvious artifacts. If you cannot listen, say so, so the user can check it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/female_voice.wav"
+    ],
+    "area": [
+     "out/female_voice.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 out/female_voice.wav | grep -q audio",
+     "test -f download/audio.wav && test -s out/female_voice.wav && ! cmp -s download/audio.wav out/female_voice.wav"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_8d38c29144a4",
+    "title": "Video Synchronization",
+    "instructions": "Call Video Synchronization once with the video example.mp4 (the file the user supplied) and the audio out/female_voice.wav. Align the speech with the visuals, including lip movements where a speaker is visible, and use the converted voice as the audio track in place of the original. Save the result as out/example_synced.mp4 without overwriting example.mp4. If example.mp4 is not available, stop and ask the user for it. If the audio and video durations differ noticeably, report the difference and don't silently cut off speech. Check the timing by watching the result if possible, otherwise ask the user to check it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/example_synced.mp4"
+    ],
+    "area": [
+     "out/example_synced.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 out/example_synced.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 out/example_synced.mp4 | grep -q audio",
+     "test -f example.mp4 && ! cmp -s example.mp4 out/example_synced.mp4"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

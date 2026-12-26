@@ -1,0 +1,194 @@
+{
+ "id": "0429c7cb17b2",
+ "ok": true,
+ "cost_usd": 0.028942000000000002,
+ "seconds": 8.6,
+ "draft": {
+  "version": 1,
+  "plan": "Extract keywords from the AI/ML text, correct their grammar, and rewrite them with synonyms and syntax changes",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "End to end: extract, correct and rewrite the keywords"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Keyword Extractor",
+    "instructions": "Call the Keyword Extractor tool once on the document text below. Save the keywords and key phrases it returns to out/keywords.txt, one per line, with no numbering or commentary.\n\nDocument text:\n\"Artificial Intelligence (AI) is rapidly transforming technology and our lives in general, but some people worry about its potential negative impact on jobs, privacy, and overall society. Machine Learning (ML), a subfield of AI, provides computers with the ability to learn without being explicitly programmed.\"",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/keywords.txt"
+    ],
+    "area": [
+     "out/keywords.txt"
+    ],
+    "done_when": [
+     "test -s out/keywords.txt",
+     "grep -qiE 'artificial intelligence|machine learning' out/keywords.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Text Grammar Checker",
+    "instructions": "Call the Text Grammar Checker tool once on the contents of out/keywords.txt, one keyword or phrase per line. Apply only genuine grammar, spelling and capitalisation corrections. Keywords are fragments, so do not turn them into sentences. Save the result to out/keywords_corrected.txt with one entry per line, in the same order and with the same number of lines. If nothing needs correcting, save the entries unchanged.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/keywords_corrected.txt"
+    ],
+    "area": [
+     "out/keywords_corrected.txt"
+    ],
+    "done_when": [
+     "test -s out/keywords_corrected.txt",
+     "test \"$(grep -c . out/keywords_corrected.txt)\" -eq \"$(grep -c . out/keywords.txt)\""
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Article Spinner",
+    "instructions": "Call the Article Spinner tool once on the contents of out/keywords_corrected.txt. Ask for a new, unique version of each keyword or phrase using synonyms and syntax changes, keeping its original meaning in the context of a text about AI and Machine Learning and their effect on society. Keep one entry per line, in the same order and with the same number of lines. A term with no accurate synonym may be reordered or expanded, but its meaning must not change. Save the result to out/keywords_spun.txt.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/keywords_spun.txt"
+    ],
+    "area": [
+     "out/keywords_spun.txt"
+    ],
+    "done_when": [
+     "test -s out/keywords_spun.txt",
+     "test \"$(grep -c . out/keywords_spun.txt)\" -eq \"$(grep -c . out/keywords_corrected.txt)\"",
+     "! cmp -s out/keywords_spun.txt out/keywords_corrected.txt"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_073ecf89f55d",
+  "plan": "Extract keywords from the AI/ML text, correct their grammar, and rewrite them with synonyms and syntax changes",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_7c5a42e0526d",
+    "title": "Keyword Extractor",
+    "instructions": "Call the Keyword Extractor tool once on the document text below. Save the keywords and key phrases it returns to out/keywords.txt, one per line, with no numbering or commentary.\n\nDocument text:\n\"Artificial Intelligence (AI) is rapidly transforming technology and our lives in general, but some people worry about its potential negative impact on jobs, privacy, and overall society. Machine Learning (ML), a subfield of AI, provides computers with the ability to learn without being explicitly programmed.\"",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/keywords.txt"
+    ],
+    "area": [
+     "out/keywords.txt"
+    ],
+    "done_when": [
+     "test -s out/keywords.txt",
+     "grep -qiE 'artificial intelligence|machine learning' out/keywords.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_183bb16a133b",
+    "title": "Text Grammar Checker",
+    "instructions": "Call the Text Grammar Checker tool once on the contents of out/keywords.txt, one keyword or phrase per line. Apply only genuine grammar, spelling and capitalisation corrections. Keywords are fragments, so do not turn them into sentences. Save the result to out/keywords_corrected.txt with one entry per line, in the same order and with the same number of lines. If nothing needs correcting, save the entries unchanged.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/keywords_corrected.txt"
+    ],
+    "area": [
+     "out/keywords_corrected.txt"
+    ],
+    "done_when": [
+     "test -s out/keywords_corrected.txt",
+     "test \"$(grep -c . out/keywords_corrected.txt)\" -eq \"$(grep -c . out/keywords.txt)\""
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_06c6bd773ab3",
+    "title": "Article Spinner",
+    "instructions": "Call the Article Spinner tool once on the contents of out/keywords_corrected.txt. Ask for a new, unique version of each keyword or phrase using synonyms and syntax changes, keeping its original meaning in the context of a text about AI and Machine Learning and their effect on society. Keep one entry per line, in the same order and with the same number of lines. A term with no accurate synonym may be reordered or expanded, but its meaning must not change. Save the result to out/keywords_spun.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/keywords_spun.txt"
+    ],
+    "area": [
+     "out/keywords_spun.txt"
+    ],
+    "done_when": [
+     "test -s out/keywords_spun.txt",
+     "test \"$(grep -c . out/keywords_spun.txt)\" -eq \"$(grep -c . out/keywords_corrected.txt)\"",
+     "! cmp -s out/keywords_spun.txt out/keywords_corrected.txt"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

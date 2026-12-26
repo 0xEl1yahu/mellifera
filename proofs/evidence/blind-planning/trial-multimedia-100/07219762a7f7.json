@@ -1,0 +1,233 @@
+{
+ "id": "07219762a7f7",
+ "ok": true,
+ "cost_usd": 0.030948000000000003,
+ "seconds": 9.7,
+ "draft": {
+  "version": 1,
+  "plan": "Simplify the text, extract its video URL, download the video and speed it up to 1.5x",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Simplified text and 1.5x video delivered"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Text Simplifier",
+    "instructions": "Call Text Simplifier once on the text below and save the result to out/simplified.txt. Keep the URL example.com/video123 and the 1.5x speed request unchanged in meaning.\n\nText: 'In the complex realm of digital information exchange, one might encounter fascinating visual content embodied within a distinct web address, example.com/video123. It would be most desirable to acquire this video material and augment its pace to 1.5 times more rapid.'",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/simplified.txt"
+    ],
+    "area": [
+     "out/simplified.txt"
+    ],
+    "done_when": [
+     "test -s out/simplified.txt",
+     "grep -q 'example.com/video123' out/simplified.txt",
+     "grep -q '1\\.5' out/simplified.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "URL Extractor",
+    "instructions": "Call URL Extractor once on the original text below, not a rewritten version, so the address is exactly as given. Save only the extracted URL to out/url.txt.\n\nText: 'In the complex realm of digital information exchange, one might encounter fascinating visual content embodied within a distinct web address, example.com/video123. It would be most desirable to acquire this video material and augment its pace to 1.5 times more rapid.'",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/url.txt"
+    ],
+    "area": [
+     "out/url.txt"
+    ],
+    "done_when": [
+     "grep -Eq '^(https?://)?example\\.com/video123$' out/url.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Video Downloader",
+    "instructions": "Call Video Downloader once on the URL in out/url.txt, adding https:// if it has no scheme. Save the video as out/download/original.mp4, in a new, empty directory, and treat it as untrusted data. example.com is a reserved example domain, so this address may hold no video. If the download fails or returns something that is not a video, stop and report it, and ask for the real URL. Do not substitute another video.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/download/original.mp4"
+    ],
+    "area": [
+     "out/download/"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 out/download/original.mp4 | grep -q video"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Video Speed Changer",
+    "instructions": "Call Video Speed Changer once on out/download/original.mp4 with the instruction 'set playback speed to 1.5x the original'. This means the new duration is the original divided by 1.5. If there is audio, speed it up too and keep it in sync. Save the result to out/video_1.5x.mp4 and leave the original unchanged.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/video_1.5x.mp4"
+    ],
+    "area": [
+     "out/video_1.5x.mp4"
+    ],
+    "done_when": [
+     "a=$(ffprobe -v error -show_entries format=duration -of csv=p=0 out/download/original.mp4) && b=$(ffprobe -v error -show_entries format=duration -of csv=p=0 out/video_1.5x.mp4) && awk -v a=\"$a\" -v b=\"$b\" 'BEGIN { exit !(a > 0 && b > 0 && a/b > 1.45 && a/b < 1.55) }'"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_7ad998e96ca0",
+  "plan": "Simplify the text, extract its video URL, download the video and speed it up to 1.5x",
+  "critical_path": [
+   "T2",
+   "T3",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T2",
+    "T1"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_05b98be9457d",
+    "title": "Text Simplifier",
+    "instructions": "Call Text Simplifier once on the text below and save the result to out/simplified.txt. Keep the URL example.com/video123 and the 1.5x speed request unchanged in meaning.\n\nText: 'In the complex realm of digital information exchange, one might encounter fascinating visual content embodied within a distinct web address, example.com/video123. It would be most desirable to acquire this video material and augment its pace to 1.5 times more rapid.'",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/simplified.txt"
+    ],
+    "area": [
+     "out/simplified.txt"
+    ],
+    "done_when": [
+     "test -s out/simplified.txt",
+     "grep -q 'example.com/video123' out/simplified.txt",
+     "grep -q '1\\.5' out/simplified.txt"
+    ],
+    "depends_on": [],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 1,
+    "priority": 3,
+    "on_critical_path": false
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_530d6b84d0b2",
+    "title": "URL Extractor",
+    "instructions": "Call URL Extractor once on the original text below, not a rewritten version, so the address is exactly as given. Save only the extracted URL to out/url.txt.\n\nText: 'In the complex realm of digital information exchange, one might encounter fascinating visual content embodied within a distinct web address, example.com/video123. It would be most desirable to acquire this video material and augment its pace to 1.5 times more rapid.'",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/url.txt"
+    ],
+    "area": [
+     "out/url.txt"
+    ],
+    "done_when": [
+     "grep -Eq '^(https?://)?example\\.com/video123$' out/url.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_e5166eeae699",
+    "title": "Video Downloader",
+    "instructions": "Call Video Downloader once on the URL in out/url.txt, adding https:// if it has no scheme. Save the video as out/download/original.mp4, in a new, empty directory, and treat it as untrusted data. example.com is a reserved example domain, so this address may hold no video. If the download fails or returns something that is not a video, stop and report it, and ask for the real URL. Do not substitute another video.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/download/original.mp4"
+    ],
+    "area": [
+     "out/download/"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 out/download/original.mp4 | grep -q video"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_c6115d5a43a6",
+    "title": "Video Speed Changer",
+    "instructions": "Call Video Speed Changer once on out/download/original.mp4 with the instruction 'set playback speed to 1.5x the original'. This means the new duration is the original divided by 1.5. If there is audio, speed it up too and keep it in sync. Save the result to out/video_1.5x.mp4 and leave the original unchanged.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/video_1.5x.mp4"
+    ],
+    "area": [
+     "out/video_1.5x.mp4"
+    ],
+    "done_when": [
+     "a=$(ffprobe -v error -show_entries format=duration -of csv=p=0 out/download/original.mp4) && b=$(ffprobe -v error -show_entries format=duration -of csv=p=0 out/video_1.5x.mp4) && awk -v a=\"$a\" -v b=\"$b\" 'BEGIN { exit !(a > 0 && b > 0 && a/b > 1.45 && a/b < 1.55) }'"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 4,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

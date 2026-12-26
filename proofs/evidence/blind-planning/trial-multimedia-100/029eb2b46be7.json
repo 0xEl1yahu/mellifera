@@ -1,0 +1,252 @@
+{
+ "id": "029eb2b46be7",
+ "ok": true,
+ "cost_usd": 0.03167,
+ "seconds": 10.4,
+ "draft": {
+  "version": 1,
+  "plan": "Generate a spoken welcome line, synchronize it with example.mp4, then extract the resulting audio and reduce its noise",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: voiceover generated and synchronized with the video"
+   },
+   {
+    "id": "M2",
+    "name": "Audio extracted from the synchronized video and noise-reduced"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Text-to-Audio",
+    "instructions": "Call Text-to-Audio once to generate clear spoken narration of exactly this text: 'Welcome to our product tour.' Use speech only, with no music or sound effects. Save the result as out/voiceover.wav and commit it.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/voiceover.wav"
+    ],
+    "area": [
+     "out/voiceover.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/voiceover.wav | grep -q audio"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Video Synchronization",
+    "instructions": "Call Video Synchronization once with the video example.mp4 (at the repository root) and the audio out/voiceover.wav, so the narration is timed to the visuals. The narration must be in the output's audio track. Leave example.mp4 unchanged. Save the result as out/synced.mp4 and commit it. If example.mp4 is missing, stop and report it rather than substituting another video.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/synced.mp4"
+    ],
+    "area": [
+     "out/synced.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v -show_entries stream=codec_type -of csv=p=0 out/synced.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/synced.mp4 | grep -q audio",
+     "test \"$(ffmpeg -v error -i out/synced.mp4 -map 0:a:0 -f md5 -)\" != \"$(ffmpeg -v error -i example.mp4 -map 0:a:0 -f md5 - 2>/dev/null)\""
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Video-to-Audio",
+    "instructions": "Call Video-to-Audio once on out/synced.mp4 to extract its audio track. Save the result as out/extracted.wav and commit it.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/extracted.wav"
+    ],
+    "area": [
+     "out/extracted.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/extracted.wav | grep -q audio"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Audio Noise Reduction",
+    "instructions": "Call Audio Noise Reduction once on out/extracted.wav to reduce background noise while keeping the spoken line 'Welcome to our product tour.' intact and intelligible. Save the result as out/denoised.wav, keep the input file unchanged, and commit the output.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/denoised.wav"
+    ],
+    "area": [
+     "out/denoised.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/denoised.wav | grep -q audio",
+     "test -s out/extracted.wav && ! cmp -s out/extracted.wav out/denoised.wav"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_cdf1242e2ab6",
+  "plan": "Generate a spoken welcome line, synchronize it with example.mp4, then extract the resulting audio and reduce its noise",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_19a0953fb410",
+    "title": "Text-to-Audio",
+    "instructions": "Call Text-to-Audio once to generate clear spoken narration of exactly this text: 'Welcome to our product tour.' Use speech only, with no music or sound effects. Save the result as out/voiceover.wav and commit it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/voiceover.wav"
+    ],
+    "area": [
+     "out/voiceover.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/voiceover.wav | grep -q audio"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_ee55384cfeed",
+    "title": "Video Synchronization",
+    "instructions": "Call Video Synchronization once with the video example.mp4 (at the repository root) and the audio out/voiceover.wav, so the narration is timed to the visuals. The narration must be in the output's audio track. Leave example.mp4 unchanged. Save the result as out/synced.mp4 and commit it. If example.mp4 is missing, stop and report it rather than substituting another video.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/synced.mp4"
+    ],
+    "area": [
+     "out/synced.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v -show_entries stream=codec_type -of csv=p=0 out/synced.mp4 | grep -q video",
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/synced.mp4 | grep -q audio",
+     "test \"$(ffmpeg -v error -i out/synced.mp4 -map 0:a:0 -f md5 -)\" != \"$(ffmpeg -v error -i example.mp4 -map 0:a:0 -f md5 - 2>/dev/null)\""
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_00d9335adb88",
+    "title": "Video-to-Audio",
+    "instructions": "Call Video-to-Audio once on out/synced.mp4 to extract its audio track. Save the result as out/extracted.wav and commit it.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/extracted.wav"
+    ],
+    "area": [
+     "out/extracted.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/extracted.wav | grep -q audio"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_a608485ea712",
+    "title": "Audio Noise Reduction",
+    "instructions": "Call Audio Noise Reduction once on out/extracted.wav to reduce background noise while keeping the spoken line 'Welcome to our product tour.' intact and intelligible. Save the result as out/denoised.wav, keep the input file unchanged, and commit the output.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/denoised.wav"
+    ],
+    "area": [
+     "out/denoised.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/denoised.wav | grep -q audio",
+     "test -s out/extracted.wav && ! cmp -s out/extracted.wav out/denoised.wav"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

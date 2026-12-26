@@ -1,0 +1,246 @@
+{
+ "id": "0097395a6bfd",
+ "ok": true,
+ "cost_usd": 0.02777,
+ "seconds": 8.2,
+ "draft": {
+  "version": 1,
+  "plan": "Turn two landmark photos into a panorama, then extract its text, expand it into a description and pull keywords for research",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "End to end: two images to research keywords"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Image Stitcher",
+    "instructions": "Call Image Stitcher once with example.jpg and example2.jpg from the project root, asking for a panorama rather than a collage. Save the result as out/panorama.jpg. Check that the overlap is aligned and that any signs or inscriptions are still legible. Do not change the input images. If the images cannot be stitched into a panorama, stop and report it.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/panorama.jpg"
+    ],
+    "area": [
+     "out/panorama.jpg"
+    ],
+    "done_when": [
+     "test -s out/panorama.jpg",
+     "file out/panorama.jpg | grep -q 'image data'"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Image-to-Text",
+    "instructions": "Call Image-to-Text (OCR) on out/panorama.jpg. Save the text exactly as returned to out/extracted_text.txt, without adding or guessing words. If no readable text is found, do not invent any. Stop and report it, so the user can decide whether to supply the landmark's name or another image.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/extracted_text.txt"
+    ],
+    "area": [
+     "out/extracted_text.txt"
+    ],
+    "done_when": [
+     "grep -q '[[:alnum:]]' out/extracted_text.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Text Expander",
+    "instructions": "Call Text Expander on the contents of out/extracted_text.txt, asking for a detailed description of the historical landmark. Save the result to out/description.txt. This is for research, so compare the result with the extracted text. At the end of the file, under the heading 'Unverified claims', list every name, date or historical fact that the extracted text does not support. If the text is too fragmentary to identify the landmark, say so in the file instead of naming one.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/description.txt"
+    ],
+    "area": [
+     "out/description.txt"
+    ],
+    "done_when": [
+     "test $(wc -w < out/description.txt) -gt $(wc -w < out/extracted_text.txt)",
+     "grep -q 'Unverified claims' out/description.txt"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Keyword Extractor",
+    "instructions": "Call Keyword Extractor on the description in out/description.txt, leaving out the 'Unverified claims' section from the input. Save the keywords and phrases to out/keywords.txt, one per line. Mark with ' (unverified)' any keyword that comes from a claim listed in that section.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/keywords.txt"
+    ],
+    "area": [
+     "out/keywords.txt"
+    ],
+    "done_when": [
+     "test $(grep -c '[[:alnum:]]' out/keywords.txt) -ge 3"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_41ec72a5d8c4",
+  "plan": "Turn two landmark photos into a panorama, then extract its text, expand it into a description and pull keywords for research",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_7fb9d47ae341",
+    "title": "Image Stitcher",
+    "instructions": "Call Image Stitcher once with example.jpg and example2.jpg from the project root, asking for a panorama rather than a collage. Save the result as out/panorama.jpg. Check that the overlap is aligned and that any signs or inscriptions are still legible. Do not change the input images. If the images cannot be stitched into a panorama, stop and report it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/panorama.jpg"
+    ],
+    "area": [
+     "out/panorama.jpg"
+    ],
+    "done_when": [
+     "test -s out/panorama.jpg",
+     "file out/panorama.jpg | grep -q 'image data'"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_ee140de6aa25",
+    "title": "Image-to-Text",
+    "instructions": "Call Image-to-Text (OCR) on out/panorama.jpg. Save the text exactly as returned to out/extracted_text.txt, without adding or guessing words. If no readable text is found, do not invent any. Stop and report it, so the user can decide whether to supply the landmark's name or another image.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/extracted_text.txt"
+    ],
+    "area": [
+     "out/extracted_text.txt"
+    ],
+    "done_when": [
+     "grep -q '[[:alnum:]]' out/extracted_text.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_dc9528b4f580",
+    "title": "Text Expander",
+    "instructions": "Call Text Expander on the contents of out/extracted_text.txt, asking for a detailed description of the historical landmark. Save the result to out/description.txt. This is for research, so compare the result with the extracted text. At the end of the file, under the heading 'Unverified claims', list every name, date or historical fact that the extracted text does not support. If the text is too fragmentary to identify the landmark, say so in the file instead of naming one.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/description.txt"
+    ],
+    "area": [
+     "out/description.txt"
+    ],
+    "done_when": [
+     "test $(wc -w < out/description.txt) -gt $(wc -w < out/extracted_text.txt)",
+     "grep -q 'Unverified claims' out/description.txt"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_e55d4a63d82e",
+    "title": "Keyword Extractor",
+    "instructions": "Call Keyword Extractor on the description in out/description.txt, leaving out the 'Unverified claims' section from the input. Save the keywords and phrases to out/keywords.txt, one per line. Mark with ' (unverified)' any keyword that comes from a claim listed in that section.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/keywords.txt"
+    ],
+    "area": [
+     "out/keywords.txt"
+    ],
+    "done_when": [
+     "test $(grep -c '[[:alnum:]]' out/keywords.txt) -ge 3"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

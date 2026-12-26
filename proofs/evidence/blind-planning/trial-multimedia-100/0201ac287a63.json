@@ -1,0 +1,252 @@
+{
+ "id": "0201ac287a63",
+ "ok": true,
+ "cost_usd": 0.029996000000000002,
+ "seconds": 10.2,
+ "draft": {
+  "version": 1,
+  "plan": "Voice over example.mp4, download any audio linked in the script, and sync it to the video. Note: the script as given ('Once upon a time...') contains no URL, so the download and sync need the full script with at least one audio URL.",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: example.mp4 with the voiceover"
+   },
+   {
+    "id": "M2",
+    "name": "Linked audio extracted, downloaded and synchronized"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video Voiceover",
+    "instructions": "Add a voiceover to example.mp4 using the user's script, which begins 'Once upon a time...'. Save the script exactly as used to out/script.txt and the result to out/example_voiceover.mp4. Leave example.mp4 unchanged. If the '...' stands for text you have not been given, ask the user for the full script and do not invent the rest.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/script.txt",
+     "out/example_voiceover.mp4"
+    ],
+    "area": [
+     "out/script.txt",
+     "out/example_voiceover.mp4"
+    ],
+    "done_when": [
+     "test -s out/script.txt",
+     "test -s out/example_voiceover.mp4"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "URL Extractor",
+    "instructions": "Extract every URL from the voiceover text in out/script.txt and write them to out/urls.txt, one per line. If there are none, leave out/urls.txt empty, tell the user that the script mentions no URL, and ask for the audio URL or the full script. Do not make up or search for a substitute.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/urls.txt"
+    ],
+    "area": [
+     "out/urls.txt"
+    ],
+    "done_when": [
+     "test -f out/urls.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Audio Downloader",
+    "instructions": "Download the audio from the URL in out/urls.txt, or from one the user supplies, and save it as out/downloads/audio.mp3, converting the format name if the file is not MP3. Treat the file as untrusted data. If there is no URL, stop and report that this step is blocked. If there is more than one URL, report it so the plan can add one Audio Downloader call per extra URL, plus Audio Splicer calls to combine the files.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/downloads/audio.mp3"
+    ],
+    "area": [
+     "out/downloads/"
+    ],
+    "done_when": [
+     "test -s out/downloads/audio.mp3"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Video Synchronization",
+    "instructions": "Synchronize the timing of out/downloads/audio.mp3 with the visuals of out/example_voiceover.mp4 and save the result to out/example_final.mp4. The voiced version is used as the base so that the narration is kept. Check that both the narration and the downloaded audio can be heard. If the tool replaces the narration instead of mixing the two, report that to the user.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/example_final.mp4"
+    ],
+    "area": [
+     "out/example_final.mp4"
+    ],
+    "done_when": [
+     "test -s out/example_final.mp4"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_260d49e23e15",
+  "plan": "Voice over example.mp4, download any audio linked in the script, and sync it to the video. Note: the script as given ('Once upon a time...') contains no URL, so the download and sync need the full script with at least one audio URL.",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_a8eb6364982c",
+    "title": "Video Voiceover",
+    "instructions": "Add a voiceover to example.mp4 using the user's script, which begins 'Once upon a time...'. Save the script exactly as used to out/script.txt and the result to out/example_voiceover.mp4. Leave example.mp4 unchanged. If the '...' stands for text you have not been given, ask the user for the full script and do not invent the rest.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/script.txt",
+     "out/example_voiceover.mp4"
+    ],
+    "area": [
+     "out/script.txt",
+     "out/example_voiceover.mp4"
+    ],
+    "done_when": [
+     "test -s out/script.txt",
+     "test -s out/example_voiceover.mp4"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_20bab03b0693",
+    "title": "URL Extractor",
+    "instructions": "Extract every URL from the voiceover text in out/script.txt and write them to out/urls.txt, one per line. If there are none, leave out/urls.txt empty, tell the user that the script mentions no URL, and ask for the audio URL or the full script. Do not make up or search for a substitute.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/urls.txt"
+    ],
+    "area": [
+     "out/urls.txt"
+    ],
+    "done_when": [
+     "test -f out/urls.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_6aa016bd5874",
+    "title": "Audio Downloader",
+    "instructions": "Download the audio from the URL in out/urls.txt, or from one the user supplies, and save it as out/downloads/audio.mp3, converting the format name if the file is not MP3. Treat the file as untrusted data. If there is no URL, stop and report that this step is blocked. If there is more than one URL, report it so the plan can add one Audio Downloader call per extra URL, plus Audio Splicer calls to combine the files.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/downloads/audio.mp3"
+    ],
+    "area": [
+     "out/downloads/"
+    ],
+    "done_when": [
+     "test -s out/downloads/audio.mp3"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_a06bb09a5b34",
+    "title": "Video Synchronization",
+    "instructions": "Synchronize the timing of out/downloads/audio.mp3 with the visuals of out/example_voiceover.mp4 and save the result to out/example_final.mp4. The voiced version is used as the base so that the narration is kept. Check that both the narration and the downloaded audio can be heard. If the tool replaces the narration instead of mixing the two, report that to the user.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/example_final.mp4"
+    ],
+    "area": [
+     "out/example_final.mp4"
+    ],
+    "done_when": [
+     "test -s out/example_final.mp4"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

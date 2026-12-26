@@ -1,0 +1,246 @@
+{
+ "id": "069f422b127d",
+ "ok": true,
+ "cost_usd": 0.030010000000000002,
+ "seconds": 10.8,
+ "draft": {
+  "version": 1,
+  "plan": "Denoise example_audio.wav, turn it into a waveform image, stitch that with example_image.jpg into a collage and colorize the result",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Full chain from noisy audio to colorized collage"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Audio Noise Reduction",
+    "instructions": "Call Audio Noise Reduction once on 'example_audio.wav' to reduce its background noise. Save the result as 'output/example_audio_clean.wav' and leave the original unchanged. This file is also a deliverable for the user's video project. Keep speech or other wanted sound intact and avoid aggressive filtering that causes audible artifacts.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/example_audio_clean.wav"
+    ],
+    "area": [
+     "output/example_audio_clean.wav"
+    ],
+    "done_when": [
+     "file output/example_audio_clean.wav | grep -q 'WAVE audio'",
+     "! cmp -s example_audio.wav output/example_audio_clean.wav"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Audio-to-Image",
+    "instructions": "Call Audio-to-Image once on 'output/example_audio_clean.wav' to make a waveform image, not a spectrogram. A waveform stays clear in black and white. Ask for a black and white rendering covering the whole clip, and save it as 'output/waveform.png'.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/waveform.png"
+    ],
+    "area": [
+     "output/waveform.png"
+    ],
+    "done_when": [
+     "file output/waveform.png | grep -q 'PNG image data'"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Image Stitcher",
+    "instructions": "Call Image Stitcher once with 'output/waveform.png' and 'example_image.jpg' to make a collage, not a panorama. Show both images in full, without stretching or cropping either. Save it as 'output/collage.png'. The user describes the final stitched image as black and white. If example_image.jpg turns out to be in color, report that in the result, because the next step colorizes the whole collage and may change its original colors.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/collage.png"
+    ],
+    "area": [
+     "output/collage.png"
+    ],
+    "done_when": [
+     "file output/collage.png | grep -q 'PNG image data'"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Image Colorizer",
+    "instructions": "Call Image Colorizer once on 'output/collage.png' and save the result as 'output/collage_color.png'. Keep the same dimensions. Look at the output to confirm that color was added and the waveform is still readable. Report any part that stayed gray or was badly colored.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/collage_color.png"
+    ],
+    "area": [
+     "output/collage_color.png"
+    ],
+    "done_when": [
+     "file output/collage_color.png | grep -q 'PNG image data'",
+     "! cmp -s output/collage.png output/collage_color.png"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_a96d3be13ecd",
+  "plan": "Denoise example_audio.wav, turn it into a waveform image, stitch that with example_image.jpg into a collage and colorize the result",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_d3140a9b4e2d",
+    "title": "Audio Noise Reduction",
+    "instructions": "Call Audio Noise Reduction once on 'example_audio.wav' to reduce its background noise. Save the result as 'output/example_audio_clean.wav' and leave the original unchanged. This file is also a deliverable for the user's video project. Keep speech or other wanted sound intact and avoid aggressive filtering that causes audible artifacts.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/example_audio_clean.wav"
+    ],
+    "area": [
+     "output/example_audio_clean.wav"
+    ],
+    "done_when": [
+     "file output/example_audio_clean.wav | grep -q 'WAVE audio'",
+     "! cmp -s example_audio.wav output/example_audio_clean.wav"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_a6ec2f0519e8",
+    "title": "Audio-to-Image",
+    "instructions": "Call Audio-to-Image once on 'output/example_audio_clean.wav' to make a waveform image, not a spectrogram. A waveform stays clear in black and white. Ask for a black and white rendering covering the whole clip, and save it as 'output/waveform.png'.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/waveform.png"
+    ],
+    "area": [
+     "output/waveform.png"
+    ],
+    "done_when": [
+     "file output/waveform.png | grep -q 'PNG image data'"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_01521b9e7a7b",
+    "title": "Image Stitcher",
+    "instructions": "Call Image Stitcher once with 'output/waveform.png' and 'example_image.jpg' to make a collage, not a panorama. Show both images in full, without stretching or cropping either. Save it as 'output/collage.png'. The user describes the final stitched image as black and white. If example_image.jpg turns out to be in color, report that in the result, because the next step colorizes the whole collage and may change its original colors.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/collage.png"
+    ],
+    "area": [
+     "output/collage.png"
+    ],
+    "done_when": [
+     "file output/collage.png | grep -q 'PNG image data'"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_1b1887a35e8d",
+    "title": "Image Colorizer",
+    "instructions": "Call Image Colorizer once on 'output/collage.png' and save the result as 'output/collage_color.png'. Keep the same dimensions. Look at the output to confirm that color was added and the waveform is still readable. Report any part that stayed gray or was badly colored.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/collage_color.png"
+    ],
+    "area": [
+     "output/collage_color.png"
+    ],
+    "done_when": [
+     "file output/collage_color.png | grep -q 'PNG image data'",
+     "! cmp -s output/collage.png output/collage_color.png"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

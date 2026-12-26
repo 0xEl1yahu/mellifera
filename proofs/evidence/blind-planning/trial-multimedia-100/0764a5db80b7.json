@@ -1,0 +1,243 @@
+{
+ "id": "0764a5db80b7",
+ "ok": true,
+ "cost_usd": 0.03148,
+ "seconds": 10.5,
+ "draft": {
+  "version": 1,
+  "plan": "Generate a new video from example.mp4 whose visuals match the speaker's description of a location, narrated by the original speaker",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: speech transcribed and turned into matching visuals"
+   },
+   {
+    "id": "M2",
+    "name": "Original narration synchronized onto the generated visuals"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video-to-Text",
+    "instructions": "Transcribe all the speech in example.mp4 and save it verbatim to output/transcript.txt. The speaker is describing a location. If the file has no intelligible description of a place, report that and stop rather than inventing one.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/transcript.txt"
+    ],
+    "area": [
+     "output/transcript.txt"
+    ],
+    "done_when": [
+     "test -s output/transcript.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Text-to-Video",
+    "instructions": "Read output/transcript.txt and generate a video of the location it describes. Build the prompt from the speaker's concrete details: type of place, landmarks, layout, colours, weather, time of day and mood. Show them in the order the speaker mentions them. Leave out filler words and do not add major features the speaker did not mention. If the transcript is not in English, write the prompt in English. Aim for the same duration as example.mp4, or as close as the tool allows. No on-screen text or talking presenter. Save to output/visuals.mp4.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "M",
+    "intelligence": "high",
+    "creates": [
+     "output/visuals.mp4"
+    ],
+    "area": [
+     "output/visuals.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 output/visuals.mp4 | grep -q video"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Video-to-Audio",
+    "instructions": "Extract the full audio track, containing the speaker's description, from example.mp4 and save it to output/narration.wav. Do not alter or trim it.",
+    "depends_on": [],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/narration.wav"
+    ],
+    "area": [
+     "output/narration.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 output/narration.wav | grep -q audio"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Video Synchronization",
+    "instructions": "Combine output/visuals.mp4 with the speaker's narration in output/narration.wav. Time the visuals so each described feature appears while the speaker is talking about it, using output/transcript.txt as the guide. Keep the whole narration without cutting it off or changing the voice. If the visuals are shorter than the narration, adjust their timing to cover its full length. Save to output/final.mp4.",
+    "depends_on": [
+     "T2",
+     "T3"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/final.mp4"
+    ],
+    "area": [
+     "output/final.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -show_entries stream=codec_type -of csv=p=0 output/final.mp4 | grep -q video",
+     "ffprobe -v error -show_entries stream=codec_type -of csv=p=0 output/final.mp4 | grep -q audio",
+     "awk -v a=\"$(ffprobe -v error -show_entries format=duration -of csv=p=0 output/narration.wav)\" -v b=\"$(ffprobe -v error -show_entries format=duration -of csv=p=0 output/final.mp4)\" 'BEGIN{exit !(a>0 && b>=a-1)}'"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_a1112aa2f8ca",
+  "plan": "Generate a new video from example.mp4 whose visuals match the speaker's description of a location, narrated by the original speaker",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T1",
+    "T3"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_292465ffe872",
+    "title": "Video-to-Text",
+    "instructions": "Transcribe all the speech in example.mp4 and save it verbatim to output/transcript.txt. The speaker is describing a location. If the file has no intelligible description of a place, report that and stop rather than inventing one.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/transcript.txt"
+    ],
+    "area": [
+     "output/transcript.txt"
+    ],
+    "done_when": [
+     "test -s output/transcript.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_feb7efb690fc",
+    "title": "Text-to-Video",
+    "instructions": "Read output/transcript.txt and generate a video of the location it describes. Build the prompt from the speaker's concrete details: type of place, landmarks, layout, colours, weather, time of day and mood. Show them in the order the speaker mentions them. Leave out filler words and do not add major features the speaker did not mention. If the transcript is not in English, write the prompt in English. Aim for the same duration as example.mp4, or as close as the tool allows. No on-screen text or talking presenter. Save to output/visuals.mp4.",
+    "milestone": "M1",
+    "effort": "M",
+    "intelligence": "high",
+    "creates": [
+     "output/visuals.mp4"
+    ],
+    "area": [
+     "output/visuals.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 output/visuals.mp4 | grep -q video"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_e98b79890fc8",
+    "title": "Video-to-Audio",
+    "instructions": "Extract the full audio track, containing the speaker's description, from example.mp4 and save it to output/narration.wav. Do not alter or trim it.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/narration.wav"
+    ],
+    "area": [
+     "output/narration.wav"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 output/narration.wav | grep -q audio"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 3,
+    "on_critical_path": false
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_4377f8fdfd75",
+    "title": "Video Synchronization",
+    "instructions": "Combine output/visuals.mp4 with the speaker's narration in output/narration.wav. Time the visuals so each described feature appears while the speaker is talking about it, using output/transcript.txt as the guide. Keep the whole narration without cutting it off or changing the voice. If the visuals are shorter than the narration, adjust their timing to cover its full length. Save to output/final.mp4.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/final.mp4"
+    ],
+    "area": [
+     "output/final.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -show_entries stream=codec_type -of csv=p=0 output/final.mp4 | grep -q video",
+     "ffprobe -v error -show_entries stream=codec_type -of csv=p=0 output/final.mp4 | grep -q audio",
+     "awk -v a=\"$(ffprobe -v error -show_entries format=duration -of csv=p=0 output/narration.wav)\" -v b=\"$(ffprobe -v error -show_entries format=duration -of csv=p=0 output/final.mp4)\" 'BEGIN{exit !(a>0 && b>=a-1)}'"
+    ],
+    "depends_on": [
+     "T2",
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 4,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

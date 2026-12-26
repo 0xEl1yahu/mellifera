@@ -1,0 +1,131 @@
+{
+ "id": "04384816d9ba",
+ "ok": true,
+ "cost_usd": 0.019692,
+ "seconds": 3.8,
+ "draft": {
+  "version": 1,
+  "plan": "Paraphrase the quote 'To be or not to be, that is the question.' and generate an image from the paraphrase",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: paraphrase the quote and generate its image"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Text Paraphraser",
+    "instructions": "Call Text Paraphraser on this quote: 'To be or not to be, that is the question.' Keep the original meaning, a reflection on whether to go on existing. Save the single paraphrased sentence to output/paraphrase.txt.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/paraphrase.txt"
+    ],
+    "area": [
+     "output/paraphrase.txt"
+    ],
+    "done_when": [
+     "test -s output/paraphrase.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Text-to-Image",
+    "instructions": "Read the paraphrased sentence in output/paraphrase.txt and call Text-to-Image with it as the description. If a visual cue is needed, depict a contemplative figure weighing a profound choice, without any depiction of self-harm. Save the generated image to output/quote.png.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/quote.png"
+    ],
+    "area": [
+     "output/quote.png"
+    ],
+    "done_when": [
+     "test -s output/quote.png"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_6dbfe9e6ffd9",
+  "plan": "Paraphrase the quote 'To be or not to be, that is the question.' and generate an image from the paraphrase",
+  "critical_path": [
+   "T1",
+   "T2"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_365096eac1cd",
+    "title": "Text Paraphraser",
+    "instructions": "Call Text Paraphraser on this quote: 'To be or not to be, that is the question.' Keep the original meaning, a reflection on whether to go on existing. Save the single paraphrased sentence to output/paraphrase.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/paraphrase.txt"
+    ],
+    "area": [
+     "output/paraphrase.txt"
+    ],
+    "done_when": [
+     "test -s output/paraphrase.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_92b078eddd99",
+    "title": "Text-to-Image",
+    "instructions": "Read the paraphrased sentence in output/paraphrase.txt and call Text-to-Image with it as the description. If a visual cue is needed, depict a contemplative figure weighing a profound choice, without any depiction of self-harm. Save the generated image to output/quote.png.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/quote.png"
+    ],
+    "area": [
+     "output/quote.png"
+    ],
+    "done_when": [
+     "test -s output/quote.png"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

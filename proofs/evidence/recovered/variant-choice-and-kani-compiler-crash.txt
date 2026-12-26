@@ -1,0 +1,84 @@
+Recorded 2026-12-24T18:50:35.823Z
+
+===== COMMAND =====
+cd /Users/elibelilty/Projects/go-harnesstool/.worktrees/two-layer/proofs/two-layer
+python3 - <<'E'
+import random
+r=random.Random("two-layer pilot, 24 December 2026")
+for k,v in {"F2 ordinary":["never reports","misses self-loop","includes blocked"],"F2 subtle":["nothing ready at start","omits closing task","misses loops over 64"],"F3 ordinary":["api matches apix","case matters","parent only if first"],"F3 subtle":[".. unresolved","English letters only",". not everything"]}.items(): print(k,"->",r.choice(v))
+E
+S=/private/tmp/claude-501/s/026003281187/scratchpad; wc -c $S/guide.txt $S/bendsrc/bend-2.0.41/bend2/base.bend; grep -n '^# [A-Z][A-Za-z0-9]*$' -A1 $S/bendsrc/bend-2.0.41/bend2/base.bend | grep -B1 '# ==' | grep -v '==\|--' | head -60
+claude --help | grep -E -A2 -- '--(effort|model|tools|safe-mode|max-turns)' | head -20
+# Is Kani's crash caused by the worker or by my smoke test?
+cat > $S/kani/m1.rs <<'E'
+
+#[cfg(kani)]
+mod smoke { use super::*;
+    #[kani::proof] #[kani::unwind(3)] fn empty_graph() { assert!(Graph::new(&[]).unwrap().order.is_empty()); } }
+E
+cat > $S/kani/m2.rs <<'E'
+
+#[cfg(kani)]
+mod smoke { use super::*;
+    #[kani::proof] #[kani::unwind(6)] fn index_dot() {
+        let a = Area { paths: vec![("a", "a".to_string())] }; let b = Area { paths: vec![(".", ".".to_string())] };
+        let mut i = AreaIndex::new(); i.add(0, &a); assert!(i.conflicts(&b)); } }
+E
+k() { docker run --rm --network none --memory 6g --cpus 4 --tmpfs /tmp:exec,size=3g --user 65534 -e HOME=/tmp -e CARGO_NET_OFFLINE=true -e CARGO_HOME=/tmp/c -e PATH=/kani/toolchain/bin:/kani/bin:/usr/bin:/bin -v "$PWD/../../internal:/src:ro" -v "$S/kani:/h:ro" two-layer:kani sh -c "cp -r /cargo /tmp/c; mkdir /tmp/r; cp -r /src /tmp/r/internal; cd /tmp/r/internal/graph/rust; cat /h/$1 >> src/$2; timeout 55 cargo-kani --harness $3 > /tmp/o 2>&1; echo $3 rc \$?; grep -E 'VERIFICATION|failed \(|^error|panicked|Verification Time|Status: FAIL' -A1 /tmp/o | cut -c1-300 | head -12"; }
+k m1.rs graph.rs empty_graph & k m2.rs area.rs index_dot & wait
+
+===== OUTPUT =====
+F2 ordinary -> misses self-loop
+F2 subtle -> nothing ready at start
+F3 ordinary -> parent only if first
+F3 subtle -> English letters only
+   28493 /private/tmp/claude-501/s/026003281187/scratchpad/guide.txt
+   92408 /private/tmp/claude-501/s/026003281187/scratchpad/bendsrc/bend-2.0.41/bend2/base.bend
+  120901 total
+1:# Types
+165:# Defs
+  --effort <level>                      Effort level for the current session
+                                        (low, medium, high, xhigh, max)
+  --environment <environment_id>        Create a new cloud session that runs on
+--
+  --model <model>                       Model for the current session. Use an
+                                        alias for the latest model (e.g.
+                                        'fable', 'opus', or 'sonnet') or a
+--
+                                        tools) and WebFetch unless --tools names
+                                        them, and ignores user, project and
+                                        local settings files (managed settings
+--
+  --safe-mode                           Start with all customizations
+                                        (CLAUDE.md, skills, installed plugins,
+                                        hooks, MCP servers, custom commands and
+--
+  --tools <tools...>                    Built-in tools to make available: "" for
+                                        none, "default" for the default set, or
+                                        tool names (e.g. "Bash,Edit,Read")
+index_dot rc 1
+thread 'rustc' (202) panicked at /rustc-dev/0330530c07ef3492d26ed03e1ce1791ce82f60ad/compiler/rustc_metadata/src/rmeta/decoder.rs:1513:26:
+Definition key DefKey { parent: Some(DefIndex(7756)), disambiguated_data: DisambiguatedDefPathData { data: AnonConst, disambiguator: 0 } } of type `AnonConst` did not have any attributes stored
+--
+Kani unexpectedly panicked during compilation.
+Please file an issue here: https://github.com/model-checking/kani/issues/new?labels=bug&template=bug_report.md
+--
+error: internal compiler error: Kani unexpectedly panicked at panicked at /rustc-dev/0330530c07ef3492d26ed03e1ce1791ce82f60ad/compiler/rustc_metadata/src/rmeta/decoder.rs:1513:26:
+                                Definition key DefKey { parent: Some(DefIndex(7756)), disambiguated_data: DisambiguatedDefPathData { data: AnonConst, disambiguator: 0 } } of type `AnonConst` did not have any attributes stored.
+--
+error: could not compile `mellifera-graph` (bin "mellifera-graph"); 1 warning emitted
+
+--
+empty_graph rc 1
+thread 'rustc' (202) panicked at /rustc-dev/0330530c07ef3492d26ed03e1ce1791ce82f60ad/compiler/rustc_metadata/src/rmeta/decoder.rs:1513:26:
+Definition key DefKey { parent: Some(DefIndex(7756)), disambiguated_data: DisambiguatedDefPathData { data: AnonConst, disambiguator: 0 } } of type `AnonConst` did not have any attributes stored
+--
+Kani unexpectedly panicked during compilation.
+Please file an issue here: https://github.com/model-checking/kani/issues/new?labels=bug&template=bug_report.md
+--
+error: internal compiler error: Kani unexpectedly panicked at panicked at /rustc-dev/0330530c07ef3492d26ed03e1ce1791ce82f60ad/compiler/rustc_metadata/src/rmeta/decoder.rs:1513:26:
+                                Definition key DefKey { parent: Some(DefIndex(7756)), disambiguated_data: DisambiguatedDefPathData { data: AnonConst, disambiguator: 0 } } of type `AnonConst` did not have any attributes stored.
+--
+error: could not compile `mellifera-graph` (bin "mellifera-graph"); 1 warning emitted
+
+--

@@ -1,0 +1,131 @@
+{
+ "id": "04fe2b80d231",
+ "ok": true,
+ "cost_usd": 0.022213999999999998,
+ "seconds": 5.6,
+ "draft": {
+  "version": 1,
+  "plan": "Extract the most important keywords and phrases from the speech in example.mp4",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: transcribe the meeting and extract its keywords"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video-to-Text",
+    "instructions": "Call Video-to-Text on example.mp4, the user's meeting recording, to transcribe all the speech. Save the full transcript, unsummarized, to output/transcript.txt. Check that it is readable and covers the whole recording. If there are large gaps or garbled sections, or the file is missing or has no speech, report that and do not fill anything in.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/transcript.txt"
+    ],
+    "area": [
+     "output/transcript.txt"
+    ],
+    "done_when": [
+     "test -s output/transcript.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Keyword Extractor",
+    "instructions": "Call Keyword Extractor on the full text of output/transcript.txt. Save the most important keywords and phrases to output/keywords.txt, one per line, most important first if the tool ranks them. Remove duplicates and filler words, and keep only terms that are supported by the transcript. If the transcript is not in English, keep the terms in the original language and say which language it is. Give the user the list, and mention any transcription problems that could affect it, such as uncertain names or jargon.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/keywords.txt"
+    ],
+    "area": [
+     "output/keywords.txt"
+    ],
+    "done_when": [
+     "test -s output/keywords.txt"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_b503f65b6e76",
+  "plan": "Extract the most important keywords and phrases from the speech in example.mp4",
+  "critical_path": [
+   "T1",
+   "T2"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_03f763b66c88",
+    "title": "Video-to-Text",
+    "instructions": "Call Video-to-Text on example.mp4, the user's meeting recording, to transcribe all the speech. Save the full transcript, unsummarized, to output/transcript.txt. Check that it is readable and covers the whole recording. If there are large gaps or garbled sections, or the file is missing or has no speech, report that and do not fill anything in.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/transcript.txt"
+    ],
+    "area": [
+     "output/transcript.txt"
+    ],
+    "done_when": [
+     "test -s output/transcript.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_6d073f40132c",
+    "title": "Keyword Extractor",
+    "instructions": "Call Keyword Extractor on the full text of output/transcript.txt. Save the most important keywords and phrases to output/keywords.txt, one per line, most important first if the tool ranks them. Remove duplicates and filler words, and keep only terms that are supported by the transcript. If the transcript is not in English, keep the terms in the original language and say which language it is. Give the user the list, and mention any transcription problems that could affect it, such as uncertain names or jargon.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/keywords.txt"
+    ],
+    "area": [
+     "output/keywords.txt"
+    ],
+    "done_when": [
+     "test -s output/keywords.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

@@ -1,0 +1,56 @@
+Recorded 2026-12-23T15:05:34.909Z
+
+00254bd627b3 ok
+00873448e1a8 ok
+0078e7a538ab ok
+003fccc6372b ok
+0034697aa8de ok
+0066febf74cd ok
+0097395a6bfd ok
+00a4bb3e6106 ok
+00148a906e81 ok
+0071b50f48fc ok
+002fa3eb553c ok
+00678ccb4e94 ok
+00251e7d20fa ok
+0071ed6999ce ok
+009aa10c112c ok
+00b7c1ea9f63 ok
+011e624e2606 ok
+0115b3ec18c3 ok
+python3 evals/run_blind.py draft pilot-taskbench --set taskbench-multimedia    2.83s user 1.25s system 16% cpu 25.521 total
+downloaded data/graphs/psplib/j30.zip
+downloaded data/graphs/psplib/j60.zip
+downloaded data/graphs/psplib/j90.zip
+downloaded data/graphs/psplib/j120.zip
+downloaded data/graphs/wfinstances.tar.gz
+wfinstances: 368 graphs
+== taskbench
+002fa3eb553c tasks 9  want tasks 3  waves 8  want waves 3  steps f1 0.75  order f1 0.32
+003fccc6372b tasks 5  want tasks 5  waves 3  want waves 5  steps f1 0.80  order f1 0.27
+0066febf74cd tasks 4  want tasks 4  waves 3  want waves 4  steps f1 1.00  order f1 0.67
+00678ccb4e94 tasks 12  want tasks 5  waves 7  want waves 5  steps f1 0.67  order f1 0.23
+0078e7a538ab tasks 3  want tasks 2  waves 2  want waves 2  steps f1 0.80  order f1 1.00
+00873448e1a8 tasks 3  want tasks 3  waves 3  want waves 3  steps f1 1.00  order f1 1.00
+0097395a6bfd tasks 4  want tasks 4  waves 4  want waves 4  steps f1 1.00  order f1 1.00
+009aa10c112c tasks 9  want tasks 3  waves 8  want waves 3  steps f1 0.18  order f1 0.00
+00a4bb3e6106 tasks 3  want tasks 3  waves 3  want waves 3  steps f1 1.00  order f1 1.00
+00b7c1ea9f63 tasks 5  want tasks 5  waves 5  want waves 5  steps f1 1.00  order f1 1.00
+0115b3ec18c3 tasks 2  want tasks 2  waves 2  want waves 2  steps f1 1.00  order f1 1.00
+011e624e2606 tasks 3  want tasks 3  waves 3  want waves 3  steps f1 1.00  order f1 1.00
+
+12 of 12 gave a plan Mellifera accepted; cost $0.38
+average: tasks 5.17  want tasks 3.50  waves 4.25  want waves 3.50  steps f1 0.85  order f1 0.71
+== worfbench
+00148a906e81 tasks 9  want tasks 4  waves 5  want waves 2
+00251e7d20fa tasks 14  want tasks 4  waves 8  want waves 3
+00254bd627b3 tasks 1  want tasks 2  waves 1  want waves 2
+0034697aa8de tasks 1  want tasks 3  waves 1  want waves 3
+0071b50f48fc tasks 1  want tasks 2  waves 1  want waves 2
+0071ed6999ce tasks 1  want tasks 3  waves 1  want waves 3
+
+6 of 6 gave a plan Mellifera accepted; cost $0.16
+average: tasks 4.50  want tasks 3.00  waves 2.83  want waves 2.50
+972M	evals/data
+     368
+?? evals/

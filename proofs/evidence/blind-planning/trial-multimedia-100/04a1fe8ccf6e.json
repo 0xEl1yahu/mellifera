@@ -1,0 +1,188 @@
+{
+ "id": "04a1fe8ccf6e",
+ "ok": true,
+ "cost_usd": 0.025236,
+ "seconds": 7.5,
+ "draft": {
+  "version": 1,
+  "plan": "Add a scripted voiceover to example.mp4, transcribe its speech, and generate an image from the transcript",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "End to end: voiceover, transcript, image"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video Voiceover",
+    "instructions": "Call Video Voiceover once to add a voiceover to example.mp4, using the text of script.txt (the user's voiceover script) word for word. Save the resulting video as out/voiced.mp4 and leave example.mp4 unchanged. If example.mp4 or script.txt is missing, stop and report it rather than inventing content.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/voiced.mp4"
+    ],
+    "area": [
+     "out/voiced.mp4"
+    ],
+    "done_when": [
+     "test -s out/voiced.mp4",
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/voiced.mp4 | grep -q audio"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Video-to-Text",
+    "instructions": "Call Video-to-Text once on out/voiced.mp4 to transcribe its speech, and save the text to out/transcript.txt. Compare it with script.txt to confirm the voiceover is what was transcribed. Report major differences, such as missing passages or the video's original speech mixed in, and do not replace the transcript with the script.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "grep -q '[[:alnum:]]' out/transcript.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Text-to-Image",
+    "instructions": "Call Text-to-Image once, using the content of out/transcript.txt as the description, and save the image as out/image.png. If the transcript is too long for the tool, condense it into a visual description of its main subject and setting without adding new elements.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/image.png"
+    ],
+    "area": [
+     "out/image.png"
+    ],
+    "done_when": [
+     "file out/image.png | grep -q 'PNG image data'"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_d848a6fb690f",
+  "plan": "Add a scripted voiceover to example.mp4, transcribe its speech, and generate an image from the transcript",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_cacd8f9aa5bb",
+    "title": "Video Voiceover",
+    "instructions": "Call Video Voiceover once to add a voiceover to example.mp4, using the text of script.txt (the user's voiceover script) word for word. Save the resulting video as out/voiced.mp4 and leave example.mp4 unchanged. If example.mp4 or script.txt is missing, stop and report it rather than inventing content.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/voiced.mp4"
+    ],
+    "area": [
+     "out/voiced.mp4"
+    ],
+    "done_when": [
+     "test -s out/voiced.mp4",
+     "ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/voiced.mp4 | grep -q audio"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_08b8bfb6b4a5",
+    "title": "Video-to-Text",
+    "instructions": "Call Video-to-Text once on out/voiced.mp4 to transcribe its speech, and save the text to out/transcript.txt. Compare it with script.txt to confirm the voiceover is what was transcribed. Report major differences, such as missing passages or the video's original speech mixed in, and do not replace the transcript with the script.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "grep -q '[[:alnum:]]' out/transcript.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_284f81c05541",
+    "title": "Text-to-Image",
+    "instructions": "Call Text-to-Image once, using the content of out/transcript.txt as the description, and save the image as out/image.png. If the transcript is too long for the tool, condense it into a visual description of its main subject and setting without adding new elements.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/image.png"
+    ],
+    "area": [
+     "out/image.png"
+    ],
+    "done_when": [
+     "file out/image.png | grep -q 'PNG image data'"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

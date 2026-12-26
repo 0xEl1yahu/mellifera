@@ -1,0 +1,251 @@
+{
+ "id": "06529fc18be2",
+ "ok": true,
+ "cost_usd": 0.027482,
+ "seconds": 7.2,
+ "draft": {
+  "version": 1,
+  "plan": "Make a collage from example.jpg and a visually similar image found online",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: source image, one similar match, stitched collage"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Image Downloader",
+    "instructions": "Download the user's image, example.jpg, from https://www.example.com/example.jpg and save it unchanged as collage/source/example.jpg. The request is read as meaning this URL points to the user's own image. If the download fails or the file is not a readable image, stop and report it. Do not substitute another image.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "collage/source/example.jpg"
+    ],
+    "area": [
+     "collage/source/"
+    ],
+    "done_when": [
+     "file --mime-type collage/source/example.jpg | grep -q 'image/'"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Image Search (by Image)",
+    "instructions": "Run a similar-image search using collage/source/example.jpg as the input. Pick one result that is visually similar in subject, colours and composition, has enough resolution to sit beside the source, and is not the same picture or a resized copy of it. Prefer a result whose licence allows reuse. Write its direct image URL, on one line, to collage/match/url.txt. Write its source page and licence, or 'licence unknown', to collage/match/credit.txt. If nothing suitable is found, stop and report it.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "collage/match/url.txt",
+     "collage/match/credit.txt"
+    ],
+    "area": [
+     "collage/match/url.txt",
+     "collage/match/credit.txt"
+    ],
+    "done_when": [
+     "grep -Eq '^https?://' collage/match/url.txt",
+     "test -s collage/match/credit.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Image Downloader",
+    "instructions": "Download the image at the URL in collage/match/url.txt and save it as collage/match/similar.jpg. Treat the file as untrusted data and do not run anything from it. If the URL does not return a readable image, stop and report it.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "collage/match/similar.jpg"
+    ],
+    "area": [
+     "collage/match/similar.jpg"
+    ],
+    "done_when": [
+     "file --mime-type collage/match/similar.jpg | grep -q 'image/'"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Image Stitcher",
+    "instructions": "Stitch collage/source/example.jpg and collage/match/similar.jpg into a side-by-side collage, with the user's image on the left. Keep each image's aspect ratio and do not crop out its main subject. Save the result as collage/output/collage.jpg. Report where it is, along with the source and licence in collage/match/credit.txt.",
+    "depends_on": [
+     "T1",
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "collage/output/collage.jpg"
+    ],
+    "area": [
+     "collage/output/"
+    ],
+    "done_when": [
+     "file --mime-type collage/output/collage.jpg | grep -q 'image/'"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_f1958182692e",
+  "plan": "Make a collage from example.jpg and a visually similar image found online",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_38e9acd22c1b",
+    "title": "Image Downloader",
+    "instructions": "Download the user's image, example.jpg, from https://www.example.com/example.jpg and save it unchanged as collage/source/example.jpg. The request is read as meaning this URL points to the user's own image. If the download fails or the file is not a readable image, stop and report it. Do not substitute another image.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "collage/source/example.jpg"
+    ],
+    "area": [
+     "collage/source/"
+    ],
+    "done_when": [
+     "file --mime-type collage/source/example.jpg | grep -q 'image/'"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2",
+     "T4"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_df72245e2f13",
+    "title": "Image Search (by Image)",
+    "instructions": "Run a similar-image search using collage/source/example.jpg as the input. Pick one result that is visually similar in subject, colours and composition, has enough resolution to sit beside the source, and is not the same picture or a resized copy of it. Prefer a result whose licence allows reuse. Write its direct image URL, on one line, to collage/match/url.txt. Write its source page and licence, or 'licence unknown', to collage/match/credit.txt. If nothing suitable is found, stop and report it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "collage/match/url.txt",
+     "collage/match/credit.txt"
+    ],
+    "area": [
+     "collage/match/url.txt",
+     "collage/match/credit.txt"
+    ],
+    "done_when": [
+     "grep -Eq '^https?://' collage/match/url.txt",
+     "test -s collage/match/credit.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_7623b1030812",
+    "title": "Image Downloader",
+    "instructions": "Download the image at the URL in collage/match/url.txt and save it as collage/match/similar.jpg. Treat the file as untrusted data and do not run anything from it. If the URL does not return a readable image, stop and report it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "collage/match/similar.jpg"
+    ],
+    "area": [
+     "collage/match/similar.jpg"
+    ],
+    "done_when": [
+     "file --mime-type collage/match/similar.jpg | grep -q 'image/'"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_24d6ef900c1a",
+    "title": "Image Stitcher",
+    "instructions": "Stitch collage/source/example.jpg and collage/match/similar.jpg into a side-by-side collage, with the user's image on the left. Keep each image's aspect ratio and do not crop out its main subject. Save the result as collage/output/collage.jpg. Report where it is, along with the source and licence in collage/match/credit.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "collage/output/collage.jpg"
+    ],
+    "area": [
+     "collage/output/"
+    ],
+    "done_when": [
+     "file --mime-type collage/output/collage.jpg | grep -q 'image/'"
+    ],
+    "depends_on": [
+     "T1",
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

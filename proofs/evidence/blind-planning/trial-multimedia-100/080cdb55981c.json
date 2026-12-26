@@ -1,0 +1,367 @@
+{
+ "id": "080cdb55981c",
+ "ok": true,
+ "cost_usd": 0.031644000000000005,
+ "seconds": 10.2,
+ "draft": {
+  "version": 1,
+  "plan": "Denoise example.wav, turn it into a colorized waveform, make a slideshow video with example.jpg, and style a frame from it after exampleStyle.jpg",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: cleaned audio becomes a colorized waveform"
+   },
+   {
+    "id": "M2",
+    "name": "Slideshow video and styled still"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Audio Noise Reduction",
+    "instructions": "Call the Audio Noise Reduction tool once on example.wav to reduce its background noise. Save the result as out/example_denoised.wav. Do not overwrite example.wav.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/example_denoised.wav"
+    ],
+    "area": [
+     "out/example_denoised.wav"
+    ],
+    "done_when": [
+     "file out/example_denoised.wav | grep -q 'WAVE audio'",
+     "! cmp -s example.wav out/example_denoised.wav"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Audio-to-Image",
+    "instructions": "Call the Audio-to-Image tool once on out/example_denoised.wav to generate a waveform image (a waveform, not a spectrogram). Save it as out/waveform.png.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/waveform.png"
+    ],
+    "area": [
+     "out/waveform.png"
+    ],
+    "done_when": [
+     "file out/waveform.png | grep -q 'PNG image'"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Image Colorizer",
+    "instructions": "Call the Image Colorizer tool once on out/waveform.png to add color to the waveform image. Save the result as out/waveform_color.png. Look at the result and confirm that color was actually added and the waveform is still clearly visible.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/waveform_color.png"
+    ],
+    "area": [
+     "out/waveform_color.png"
+    ],
+    "done_when": [
+     "file out/waveform_color.png | grep -q 'PNG image'",
+     "! cmp -s out/waveform.png out/waveform_color.png"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Image-to-Video",
+    "instructions": "Call the Image-to-Video tool once to create a slideshow video from two input images, in this order: out/waveform_color.png, then example.jpg. Save it as out/slideshow.mp4.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/slideshow.mp4"
+    ],
+    "area": [
+     "out/slideshow.mp4"
+    ],
+    "done_when": [
+     "file out/slideshow.mp4 | grep -qE 'MP4|ISO Media'"
+    ]
+   },
+   {
+    "id": "T5",
+    "title": "Video-to-Image",
+    "instructions": "Call the Video-to-Image tool once on out/slideshow.mp4 to extract one still image. The request does not say which frame, so take a clear frame from the example.jpg segment, away from any transition, because a photo is likely to show the style better than a waveform. Save it as out/still.png and report which timestamp you chose.",
+    "depends_on": [
+     "T4"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/still.png"
+    ],
+    "area": [
+     "out/still.png"
+    ],
+    "done_when": [
+     "file out/still.png | grep -q 'PNG image'"
+    ]
+   },
+   {
+    "id": "T6",
+    "title": "Image Style Transfer",
+    "instructions": "Call the Image Style Transfer tool once with out/still.png as the content image and exampleStyle.jpg as the style image. Save the result as out/still_styled.png. Look at the result and confirm that the still's content is recognizable and the style of exampleStyle.jpg has been applied.",
+    "depends_on": [
+     "T5"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/still_styled.png"
+    ],
+    "area": [
+     "out/still_styled.png"
+    ],
+    "done_when": [
+     "file out/still_styled.png | grep -q 'PNG image'",
+     "! cmp -s out/still.png out/still_styled.png"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_b1d756cff7fb",
+  "plan": "Denoise example.wav, turn it into a colorized waveform, make a slideshow video with example.jpg, and style a frame from it after exampleStyle.jpg",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4",
+   "T5",
+   "T6"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ],
+   [
+    "T5"
+   ],
+   [
+    "T6"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_67ddd3423bfe",
+    "title": "Audio Noise Reduction",
+    "instructions": "Call the Audio Noise Reduction tool once on example.wav to reduce its background noise. Save the result as out/example_denoised.wav. Do not overwrite example.wav.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/example_denoised.wav"
+    ],
+    "area": [
+     "out/example_denoised.wav"
+    ],
+    "done_when": [
+     "file out/example_denoised.wav | grep -q 'WAVE audio'",
+     "! cmp -s example.wav out/example_denoised.wav"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4",
+     "T5",
+     "T6"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_1ad78532d18a",
+    "title": "Audio-to-Image",
+    "instructions": "Call the Audio-to-Image tool once on out/example_denoised.wav to generate a waveform image (a waveform, not a spectrogram). Save it as out/waveform.png.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/waveform.png"
+    ],
+    "area": [
+     "out/waveform.png"
+    ],
+    "done_when": [
+     "file out/waveform.png | grep -q 'PNG image'"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4",
+     "T5",
+     "T6"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_04224ac8fab8",
+    "title": "Image Colorizer",
+    "instructions": "Call the Image Colorizer tool once on out/waveform.png to add color to the waveform image. Save the result as out/waveform_color.png. Look at the result and confirm that color was actually added and the waveform is still clearly visible.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/waveform_color.png"
+    ],
+    "area": [
+     "out/waveform_color.png"
+    ],
+    "done_when": [
+     "file out/waveform_color.png | grep -q 'PNG image'",
+     "! cmp -s out/waveform.png out/waveform_color.png"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4",
+     "T5",
+     "T6"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_772bc75edd55",
+    "title": "Image-to-Video",
+    "instructions": "Call the Image-to-Video tool once to create a slideshow video from two input images, in this order: out/waveform_color.png, then example.jpg. Save it as out/slideshow.mp4.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/slideshow.mp4"
+    ],
+    "area": [
+     "out/slideshow.mp4"
+    ],
+    "done_when": [
+     "file out/slideshow.mp4 | grep -qE 'MP4|ISO Media'"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [
+     "T5"
+    ],
+    "leads_to": [
+     "T5",
+     "T6"
+    ],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   },
+   {
+    "id": "T5",
+    "fingerprint": "tk_4d630ed2b18e",
+    "title": "Video-to-Image",
+    "instructions": "Call the Video-to-Image tool once on out/slideshow.mp4 to extract one still image. The request does not say which frame, so take a clear frame from the example.jpg segment, away from any transition, because a photo is likely to show the style better than a waveform. Save it as out/still.png and report which timestamp you chose.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/still.png"
+    ],
+    "area": [
+     "out/still.png"
+    ],
+    "done_when": [
+     "file out/still.png | grep -q 'PNG image'"
+    ],
+    "depends_on": [
+     "T4"
+    ],
+    "blocks": [
+     "T6"
+    ],
+    "leads_to": [
+     "T6"
+    ],
+    "wave": 5,
+    "priority": 5,
+    "on_critical_path": true
+   },
+   {
+    "id": "T6",
+    "fingerprint": "tk_72080ab37b6a",
+    "title": "Image Style Transfer",
+    "instructions": "Call the Image Style Transfer tool once with out/still.png as the content image and exampleStyle.jpg as the style image. Save the result as out/still_styled.png. Look at the result and confirm that the still's content is recognizable and the style of exampleStyle.jpg has been applied.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/still_styled.png"
+    ],
+    "area": [
+     "out/still_styled.png"
+    ],
+    "done_when": [
+     "file out/still_styled.png | grep -q 'PNG image'",
+     "! cmp -s out/still.png out/still_styled.png"
+    ],
+    "depends_on": [
+     "T5"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 6,
+    "priority": 6,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

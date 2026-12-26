@@ -1,0 +1,819 @@
+{
+ "id": "00251e7d20fa",
+ "ok": true,
+ "cost_usd": 0.049968,
+ "seconds": 22.0,
+ "draft": {
+  "version": 1,
+  "plan": "Learn to let go of things: prove the practice on one real attachment, then build habits that sustain it",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: one thing named, sorted by control and acted on"
+   },
+   {
+    "id": "M2",
+    "name": "Release the past and perfection, and shift mindset"
+   },
+   {
+    "id": "M3",
+    "name": "Sustain the practice with habits and anchors"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Acknowledge and accept your negative emotions.\n",
+    "instructions": "Pick one specific thing you are struggling to let go of. In letting-go/01-emotions.md, write a line starting 'Holding on to:' that names it, and a line starting 'I feel:' that names the emotions without judging or arguing with them.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "letting-go/01-emotions.md"
+    ],
+    "area": [
+     "letting-go/01-emotions.md"
+    ],
+    "done_when": [
+     "grep -q '^Holding on to: .' letting-go/01-emotions.md && grep -q '^I feel: .' letting-go/01-emotions.md"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Use deep breathing exercises.",
+    "instructions": "While thinking about the thing you want to let go of, breathe in for 4 counts and out for 6, for 5 minutes. Stop if you feel dizzy. In letting-go/02-breathing.md, record 'Before:' and 'After:' tension scores from 0 to 10.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "letting-go/02-breathing.md"
+    ],
+    "area": [
+     "letting-go/02-breathing.md"
+    ],
+    "done_when": [
+     "grep -Eq '^Before: ([0-9]|10)$' letting-go/02-breathing.md && grep -Eq '^After: ([0-9]|10)$' letting-go/02-breathing.md"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Let go of things that you cannot control.\n",
+    "instructions": "Read the thing named in letting-go/01-emotions.md. In letting-go/03-control.md, list what you cannot change about it, one per line starting 'Cannot:', and what you can influence, one per line starting 'Can:'. For each 'Cannot:' item, write a sentence releasing it.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "high",
+    "creates": [
+     "letting-go/03-control.md"
+    ],
+    "area": [
+     "letting-go/03-control.md"
+    ],
+    "done_when": [
+     "grep -q '^Cannot: .' letting-go/03-control.md && grep -q '^Can: .' letting-go/03-control.md"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Focus on the things you can manage.\n",
+    "instructions": "From the 'Can:' lines in letting-go/03-control.md, choose the one that matters most. In letting-go/04-focus.md, write it on a line starting 'Focus:' and the first action on a line starting 'Action:'.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "letting-go/04-focus.md"
+    ],
+    "area": [
+     "letting-go/04-focus.md"
+    ],
+    "done_when": [
+     "grep -q '^Focus: .' letting-go/04-focus.md && grep -q '^Action: .' letting-go/04-focus.md"
+    ]
+   },
+   {
+    "id": "T5",
+    "title": "Take small steps at a time and learn from each step.\n",
+    "instructions": "Carry out the action in letting-go/04-focus.md, shrunk to something you can do in one sitting. In letting-go/05-step.md, record 'Did:' and 'Learned:'. Also note on a 'Next:' line what you will try after this.",
+    "depends_on": [
+     "T4"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "letting-go/05-step.md"
+    ],
+    "area": [
+     "letting-go/05-step.md"
+    ],
+    "done_when": [
+     "grep -q '^Did: .' letting-go/05-step.md && grep -q '^Learned: .' letting-go/05-step.md && grep -q '^Next: .' letting-go/05-step.md"
+    ]
+   },
+   {
+    "id": "T6",
+    "title": "Let go of the past.\n",
+    "instructions": "In letting-go/06-past.md, write what happened on a 'Happened:' line, what it taught you on a 'Lesson:' line, and what you are choosing to stop replaying on a 'Releasing:' line. Use the thing named in letting-go/01-emotions.md. If it involves trauma or overwhelming distress, do this with a mental health professional.",
+    "depends_on": [
+     "T5"
+    ],
+    "milestone": "M2",
+    "effort": "M",
+    "intelligence": "high",
+    "creates": [
+     "letting-go/06-past.md"
+    ],
+    "area": [
+     "letting-go/06-past.md"
+    ],
+    "done_when": [
+     "grep -q '^Happened: .' letting-go/06-past.md && grep -q '^Lesson: .' letting-go/06-past.md && grep -q '^Releasing: .' letting-go/06-past.md"
+    ]
+   },
+   {
+    "id": "T7",
+    "title": "Let go of perfection.\n",
+    "instructions": "Name one place where a demand for perfection keeps you holding on. In letting-go/07-perfection.md, write it on a 'Demand:' line and a realistic standard on a 'Good enough:' line.",
+    "depends_on": [
+     "T5"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "letting-go/07-perfection.md"
+    ],
+    "area": [
+     "letting-go/07-perfection.md"
+    ],
+    "done_when": [
+     "grep -q '^Demand: .' letting-go/07-perfection.md && grep -q '^Good enough: .' letting-go/07-perfection.md"
+    ]
+   },
+   {
+    "id": "T8",
+    "title": "Change your mindset from one of want and need to one of openness and possibility.\n",
+    "instructions": "In letting-go/08-mindset.md, write at least three 'I need' or 'I want' thoughts about the situation on lines starting 'Old:', each followed by a line starting 'Open:' that restates it as a possibility.",
+    "depends_on": [
+     "T5"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "high",
+    "creates": [
+     "letting-go/08-mindset.md"
+    ],
+    "area": [
+     "letting-go/08-mindset.md"
+    ],
+    "done_when": [
+     "test \"$(grep -c '^Old: .' letting-go/08-mindset.md)\" -ge 3 && test \"$(grep -c '^Open: .' letting-go/08-mindset.md)\" -ge 3"
+    ]
+   },
+   {
+    "id": "T9",
+    "title": "Realize that giving up on something in our lives can be a way of shutting one door and opening numerous others.\n",
+    "instructions": "In letting-go/09-doors.md, write what you are closing on a 'Closing:' line and at least three things this makes room for, each on a line starting 'Opening:'.",
+    "depends_on": [
+     "T6",
+     "T8"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "letting-go/09-doors.md"
+    ],
+    "area": [
+     "letting-go/09-doors.md"
+    ],
+    "done_when": [
+     "grep -q '^Closing: .' letting-go/09-doors.md && test \"$(grep -c '^Opening: .' letting-go/09-doors.md)\" -ge 3"
+    ]
+   },
+   {
+    "id": "T10",
+    "title": "Learn how to meditate.",
+    "instructions": "Learn a basic breath-focused meditation and practise it on at least five separate days, building on the breathing exercise. In letting-go/10-meditation.md, add one line per session starting 'Session:' with the date and what you noticed. Record only sessions you actually did.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M3",
+    "effort": "M",
+    "intelligence": "standard",
+    "creates": [
+     "letting-go/10-meditation.md"
+    ],
+    "area": [
+     "letting-go/10-meditation.md"
+    ],
+    "done_when": [
+     "test \"$(grep '^Session: .' letting-go/10-meditation.md | awk '{print $2}' | sort -u | wc -l)\" -ge 5"
+    ]
+   },
+   {
+    "id": "T11",
+    "title": "Find an outlet to release stress.",
+    "instructions": "Choose an outlet such as walking, exercise, art, music or talking with a friend, and try it once. In letting-go/11-outlet.md, record 'Outlet:' and 'Effect:'.",
+    "depends_on": [
+     "T5"
+    ],
+    "milestone": "M3",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "letting-go/11-outlet.md"
+    ],
+    "area": [
+     "letting-go/11-outlet.md"
+    ],
+    "done_when": [
+     "grep -q '^Outlet: .' letting-go/11-outlet.md && grep -q '^Effect: .' letting-go/11-outlet.md"
+    ]
+   },
+   {
+    "id": "T12",
+    "title": "Do something positive.",
+    "instructions": "Do one positive thing for yourself or someone else, ideally one of the openings in letting-go/09-doors.md. In letting-go/12-positive.md, record 'Did:' and 'Felt:'.",
+    "depends_on": [
+     "T9"
+    ],
+    "milestone": "M3",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "letting-go/12-positive.md"
+    ],
+    "area": [
+     "letting-go/12-positive.md"
+    ],
+    "done_when": [
+     "grep -q '^Did: .' letting-go/12-positive.md && grep -q '^Felt: .' letting-go/12-positive.md"
+    ]
+   },
+   {
+    "id": "T13",
+    "title": "Develop Will-power.\n",
+    "instructions": "Plan for the moments when you are pulled back into holding on. In letting-go/13-willpower.md, write at least two lines starting 'If-then:' that pair a trigger with a response, using breathing, your outlet or a focus action.",
+    "depends_on": [
+     "T10",
+     "T11"
+    ],
+    "milestone": "M3",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "letting-go/13-willpower.md"
+    ],
+    "area": [
+     "letting-go/13-willpower.md"
+    ],
+    "done_when": [
+     "test \"$(grep -c '^If-then: .' letting-go/13-willpower.md)\" -ge 2"
+    ]
+   },
+   {
+    "id": "T14",
+    "title": "Anchor the things into your life.\n",
+    "instructions": "Turn what helped into routine. In letting-go/14-anchors.md, write at least three lines starting 'Anchor:' that attach a practice to an existing daily or weekly cue, and a 'Review:' line with the date you will check how it is going. Draw on the meditation, outlet, if-then and positive-action notes in letting-go/.",
+    "depends_on": [
+     "T7",
+     "T12",
+     "T13"
+    ],
+    "milestone": "M3",
+    "effort": "M",
+    "intelligence": "standard",
+    "creates": [
+     "letting-go/14-anchors.md"
+    ],
+    "area": [
+     "letting-go/14-anchors.md"
+    ],
+    "done_when": [
+     "test \"$(grep -c '^Anchor: .' letting-go/14-anchors.md)\" -ge 3 && grep -q '^Review: .' letting-go/14-anchors.md"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_369b43bde90e",
+  "plan": "Learn to let go of things: prove the practice on one real attachment, then build habits that sustain it",
+  "critical_path": [
+   "T1",
+   "T3",
+   "T4",
+   "T5",
+   "T6",
+   "T9",
+   "T12",
+   "T14"
+  ],
+  "waves": [
+   [
+    "T1",
+    "T2"
+   ],
+   [
+    "T3",
+    "T10"
+   ],
+   [
+    "T4"
+   ],
+   [
+    "T5"
+   ],
+   [
+    "T6",
+    "T8",
+    "T7",
+    "T11"
+   ],
+   [
+    "T9",
+    "T13"
+   ],
+   [
+    "T12"
+   ],
+   [
+    "T14"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_c3227d7c41c0",
+    "title": "Acknowledge and accept your negative emotions.\n",
+    "instructions": "Pick one specific thing you are struggling to let go of. In letting-go/01-emotions.md, write a line starting 'Holding on to:' that names it, and a line starting 'I feel:' that names the emotions without judging or arguing with them.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "letting-go/01-emotions.md"
+    ],
+    "area": [
+     "letting-go/01-emotions.md"
+    ],
+    "done_when": [
+     "grep -q '^Holding on to: .' letting-go/01-emotions.md && grep -q '^I feel: .' letting-go/01-emotions.md"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4",
+     "T5",
+     "T6",
+     "T7",
+     "T8",
+     "T9",
+     "T11",
+     "T12",
+     "T13",
+     "T14"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_1a018cd66da3",
+    "title": "Use deep breathing exercises.",
+    "instructions": "While thinking about the thing you want to let go of, breathe in for 4 counts and out for 6, for 5 minutes. Stop if you feel dizzy. In letting-go/02-breathing.md, record 'Before:' and 'After:' tension scores from 0 to 10.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "letting-go/02-breathing.md"
+    ],
+    "area": [
+     "letting-go/02-breathing.md"
+    ],
+    "done_when": [
+     "grep -Eq '^Before: ([0-9]|10)$' letting-go/02-breathing.md && grep -Eq '^After: ([0-9]|10)$' letting-go/02-breathing.md"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T10"
+    ],
+    "leads_to": [
+     "T10",
+     "T13",
+     "T14"
+    ],
+    "wave": 1,
+    "priority": 5,
+    "on_critical_path": false
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_4eed1133b640",
+    "title": "Let go of things that you cannot control.\n",
+    "instructions": "Read the thing named in letting-go/01-emotions.md. In letting-go/03-control.md, list what you cannot change about it, one per line starting 'Cannot:', and what you can influence, one per line starting 'Can:'. For each 'Cannot:' item, write a sentence releasing it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "high",
+    "creates": [
+     "letting-go/03-control.md"
+    ],
+    "area": [
+     "letting-go/03-control.md"
+    ],
+    "done_when": [
+     "grep -q '^Cannot: .' letting-go/03-control.md && grep -q '^Can: .' letting-go/03-control.md"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4",
+     "T5",
+     "T6",
+     "T7",
+     "T8",
+     "T9",
+     "T11",
+     "T12",
+     "T13",
+     "T14"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_65abeeefafdd",
+    "title": "Focus on the things you can manage.\n",
+    "instructions": "From the 'Can:' lines in letting-go/03-control.md, choose the one that matters most. In letting-go/04-focus.md, write it on a line starting 'Focus:' and the first action on a line starting 'Action:'.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "letting-go/04-focus.md"
+    ],
+    "area": [
+     "letting-go/04-focus.md"
+    ],
+    "done_when": [
+     "grep -q '^Focus: .' letting-go/04-focus.md && grep -q '^Action: .' letting-go/04-focus.md"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [
+     "T5"
+    ],
+    "leads_to": [
+     "T5",
+     "T6",
+     "T7",
+     "T8",
+     "T9",
+     "T11",
+     "T12",
+     "T13",
+     "T14"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T5",
+    "fingerprint": "tk_ba03eae32a8b",
+    "title": "Take small steps at a time and learn from each step.\n",
+    "instructions": "Carry out the action in letting-go/04-focus.md, shrunk to something you can do in one sitting. In letting-go/05-step.md, record 'Did:' and 'Learned:'. Also note on a 'Next:' line what you will try after this.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "letting-go/05-step.md"
+    ],
+    "area": [
+     "letting-go/05-step.md"
+    ],
+    "done_when": [
+     "grep -q '^Did: .' letting-go/05-step.md && grep -q '^Learned: .' letting-go/05-step.md && grep -q '^Next: .' letting-go/05-step.md"
+    ],
+    "depends_on": [
+     "T4"
+    ],
+    "blocks": [
+     "T6",
+     "T7",
+     "T8",
+     "T11"
+    ],
+    "leads_to": [
+     "T6",
+     "T7",
+     "T8",
+     "T9",
+     "T11",
+     "T12",
+     "T13",
+     "T14"
+    ],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   },
+   {
+    "id": "T6",
+    "fingerprint": "tk_f8ac63c5a175",
+    "title": "Let go of the past.\n",
+    "instructions": "In letting-go/06-past.md, write what happened on a 'Happened:' line, what it taught you on a 'Lesson:' line, and what you are choosing to stop replaying on a 'Releasing:' line. Use the thing named in letting-go/01-emotions.md. If it involves trauma or overwhelming distress, do this with a mental health professional.",
+    "milestone": "M2",
+    "effort": "M",
+    "intelligence": "high",
+    "creates": [
+     "letting-go/06-past.md"
+    ],
+    "area": [
+     "letting-go/06-past.md"
+    ],
+    "done_when": [
+     "grep -q '^Happened: .' letting-go/06-past.md && grep -q '^Lesson: .' letting-go/06-past.md && grep -q '^Releasing: .' letting-go/06-past.md"
+    ],
+    "depends_on": [
+     "T5"
+    ],
+    "blocks": [
+     "T9"
+    ],
+    "leads_to": [
+     "T9",
+     "T12",
+     "T14"
+    ],
+    "wave": 5,
+    "priority": 6,
+    "on_critical_path": true
+   },
+   {
+    "id": "T7",
+    "fingerprint": "tk_570869d0e830",
+    "title": "Let go of perfection.\n",
+    "instructions": "Name one place where a demand for perfection keeps you holding on. In letting-go/07-perfection.md, write it on a 'Demand:' line and a realistic standard on a 'Good enough:' line.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "letting-go/07-perfection.md"
+    ],
+    "area": [
+     "letting-go/07-perfection.md"
+    ],
+    "done_when": [
+     "grep -q '^Demand: .' letting-go/07-perfection.md && grep -q '^Good enough: .' letting-go/07-perfection.md"
+    ],
+    "depends_on": [
+     "T5"
+    ],
+    "blocks": [
+     "T14"
+    ],
+    "leads_to": [
+     "T14"
+    ],
+    "wave": 5,
+    "priority": 9,
+    "on_critical_path": false
+   },
+   {
+    "id": "T8",
+    "fingerprint": "tk_6eaa02f30343",
+    "title": "Change your mindset from one of want and need to one of openness and possibility.\n",
+    "instructions": "In letting-go/08-mindset.md, write at least three 'I need' or 'I want' thoughts about the situation on lines starting 'Old:', each followed by a line starting 'Open:' that restates it as a possibility.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "high",
+    "creates": [
+     "letting-go/08-mindset.md"
+    ],
+    "area": [
+     "letting-go/08-mindset.md"
+    ],
+    "done_when": [
+     "test \"$(grep -c '^Old: .' letting-go/08-mindset.md)\" -ge 3 && test \"$(grep -c '^Open: .' letting-go/08-mindset.md)\" -ge 3"
+    ],
+    "depends_on": [
+     "T5"
+    ],
+    "blocks": [
+     "T9"
+    ],
+    "leads_to": [
+     "T9",
+     "T12",
+     "T14"
+    ],
+    "wave": 5,
+    "priority": 7,
+    "on_critical_path": false
+   },
+   {
+    "id": "T9",
+    "fingerprint": "tk_47f34d216cba",
+    "title": "Realize that giving up on something in our lives can be a way of shutting one door and opening numerous others.\n",
+    "instructions": "In letting-go/09-doors.md, write what you are closing on a 'Closing:' line and at least three things this makes room for, each on a line starting 'Opening:'.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "letting-go/09-doors.md"
+    ],
+    "area": [
+     "letting-go/09-doors.md"
+    ],
+    "done_when": [
+     "grep -q '^Closing: .' letting-go/09-doors.md && test \"$(grep -c '^Opening: .' letting-go/09-doors.md)\" -ge 3"
+    ],
+    "depends_on": [
+     "T6",
+     "T8"
+    ],
+    "blocks": [
+     "T12"
+    ],
+    "leads_to": [
+     "T12",
+     "T14"
+    ],
+    "wave": 6,
+    "priority": 8,
+    "on_critical_path": true
+   },
+   {
+    "id": "T10",
+    "fingerprint": "tk_440a972a8481",
+    "title": "Learn how to meditate.",
+    "instructions": "Learn a basic breath-focused meditation and practise it on at least five separate days, building on the breathing exercise. In letting-go/10-meditation.md, add one line per session starting 'Session:' with the date and what you noticed. Record only sessions you actually did.",
+    "milestone": "M3",
+    "effort": "M",
+    "intelligence": "standard",
+    "creates": [
+     "letting-go/10-meditation.md"
+    ],
+    "area": [
+     "letting-go/10-meditation.md"
+    ],
+    "done_when": [
+     "test \"$(grep '^Session: .' letting-go/10-meditation.md | awk '{print $2}' | sort -u | wc -l)\" -ge 5"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T13"
+    ],
+    "leads_to": [
+     "T13",
+     "T14"
+    ],
+    "wave": 2,
+    "priority": 10,
+    "on_critical_path": false
+   },
+   {
+    "id": "T11",
+    "fingerprint": "tk_51bc78732da9",
+    "title": "Find an outlet to release stress.",
+    "instructions": "Choose an outlet such as walking, exercise, art, music or talking with a friend, and try it once. In letting-go/11-outlet.md, record 'Outlet:' and 'Effect:'.",
+    "milestone": "M3",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "letting-go/11-outlet.md"
+    ],
+    "area": [
+     "letting-go/11-outlet.md"
+    ],
+    "done_when": [
+     "grep -q '^Outlet: .' letting-go/11-outlet.md && grep -q '^Effect: .' letting-go/11-outlet.md"
+    ],
+    "depends_on": [
+     "T5"
+    ],
+    "blocks": [
+     "T13"
+    ],
+    "leads_to": [
+     "T13",
+     "T14"
+    ],
+    "wave": 5,
+    "priority": 11,
+    "on_critical_path": false
+   },
+   {
+    "id": "T12",
+    "fingerprint": "tk_58d4f61df041",
+    "title": "Do something positive.",
+    "instructions": "Do one positive thing for yourself or someone else, ideally one of the openings in letting-go/09-doors.md. In letting-go/12-positive.md, record 'Did:' and 'Felt:'.",
+    "milestone": "M3",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "letting-go/12-positive.md"
+    ],
+    "area": [
+     "letting-go/12-positive.md"
+    ],
+    "done_when": [
+     "grep -q '^Did: .' letting-go/12-positive.md && grep -q '^Felt: .' letting-go/12-positive.md"
+    ],
+    "depends_on": [
+     "T9"
+    ],
+    "blocks": [
+     "T14"
+    ],
+    "leads_to": [
+     "T14"
+    ],
+    "wave": 7,
+    "priority": 12,
+    "on_critical_path": true
+   },
+   {
+    "id": "T13",
+    "fingerprint": "tk_3f6c42fdd71f",
+    "title": "Develop Will-power.\n",
+    "instructions": "Plan for the moments when you are pulled back into holding on. In letting-go/13-willpower.md, write at least two lines starting 'If-then:' that pair a trigger with a response, using breathing, your outlet or a focus action.",
+    "milestone": "M3",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "letting-go/13-willpower.md"
+    ],
+    "area": [
+     "letting-go/13-willpower.md"
+    ],
+    "done_when": [
+     "test \"$(grep -c '^If-then: .' letting-go/13-willpower.md)\" -ge 2"
+    ],
+    "depends_on": [
+     "T10",
+     "T11"
+    ],
+    "blocks": [
+     "T14"
+    ],
+    "leads_to": [
+     "T14"
+    ],
+    "wave": 6,
+    "priority": 13,
+    "on_critical_path": false
+   },
+   {
+    "id": "T14",
+    "fingerprint": "tk_2c4d63b0d6b1",
+    "title": "Anchor the things into your life.\n",
+    "instructions": "Turn what helped into routine. In letting-go/14-anchors.md, write at least three lines starting 'Anchor:' that attach a practice to an existing daily or weekly cue, and a 'Review:' line with the date you will check how it is going. Draw on the meditation, outlet, if-then and positive-action notes in letting-go/.",
+    "milestone": "M3",
+    "effort": "M",
+    "intelligence": "standard",
+    "creates": [
+     "letting-go/14-anchors.md"
+    ],
+    "area": [
+     "letting-go/14-anchors.md"
+    ],
+    "done_when": [
+     "test \"$(grep -c '^Anchor: .' letting-go/14-anchors.md)\" -ge 3 && grep -q '^Review: .' letting-go/14-anchors.md"
+    ],
+    "depends_on": [
+     "T7",
+     "T12",
+     "T13"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 8,
+    "priority": 14,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

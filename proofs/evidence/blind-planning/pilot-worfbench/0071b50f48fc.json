@@ -1,0 +1,81 @@
+{
+ "id": "0071b50f48fc",
+ "ok": true,
+ "cost_usd": 0.021404,
+ "seconds": 7.3,
+ "draft": {
+  "version": 1,
+  "plan": "List the cost of each treatment with its treatment type description",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Query written and proven on sample data"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Treatment cost and type description query",
+    "instructions": "Write one SQL query in queries/treatment_costs.sql that lists the cost of each treatment with its treatment type description.\n\nTables:\n- Treatments(treatment_id, dog_id, professional_id, treatment_type_code, date_of_treatment, cost_of_treatment)\n- Treatment_Types(treatment_type_code, treatment_type_description)\n\nInner join the two tables on treatment_type_code. Select exactly cost_of_treatment, then treatment_type_description. Return one row per treatment, so do not use DISTINCT, GROUP BY or any aggregate. No particular order is required. Charges is a separate table and is not needed. Keep the file to that single statement, in SQL that SQLite can run.\n\nAdd tests/test_treatment_costs.py with exactly one unittest test method. It should use only the Python standard library, create the two tables in an in-memory SQLite database, and run the query read from the .sql file (resolve its path relative to the test file). Sample data must include two treatments with the same type and the same cost, so that both rows must appear, and a treatment type with no treatments, which must not appear. Assert the two column names in order, and compare the rows without depending on their order.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "queries/treatment_costs.sql",
+     "tests/test_treatment_costs.py"
+    ],
+    "area": [
+     "queries/treatment_costs.sql",
+     "tests/test_treatment_costs.py"
+    ],
+    "done_when": [
+     "out=$(python3 -m unittest discover -s tests -p 'test_treatment_costs.py' -v 2>&1) && echo \"$out\" | grep -q '^Ran 1 test'"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_51f89fab44d4",
+  "plan": "List the cost of each treatment with its treatment type description",
+  "critical_path": [
+   "T1"
+  ],
+  "waves": [
+   [
+    "T1"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_2dd32f275b71",
+    "title": "Treatment cost and type description query",
+    "instructions": "Write one SQL query in queries/treatment_costs.sql that lists the cost of each treatment with its treatment type description.\n\nTables:\n- Treatments(treatment_id, dog_id, professional_id, treatment_type_code, date_of_treatment, cost_of_treatment)\n- Treatment_Types(treatment_type_code, treatment_type_description)\n\nInner join the two tables on treatment_type_code. Select exactly cost_of_treatment, then treatment_type_description. Return one row per treatment, so do not use DISTINCT, GROUP BY or any aggregate. No particular order is required. Charges is a separate table and is not needed. Keep the file to that single statement, in SQL that SQLite can run.\n\nAdd tests/test_treatment_costs.py with exactly one unittest test method. It should use only the Python standard library, create the two tables in an in-memory SQLite database, and run the query read from the .sql file (resolve its path relative to the test file). Sample data must include two treatments with the same type and the same cost, so that both rows must appear, and a treatment type with no treatments, which must not appear. Assert the two column names in order, and compare the rows without depending on their order.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "queries/treatment_costs.sql",
+     "tests/test_treatment_costs.py"
+    ],
+    "area": [
+     "queries/treatment_costs.sql",
+     "tests/test_treatment_costs.py"
+    ],
+    "done_when": [
+     "out=$(python3 -m unittest discover -s tests -p 'test_treatment_costs.py' -v 2>&1) && echo \"$out\" | grep -q '^Ran 1 test'"
+    ],
+    "depends_on": [],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

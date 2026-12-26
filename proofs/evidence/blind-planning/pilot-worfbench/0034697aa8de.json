@@ -1,0 +1,81 @@
+{
+ "id": "0034697aa8de",
+ "ok": true,
+ "cost_usd": 0.019792,
+ "seconds": 6.8,
+ "draft": {
+  "version": 1,
+  "plan": "Write and verify a SQL query listing the cities with a population between 160000 and 900000",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Query written and proven on sample data"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Query cities by population range",
+    "instructions": "Answer the question: \"What are the cities whose population is between 160000 and 900000?\"\n\nWrite a single SQLite SELECT statement in queries/cities_by_population.sql. It reads the table city (columns ID, Name, CountryCode, District, Population) and returns only the Name column. Filter on city.Population, not country.Population. Both bounds, 160000 and 900000, are inclusive. No join is needed. Keep one row per matching city, so do not use DISTINCT: different cities can share a name.\n\nAlso write tests/test_cities_by_population.py using only the Python standard library (unittest and sqlite3), ending with unittest.main(). It must have a test method named test_population_range that creates an in-memory city table with the columns above, reads the SQL file using a path resolved from the test file's location, runs it, and compares the sorted result with the expected names. Sample rows must cover populations of 159999, 160000, a mid-range value, 900000 and 900001, plus two matching cities with the same name.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "queries/cities_by_population.sql",
+     "tests/test_cities_by_population.py"
+    ],
+    "area": [
+     "queries/cities_by_population.sql",
+     "tests/test_cities_by_population.py"
+    ],
+    "done_when": [
+     "python3 -I tests/test_cities_by_population.py -v 2>&1 | grep -Eq '^test_population_range .*\\.\\.\\. ok$'"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_6484d0761044",
+  "plan": "Write and verify a SQL query listing the cities with a population between 160000 and 900000",
+  "critical_path": [
+   "T1"
+  ],
+  "waves": [
+   [
+    "T1"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_afc09991505f",
+    "title": "Query cities by population range",
+    "instructions": "Answer the question: \"What are the cities whose population is between 160000 and 900000?\"\n\nWrite a single SQLite SELECT statement in queries/cities_by_population.sql. It reads the table city (columns ID, Name, CountryCode, District, Population) and returns only the Name column. Filter on city.Population, not country.Population. Both bounds, 160000 and 900000, are inclusive. No join is needed. Keep one row per matching city, so do not use DISTINCT: different cities can share a name.\n\nAlso write tests/test_cities_by_population.py using only the Python standard library (unittest and sqlite3), ending with unittest.main(). It must have a test method named test_population_range that creates an in-memory city table with the columns above, reads the SQL file using a path resolved from the test file's location, runs it, and compares the sorted result with the expected names. Sample rows must cover populations of 159999, 160000, a mid-range value, 900000 and 900001, plus two matching cities with the same name.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "queries/cities_by_population.sql",
+     "tests/test_cities_by_population.py"
+    ],
+    "area": [
+     "queries/cities_by_population.sql",
+     "tests/test_cities_by_population.py"
+    ],
+    "done_when": [
+     "python3 -I tests/test_cities_by_population.py -v 2>&1 | grep -Eq '^test_population_range .*\\.\\.\\. ok$'"
+    ],
+    "depends_on": [],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

@@ -1,0 +1,210 @@
+{
+ "id": "0775c7837e54",
+ "ok": true,
+ "cost_usd": 0.030427999999999997,
+ "seconds": 9.5,
+ "draft": {
+  "version": 1,
+  "plan": "Generate one blog image for each main topic in the article \"The best gadgets of 2021 to upgrade your work-from-home setup\"",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: the laptop image, which shows the shared visual style"
+   },
+   {
+    "id": "M2",
+    "name": "Images for the remaining named topics"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Text-to-Image",
+    "instructions": "Call Text-to-Image once and save the result as a PNG at images/laptops.png. Prompt: \"A modern slim laptop, open on a tidy wooden desk in a bright home office. Photorealistic editorial product photography, soft natural window light, neutral warm colour palette, shallow depth of field, landscape 16:9, no text, no logos, no watermarks.\"",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "images/laptops.png"
+    ],
+    "area": [
+     "images/laptops.png"
+    ],
+    "done_when": [
+     "file images/laptops.png | grep -q 'PNG image data'"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Text-to-Image",
+    "instructions": "Call Text-to-Image once and save the result as a PNG at images/noise-cancelling-headphones.png. Prompt: \"Over-ear noise-cancelling headphones resting on a tidy wooden desk in a bright home office. Photorealistic editorial product photography, soft natural window light, neutral warm colour palette, shallow depth of field, landscape 16:9, no text, no logos, no watermarks.\"",
+    "depends_on": [],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "images/noise-cancelling-headphones.png"
+    ],
+    "area": [
+     "images/noise-cancelling-headphones.png"
+    ],
+    "done_when": [
+     "file images/noise-cancelling-headphones.png | grep -q 'PNG image data'"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Text-to-Image",
+    "instructions": "Call Text-to-Image once and save the result as a PNG at images/ergonomic-chair.png. Prompt: \"An ergonomic office chair with lumbar support and adjustable armrests beside a tidy wooden desk in a bright home office. Photorealistic editorial product photography, soft natural window light, neutral warm colour palette, shallow depth of field, landscape 16:9, no text, no logos, no watermarks.\"",
+    "depends_on": [],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "images/ergonomic-chair.png"
+    ],
+    "area": [
+     "images/ergonomic-chair.png"
+    ],
+    "done_when": [
+     "file images/ergonomic-chair.png | grep -q 'PNG image data'"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Text-to-Image",
+    "instructions": "Call Text-to-Image once and save the result as a PNG at images/fast-internet.png. Prompt: \"A modern Wi-Fi router on a tidy wooden desk in a bright home office, with subtle light trails suggesting a fast internet connection. Photorealistic editorial product photography, soft natural window light, neutral warm colour palette, shallow depth of field, landscape 16:9, no text, no logos, no watermarks.\"",
+    "depends_on": [],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "images/fast-internet.png"
+    ],
+    "area": [
+     "images/fast-internet.png"
+    ],
+    "done_when": [
+     "file images/fast-internet.png | grep -q 'PNG image data'"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_bf7f7507772a",
+  "plan": "Generate one blog image for each main topic in the article \"The best gadgets of 2021 to upgrade your work-from-home setup\"",
+  "critical_path": [
+   "T1"
+  ],
+  "waves": [
+   [
+    "T1",
+    "T2",
+    "T3",
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_3e450c74e3ec",
+    "title": "Text-to-Image",
+    "instructions": "Call Text-to-Image once and save the result as a PNG at images/laptops.png. Prompt: \"A modern slim laptop, open on a tidy wooden desk in a bright home office. Photorealistic editorial product photography, soft natural window light, neutral warm colour palette, shallow depth of field, landscape 16:9, no text, no logos, no watermarks.\"",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "images/laptops.png"
+    ],
+    "area": [
+     "images/laptops.png"
+    ],
+    "done_when": [
+     "file images/laptops.png | grep -q 'PNG image data'"
+    ],
+    "depends_on": [],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_acdc70b846fc",
+    "title": "Text-to-Image",
+    "instructions": "Call Text-to-Image once and save the result as a PNG at images/noise-cancelling-headphones.png. Prompt: \"Over-ear noise-cancelling headphones resting on a tidy wooden desk in a bright home office. Photorealistic editorial product photography, soft natural window light, neutral warm colour palette, shallow depth of field, landscape 16:9, no text, no logos, no watermarks.\"",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "images/noise-cancelling-headphones.png"
+    ],
+    "area": [
+     "images/noise-cancelling-headphones.png"
+    ],
+    "done_when": [
+     "file images/noise-cancelling-headphones.png | grep -q 'PNG image data'"
+    ],
+    "depends_on": [],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 1,
+    "priority": 2,
+    "on_critical_path": false
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_0c5b42655ec6",
+    "title": "Text-to-Image",
+    "instructions": "Call Text-to-Image once and save the result as a PNG at images/ergonomic-chair.png. Prompt: \"An ergonomic office chair with lumbar support and adjustable armrests beside a tidy wooden desk in a bright home office. Photorealistic editorial product photography, soft natural window light, neutral warm colour palette, shallow depth of field, landscape 16:9, no text, no logos, no watermarks.\"",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "images/ergonomic-chair.png"
+    ],
+    "area": [
+     "images/ergonomic-chair.png"
+    ],
+    "done_when": [
+     "file images/ergonomic-chair.png | grep -q 'PNG image data'"
+    ],
+    "depends_on": [],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 1,
+    "priority": 3,
+    "on_critical_path": false
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_2ab862c1bc97",
+    "title": "Text-to-Image",
+    "instructions": "Call Text-to-Image once and save the result as a PNG at images/fast-internet.png. Prompt: \"A modern Wi-Fi router on a tidy wooden desk in a bright home office, with subtle light trails suggesting a fast internet connection. Photorealistic editorial product photography, soft natural window light, neutral warm colour palette, shallow depth of field, landscape 16:9, no text, no logos, no watermarks.\"",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "images/fast-internet.png"
+    ],
+    "area": [
+     "images/fast-internet.png"
+    ],
+    "done_when": [
+     "file images/fast-internet.png | grep -q 'PNG image data'"
+    ],
+    "depends_on": [],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 1,
+    "priority": 4,
+    "on_critical_path": false
+   }
+  ]
+ }
+}

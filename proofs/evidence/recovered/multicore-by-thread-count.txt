@@ -1,0 +1,83 @@
+Recorded 2026-12-23T21:08:54.638Z
+
+===== COMMAND =====
+cd /private/tmp/claude-501/s/026003281187/scratchpad; caffeinate -ims python3 bendpar/t.py share6; cat > bendpar/neg.py <<'E'
+import subprocess,time,json,random
+B='/private/tmp/claude-501/s/026003281187/scratchpad'; T='/Users/elibelilty/Projects/go-harnesstool/.worktrees/results/trial'
+L=lambda f,cmd: subprocess.run(cmd,stdin=open(f),capture_output=True,cwd='/',timeout=60).stdout.decode().strip()
+for n,k in(('random 5000',11),('real 9805',17),('clash 1200',14)):
+    f=f'{B}/checkperf/{k}.txt'; w=[]
+    for _ in range(9):
+        a=time.time(); o=L(f,[T+'/bin/lean']); w.append(time.time()-a)
+    print('lean, no sandbox',n,round(sorted(w)[4]*1000,1),'ms',o)
+rows=[json.loads(l) for l in open(T+'/negatives.jsonl')]; print('negative keys',list(rows[0])[:12])
+E
+python3 bendpar/neg.py; sed -n '/^def negative/,/^def malformed/p' /Users/elibelilty/Projects/go-harnesstool/.worktrees/results/trial/trial.py | head -60
+
+===== OUTPUT =====
+random 5000 0 5000 7533 2500 28 6 638 8 821 8 1424 8
+real 9805 0 9805 24027 0 8 0 738 0 739 0 740 0 741
+clash 1200 0 1200 0 719400 1200 0 1 0 2 0 3 0 4 0 5
+random 5000  share6 threads  1 wall     682 cpu     680 {(0, 'valid', '')}
+random 5000  share6 threads  2 wall     354 cpu     695 {(0, 'valid', '')}
+random 5000  share6 threads  4 wall     191 cpu     723 {(0, 'valid', '')}
+random 5000  share6 threads  6 wall     139 cpu     730 {(0, 'valid', '')}
+random 5000  share6 threads  8 wall     113 cpu     747 {(0, 'valid', '')}
+random 5000  share6 threads 12 wall      88 cpu     766 {(0, 'valid', '')}
+random 5000  share6 threads 18 wall      70 cpu     785 {(0, 'valid', '')}
+real 9805    share6 threads  1 wall    2865 cpu    2861 {(0, 'valid', '')}
+real 9805    share6 threads  2 wall    1470 cpu    2928 {(0, 'valid', '')}
+real 9805    share6 threads  4 wall     766 cpu    3019 {(0, 'valid', '')}
+real 9805    share6 threads  6 wall     537 cpu    3055 {(0, 'valid', '')}
+real 9805    share6 threads  8 wall     402 cpu    3099 {(0, 'valid', '')}
+real 9805    share6 threads 12 wall     304 cpu    3152 {(0, 'valid', '')}
+real 9805    share6 threads 18 wall     216 cpu    3210 {(0, 'valid', '')}
+clash 1200   share6 threads  1 wall    7260 cpu    7248 {(0, 'valid', '')}
+clash 1200   share6 threads  2 wall    3811 cpu    7511 {(0, 'valid', '')}
+clash 1200   share6 threads  4 wall    2083 cpu    7899 {(0, 'valid', '')}
+clash 1200   share6 threads  6 wall    1468 cpu    7982 {(0, 'valid', '')}
+clash 1200   share6 threads  8 wall    1182 cpu    8307 {(0, 'valid', '')}
+clash 1200   share6 threads 12 wall    1083 cpu   10595 {(0, 'valid', '')}
+clash 1200   share6 threads 18 wall     998 cpu   13602 {(0, 'valid', '')}
+lean, no sandbox random 5000 4.4 ms valid
+lean, no sandbox real 9805 5.7 ms valid
+lean, no sandbox clash 1200 64.5 ms valid
+negative keys ['id', 'kind', 'labels', 'base', 'loop', 'rec', 'W']
+def negatives():
+    x=random.Random('trial-negatives-23-dec-2026'); base=[r for r in load() if r['expect']!='stuck' and 2<=r['n']<=1200]; src=c.defaultdict(list)
+    for r in base: src[r['sources'][0].split('/')[0]].append(r)
+    out=[]; seen=set()
+    for kind in CLASSES:
+        have=0; tries=0; clashing=[r for r in base if r['G']]
+        while have<200:
+            tries+=1; r=x.choice(clashing) if kind=='overlapping areas' else x.choice(src[x.choice(sorted(src))]); got=spoil(kind,x,r,r['expect'])
+            if not got: continue
+            r2,V=got; labels=rules.broken(r2,V); single=labels=={kind} or kind=='cycle' and labels<={'cycle','dependency order'}
+            if kind not in labels or not single and tries%50: continue
+            key=sha(json.dumps([r2['n'],r2['E'],r2['G'],V]))
+            if key in seen: continue
+            seen.add(key); have+=1; out.append(dict(id=key,kind=kind,labels=sorted(labels),base=r['id'],loop=r2.get('loop'),rec={k:r2[k] for k in('n','E','G','eff','mil','P')},W=V))
+    return out
+def negative():
+    if not os.path.exists(T+'/negatives.jsonl'):
+        with open(T+'/negatives.jsonl','w') as f:
+            for z in negatives(): f.write(json.dumps(z,separators=(',',':'))+'\n')
+    N=[json.loads(l) for l in open(T+'/negatives.jsonl')]; by={r['id']:r for r in load()}
+    if 'build' in sys.argv: print(len(N),'schedules;',{k:(sum(z['kind']==k for z in N),'one rule only',sum(z['kind']==k and len(z['labels'])==1 for z in N)) for k in CLASSES},'loops',dict(c.Counter(min(z['loop'],4) for z in N if z['loop']))); return
+    def verdict(t,r,V):
+        rc,o,e=run(t,as_check(r,V)); first=o.strip() or f'rc{rc}'; rc,o,e=run(t,as_schedule(r)); own=None if rc or o.strip() in('stuck','bad') else [set(w) for w in waves(o)]
+        return first,first=='valid' and own==[set(w) for w in V],o.strip()=='stuck'
+    def go(z):
+        g={t:verdict(t,z['rec'],z['W']) for t in CHECKERS}
+        if z['kind']=='cycle': g['rust']=(json.loads(run('rust',as_json(z['rec']))[1]).get('error') or {}).get('code')=='cycle'
+        return z,g
+    Q=pool(go,N); good=[by[i] for i in sorted({z['base'] for z in N})]; G=pool(lambda r:{t:verdict(t,r,r['expect']) for t in CHECKERS},good)
+    print(f"{'class':20}{'cases':>6} | false acceptances: checker alone / checker + second test")
+    for k in CLASSES:
+        z=[g for y,g in Q if y['kind']==k]; print(f'{k:20}{len(z):6} |','  '.join(f"{t} {sum(g[t][0]=='valid' for g in z)} / {sum(g[t][1] for g in z)}" for t in CHECKERS),
+          (f"  | scheduler says stuck: {', '.join(f'{t} {sum(g[t][2] for g in z)}' for t in CHECKERS)}; rust reports cycle {sum(g['rust'] for g in z)}" if k=='cycle' else ''))
+    print('answers other than valid/invalid:',{t:dict(c.Counter(g[t][0] for _,g in Q if g[t][0] not in('valid','invalid'))) for t in CHECKERS})
+    print(f'false rejections of {len(good)} valid schedules: checker alone / with second test:','  '.join(f"{t} {sum(g[t][0]!='valid' for g in G)} / {sum(not g[t][1] for g in G)}" for t in CHECKERS))
+# ---- step 5b
+def malformed():
+Shell cwd was reset to /Users/elibelilty/Projects/go-harnesstool

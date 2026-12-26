@@ -1,0 +1,135 @@
+{
+ "id": "05dd2f5faae8",
+ "ok": true,
+ "cost_usd": 0.020583999999999998,
+ "seconds": 4.2,
+ "draft": {
+  "version": 1,
+  "plan": "Make a waveform image from example.wav and combine it with example.jpg into a collage",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: waveform generated and stitched with the image into a collage"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Audio-to-Image",
+    "instructions": "Call Audio-to-Image once with the audio file 'example.wav' as input. Ask for a waveform visualisation (not a spectrogram) that shows the whole clip. Save the result as 'waveform.png'. Leave 'example.wav' unchanged.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "waveform.png"
+    ],
+    "area": [
+     "waveform.png"
+    ],
+    "done_when": [
+     "test -s waveform.png",
+     "file waveform.png | grep -q 'image data'"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Image Stitcher",
+    "instructions": "Call Image Stitcher once with 'example.jpg' as the first input and 'waveform.png' (the waveform of example.wav) as the second. Make a collage, not a panorama, with both images fully visible and neither stretched out of proportion. Save the result as 'collage.jpg'. Leave both inputs unchanged.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "collage.jpg"
+    ],
+    "area": [
+     "collage.jpg"
+    ],
+    "done_when": [
+     "test -s collage.jpg",
+     "file collage.jpg | grep -q 'image data'"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_8441bb6efa63",
+  "plan": "Make a waveform image from example.wav and combine it with example.jpg into a collage",
+  "critical_path": [
+   "T1",
+   "T2"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_e2dd0e214d65",
+    "title": "Audio-to-Image",
+    "instructions": "Call Audio-to-Image once with the audio file 'example.wav' as input. Ask for a waveform visualisation (not a spectrogram) that shows the whole clip. Save the result as 'waveform.png'. Leave 'example.wav' unchanged.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "waveform.png"
+    ],
+    "area": [
+     "waveform.png"
+    ],
+    "done_when": [
+     "test -s waveform.png",
+     "file waveform.png | grep -q 'image data'"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_3b55b350221e",
+    "title": "Image Stitcher",
+    "instructions": "Call Image Stitcher once with 'example.jpg' as the first input and 'waveform.png' (the waveform of example.wav) as the second. Make a collage, not a panorama, with both images fully visible and neither stretched out of proportion. Save the result as 'collage.jpg'. Leave both inputs unchanged.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "collage.jpg"
+    ],
+    "area": [
+     "collage.jpg"
+    ],
+    "done_when": [
+     "test -s collage.jpg",
+     "file collage.jpg | grep -q 'image data'"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

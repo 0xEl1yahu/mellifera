@@ -1,0 +1,1 @@
+[{"Name": "kernel|bend|rebuild and check", "Cmd": ["/bin/bash", "/Users/elibelilty/Projects/go-harnesstool/.worktrees/results/trial/perf/kernel.sh"], "Dir": "/Users/elibelilty/Projects/go-harnesstool/.worktrees/perf-bend/proofs/bend", "Env": ["PATH=/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR=/var/folders/7k/x3xfwkkx7vg6cfh886jsrhnw0000gn/T/"], "Runs": 3}]

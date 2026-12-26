@@ -1,0 +1,248 @@
+{
+ "id": "05dda9f6a130",
+ "ok": true,
+ "cost_usd": 0.030624,
+ "seconds": 10.3,
+ "draft": {
+  "version": 1,
+  "plan": "Summarize the climate change article in example.txt, derive its main topics, analyze their sentiment and deliver a simplified final report",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Full pipeline: article to simplified report"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Text Summarizer",
+    "instructions": "Call Text Summarizer once on the full contents of example.txt, a long article about the impacts of climate change on our daily lives. Keep the main points, including each distinct area of daily life affected and whether the article presents it as a harm, a benefit or a response. Save the result to out/summary.txt. If example.txt is missing or empty, stop and ask the user for the article text; do not invent content.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/summary.txt"
+    ],
+    "area": [
+     "out/summary.txt"
+    ],
+    "done_when": [
+     "test -s out/summary.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Topic Generator",
+    "instructions": "Call Topic Generator once on the contents of out/summary.txt to list the article's main topics on how climate change affects daily life. Keep only topics the summary supports, merge duplicates, and aim for about 3 to 7. Save to out/topics.txt, one topic per line, each written as 'Topic: one sentence of supporting context taken from the summary'.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/topics.txt"
+    ],
+    "area": [
+     "out/topics.txt"
+    ],
+    "done_when": [
+     "test $(grep -c ':' out/topics.txt) -ge 3"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Text Sentiment Analysis",
+    "instructions": "Call Text Sentiment Analysis once on the contents of out/topics.txt, asking for a separate result for each line. Each line is a topic with a sentence of context from the article, so judge the sentiment of that context, not of the topic name alone. Save to out/sentiment.txt, one line per topic in the same order, as 'Topic: positive|negative|neutral - short reason'. If the tool returns only one overall label, say so in the file and do not make up per-topic labels.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/sentiment.txt"
+    ],
+    "area": [
+     "out/sentiment.txt"
+    ],
+    "done_when": [
+     "grep -Eiq 'positive|negative|neutral' out/sentiment.txt"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Text Simplifier",
+    "instructions": "Call Text Simplifier once on a single text made of three labelled sections: 'Summary' (out/summary.txt), 'Main topics' (out/topics.txt) and 'Sentiment' (out/sentiment.txt). Ask for plain, easy-to-read language that keeps all three section headings, every topic and every sentiment label, and adds no new claims. Save to out/final_report.txt and give it to the user as the final output.",
+    "depends_on": [
+     "T1",
+     "T2",
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/final_report.txt"
+    ],
+    "area": [
+     "out/final_report.txt"
+    ],
+    "done_when": [
+     "grep -iq 'summary' out/final_report.txt && grep -iq 'topics' out/final_report.txt && grep -iq 'sentiment' out/final_report.txt && grep -Eiq 'positive|negative|neutral' out/final_report.txt"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_30214543a482",
+  "plan": "Summarize the climate change article in example.txt, derive its main topics, analyze their sentiment and deliver a simplified final report",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_876857370a1c",
+    "title": "Text Summarizer",
+    "instructions": "Call Text Summarizer once on the full contents of example.txt, a long article about the impacts of climate change on our daily lives. Keep the main points, including each distinct area of daily life affected and whether the article presents it as a harm, a benefit or a response. Save the result to out/summary.txt. If example.txt is missing or empty, stop and ask the user for the article text; do not invent content.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/summary.txt"
+    ],
+    "area": [
+     "out/summary.txt"
+    ],
+    "done_when": [
+     "test -s out/summary.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2",
+     "T4"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_854f68ef4566",
+    "title": "Topic Generator",
+    "instructions": "Call Topic Generator once on the contents of out/summary.txt to list the article's main topics on how climate change affects daily life. Keep only topics the summary supports, merge duplicates, and aim for about 3 to 7. Save to out/topics.txt, one topic per line, each written as 'Topic: one sentence of supporting context taken from the summary'.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/topics.txt"
+    ],
+    "area": [
+     "out/topics.txt"
+    ],
+    "done_when": [
+     "test $(grep -c ':' out/topics.txt) -ge 3"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3",
+     "T4"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_0d77a1de58ab",
+    "title": "Text Sentiment Analysis",
+    "instructions": "Call Text Sentiment Analysis once on the contents of out/topics.txt, asking for a separate result for each line. Each line is a topic with a sentence of context from the article, so judge the sentiment of that context, not of the topic name alone. Save to out/sentiment.txt, one line per topic in the same order, as 'Topic: positive|negative|neutral - short reason'. If the tool returns only one overall label, say so in the file and do not make up per-topic labels.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/sentiment.txt"
+    ],
+    "area": [
+     "out/sentiment.txt"
+    ],
+    "done_when": [
+     "grep -Eiq 'positive|negative|neutral' out/sentiment.txt"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_4a0c65b6fd47",
+    "title": "Text Simplifier",
+    "instructions": "Call Text Simplifier once on a single text made of three labelled sections: 'Summary' (out/summary.txt), 'Main topics' (out/topics.txt) and 'Sentiment' (out/sentiment.txt). Ask for plain, easy-to-read language that keeps all three section headings, every topic and every sentiment label, and adds no new claims. Save to out/final_report.txt and give it to the user as the final output.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/final_report.txt"
+    ],
+    "area": [
+     "out/final_report.txt"
+    ],
+    "done_when": [
+     "grep -iq 'summary' out/final_report.txt && grep -iq 'topics' out/final_report.txt && grep -iq 'sentiment' out/final_report.txt && grep -Eiq 'positive|negative|neutral' out/final_report.txt"
+    ],
+    "depends_on": [
+     "T1",
+     "T2",
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

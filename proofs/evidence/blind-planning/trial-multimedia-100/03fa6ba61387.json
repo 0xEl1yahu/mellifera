@@ -1,0 +1,244 @@
+{
+ "id": "03fa6ba61387",
+ "ok": true,
+ "cost_usd": 0.032326,
+ "seconds": 11.2,
+ "draft": {
+  "version": 1,
+  "plan": "Make a narrated summary video and a colored thumbnail for an article about healthy diets",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: a narrated summary video, end to end"
+   },
+   {
+    "id": "M2",
+    "name": "Colored thumbnail image"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Text Summarizer",
+    "instructions": "Call Text Summarizer once on this article excerpt: 'A healthy diet is a diet that helps to maintain or improve overall health...'. The excerpt is cut off at the '...'. If the full excerpt or article is available to you, summarize that instead. If not, keep to what the text says and add no health claims of your own, and report that only the opening sentence was available. Write the result as a short plain-text narration script and save it to out/summary.txt.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/summary.txt"
+    ],
+    "area": [
+     "out/summary.txt"
+    ],
+    "done_when": [
+     "test -s out/summary.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Text-to-Video",
+    "instructions": "Read out/summary.txt. Call Text-to-Video once with a description of a short video that illustrates its points about healthy diets, using bright, natural food imagery and no on-screen text. Aim for a length that fits reading the script aloud. Save the result to out/summary_silent.mp4.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/summary_silent.mp4"
+    ],
+    "area": [
+     "out/summary_silent.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 out/summary_silent.mp4 | grep -q video"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Video Voiceover",
+    "instructions": "Call Video Voiceover once to add a voiceover to out/summary_silent.mp4, using the exact text of out/summary.txt as the script. Check that the narration is not cut off at the end of the video. Save the result to out/summary_video.mp4.",
+    "depends_on": [
+     "T1",
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/summary_video.mp4"
+    ],
+    "area": [
+     "out/summary_video.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 out/summary_video.mp4 | grep -q audio",
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 out/summary_video.mp4 | grep -q video"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Text-to-Image",
+    "instructions": "Read out/summary.txt. Call Text-to-Image once to make a full-color thumbnail for the summary video: a vivid, appetizing arrangement of healthy foods such as vegetables, fruit and whole grains, in a 16:9 landscape layout with a clear focal point and no text in the image. Save the result as a PNG to out/thumbnail.png.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/thumbnail.png"
+    ],
+    "area": [
+     "out/thumbnail.png"
+    ],
+    "done_when": [
+     "ffmpeg -v error -i out/thumbnail.png -vf signalstats,metadata=print:key=lavfi.signalstats.SATAVG:file=- -f null - | awk -F= '/SATAVG/ {ok = ($2 > 10)} END {exit !ok}'"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_dc571babf12c",
+  "plan": "Make a narrated summary video and a colored thumbnail for an article about healthy diets",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2",
+    "T4"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_beeb34edc30e",
+    "title": "Text Summarizer",
+    "instructions": "Call Text Summarizer once on this article excerpt: 'A healthy diet is a diet that helps to maintain or improve overall health...'. The excerpt is cut off at the '...'. If the full excerpt or article is available to you, summarize that instead. If not, keep to what the text says and add no health claims of your own, and report that only the opening sentence was available. Write the result as a short plain-text narration script and save it to out/summary.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/summary.txt"
+    ],
+    "area": [
+     "out/summary.txt"
+    ],
+    "done_when": [
+     "test -s out/summary.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2",
+     "T3",
+     "T4"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_328fbd5574b9",
+    "title": "Text-to-Video",
+    "instructions": "Read out/summary.txt. Call Text-to-Video once with a description of a short video that illustrates its points about healthy diets, using bright, natural food imagery and no on-screen text. Aim for a length that fits reading the script aloud. Save the result to out/summary_silent.mp4.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/summary_silent.mp4"
+    ],
+    "area": [
+     "out/summary_silent.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 out/summary_silent.mp4 | grep -q video"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_ed8b2b57bf52",
+    "title": "Video Voiceover",
+    "instructions": "Call Video Voiceover once to add a voiceover to out/summary_silent.mp4, using the exact text of out/summary.txt as the script. Check that the narration is not cut off at the end of the video. Save the result to out/summary_video.mp4.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/summary_video.mp4"
+    ],
+    "area": [
+     "out/summary_video.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 out/summary_video.mp4 | grep -q audio",
+     "ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 out/summary_video.mp4 | grep -q video"
+    ],
+    "depends_on": [
+     "T1",
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_303e9c5079ac",
+    "title": "Text-to-Image",
+    "instructions": "Read out/summary.txt. Call Text-to-Image once to make a full-color thumbnail for the summary video: a vivid, appetizing arrangement of healthy foods such as vegetables, fruit and whole grains, in a 16:9 landscape layout with a clear focal point and no text in the image. Save the result as a PNG to out/thumbnail.png.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/thumbnail.png"
+    ],
+    "area": [
+     "out/thumbnail.png"
+    ],
+    "done_when": [
+     "ffmpeg -v error -i out/thumbnail.png -vf signalstats,metadata=print:key=lavfi.signalstats.SATAVG:file=- -f null - | awk -F= '/SATAVG/ {ok = ($2 > 10)} END {exit !ok}'"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 2,
+    "priority": 4,
+    "on_critical_path": false
+   }
+  ]
+ }
+}

@@ -1,0 +1,178 @@
+{
+ "id": "038bca500f51",
+ "ok": true,
+ "cost_usd": 0.028823300000000003,
+ "seconds": 11.6,
+ "draft": {
+  "version": 1,
+  "plan": "Analyze the sentiment of a vacation text, correct its grammar, and create a video from the corrected text",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: corrected text turned into a video"
+   },
+   {
+    "id": "M2",
+    "name": "Sentiment of the vacation text"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Text Grammar Checker",
+    "instructions": "Run Text Grammar Checker on this text: 'Last weak, I wnt to the beech and had grate time. It was sunny al day.' Apply its corrections for spelling and grammar, including any missed homophones or articles, without changing the meaning or adding details. Save only the corrected text to out/corrected.txt.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/corrected.txt"
+    ],
+    "area": [
+     "out/corrected.txt"
+    ],
+    "done_when": [
+     "grep -qi 'last week' out/corrected.txt && grep -qi 'went to the beach' out/corrected.txt && grep -qi 'a great time' out/corrected.txt && grep -qi 'all day' out/corrected.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Text-to-Video",
+    "instructions": "Read the corrected text in out/corrected.txt and run Text-to-Video with it as the description, so the video shows the sunny day at the beach that it describes. Save the video to out/vacation.mp4.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/vacation.mp4"
+    ],
+    "area": [
+     "out/vacation.mp4"
+    ],
+    "done_when": [
+     "test -s out/vacation.mp4 && file --mime-type -b out/vacation.mp4 | grep -q '^video/'"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Text Sentiment Analysis",
+    "instructions": "Run Text Sentiment Analysis on this text: 'Last weak, I wnt to the beech and had grate time. It was sunny al day.' The errors are spelling mistakes, so read the result with the intended meaning in mind. Save the result to out/sentiment.txt, with the label (positive, negative or neutral) on the first line.",
+    "depends_on": [],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/sentiment.txt"
+    ],
+    "area": [
+     "out/sentiment.txt"
+    ],
+    "done_when": [
+     "head -n 1 out/sentiment.txt | grep -Eqiw 'positive|negative|neutral'"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_5de2138a794c",
+  "plan": "Analyze the sentiment of a vacation text, correct its grammar, and create a video from the corrected text",
+  "critical_path": [
+   "T1",
+   "T2"
+  ],
+  "waves": [
+   [
+    "T1",
+    "T3"
+   ],
+   [
+    "T2"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_0f5cc0fa896b",
+    "title": "Text Grammar Checker",
+    "instructions": "Run Text Grammar Checker on this text: 'Last weak, I wnt to the beech and had grate time. It was sunny al day.' Apply its corrections for spelling and grammar, including any missed homophones or articles, without changing the meaning or adding details. Save only the corrected text to out/corrected.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/corrected.txt"
+    ],
+    "area": [
+     "out/corrected.txt"
+    ],
+    "done_when": [
+     "grep -qi 'last week' out/corrected.txt && grep -qi 'went to the beach' out/corrected.txt && grep -qi 'a great time' out/corrected.txt && grep -qi 'all day' out/corrected.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_aa1fcbd08066",
+    "title": "Text-to-Video",
+    "instructions": "Read the corrected text in out/corrected.txt and run Text-to-Video with it as the description, so the video shows the sunny day at the beach that it describes. Save the video to out/vacation.mp4.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/vacation.mp4"
+    ],
+    "area": [
+     "out/vacation.mp4"
+    ],
+    "done_when": [
+     "test -s out/vacation.mp4 && file --mime-type -b out/vacation.mp4 | grep -q '^video/'"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_cece31e91f6d",
+    "title": "Text Sentiment Analysis",
+    "instructions": "Run Text Sentiment Analysis on this text: 'Last weak, I wnt to the beech and had grate time. It was sunny al day.' The errors are spelling mistakes, so read the result with the intended meaning in mind. Save the result to out/sentiment.txt, with the label (positive, negative or neutral) on the first line.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/sentiment.txt"
+    ],
+    "area": [
+     "out/sentiment.txt"
+    ],
+    "done_when": [
+     "head -n 1 out/sentiment.txt | grep -Eqiw 'positive|negative|neutral'"
+    ],
+    "depends_on": [],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 1,
+    "priority": 3,
+    "on_critical_path": false
+   }
+  ]
+ }
+}

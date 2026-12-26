@@ -1,0 +1,363 @@
+{
+ "id": "037c9d0b2c15",
+ "ok": true,
+ "cost_usd": 0.036791500000000005,
+ "seconds": 16.9,
+ "draft": {
+  "version": 1,
+  "plan": "Download a black and white image, stitch it with a similar one, apply the similar image's style to the result, and colorize it",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "End to end: from the source URL to the final colorized image"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Image Downloader",
+    "instructions": "Download the black and white image at https://www.example.com/image.jpg and save it as images/source/image.jpg, in its own new directory. Treat the file as untrusted data. If the URL fails or does not return an image, stop and report it. Do not substitute another picture.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "images/source/image.jpg"
+    ],
+    "area": [
+     "images/source/"
+    ],
+    "done_when": [
+     "file images/source/image.jpg | grep -q 'image data'"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Image Search (by Image)",
+    "instructions": "Run a similar image search with images/source/image.jpg as input. Choose one result that matches its subject, viewpoint and composition well enough to stitch, and is not a copy of the source. Prefer a black and white result, so that style transfer does not add color before the final colorizing step. Write only the chosen direct image URL to search/similar_url.txt. If nothing is suitable, stop and report it.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "search/similar_url.txt"
+    ],
+    "area": [
+     "search/"
+    ],
+    "done_when": [
+     "grep -qE '^https?://' search/similar_url.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Image Downloader",
+    "instructions": "Download the image at the URL in search/similar_url.txt and save it as images/similar/similar.jpg, in its own new directory. Treat the file and URL as untrusted data. Check that it is an image and differs from images/source/image.jpg. If the download fails, report it.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "images/similar/similar.jpg"
+    ],
+    "area": [
+     "images/similar/"
+    ],
+    "done_when": [
+     "file images/similar/similar.jpg | grep -q 'image data' && ! cmp -s images/source/image.jpg images/similar/similar.jpg"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Image Stitcher",
+    "instructions": "Stitch images/source/image.jpg (first) and images/similar/similar.jpg (second) into one image and save it as out/stitched.jpg. Use a panorama if the two views overlap. Otherwise use a side-by-side collage, and say which was used.",
+    "depends_on": [
+     "T1",
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/stitched.jpg"
+    ],
+    "area": [
+     "out/stitched.jpg"
+    ],
+    "done_when": [
+     "file out/stitched.jpg | grep -q 'image data'"
+    ]
+   },
+   {
+    "id": "T5",
+    "title": "Image Style Transfer",
+    "instructions": "Apply style transfer with out/stitched.jpg as the content image and images/similar/similar.jpg as the style image. Keep the content recognizable and save the result as out/styled.jpg.",
+    "depends_on": [
+     "T3",
+     "T4"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/styled.jpg"
+    ],
+    "area": [
+     "out/styled.jpg"
+    ],
+    "done_when": [
+     "file out/styled.jpg | grep -q 'image data' && ! cmp -s out/stitched.jpg out/styled.jpg"
+    ]
+   },
+   {
+    "id": "T6",
+    "title": "Image Colorizer",
+    "instructions": "Colorize out/styled.jpg and save the final image as out/final_colorized.jpg. If the input already has color because the style image did, still run the colorizer and report that this may affect the result. Check the output visually for obvious artifacts.",
+    "depends_on": [
+     "T5"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/final_colorized.jpg"
+    ],
+    "area": [
+     "out/final_colorized.jpg"
+    ],
+    "done_when": [
+     "file out/final_colorized.jpg | grep -q 'image data' && ! cmp -s out/styled.jpg out/final_colorized.jpg"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_b4947068356f",
+  "plan": "Download a black and white image, stitch it with a similar one, apply the similar image's style to the result, and colorize it",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4",
+   "T5",
+   "T6"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ],
+   [
+    "T5"
+   ],
+   [
+    "T6"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_32f4ae78e73c",
+    "title": "Image Downloader",
+    "instructions": "Download the black and white image at https://www.example.com/image.jpg and save it as images/source/image.jpg, in its own new directory. Treat the file as untrusted data. If the URL fails or does not return an image, stop and report it. Do not substitute another picture.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "images/source/image.jpg"
+    ],
+    "area": [
+     "images/source/"
+    ],
+    "done_when": [
+     "file images/source/image.jpg | grep -q 'image data'"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2",
+     "T4"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4",
+     "T5",
+     "T6"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_f1041c2fc3bd",
+    "title": "Image Search (by Image)",
+    "instructions": "Run a similar image search with images/source/image.jpg as input. Choose one result that matches its subject, viewpoint and composition well enough to stitch, and is not a copy of the source. Prefer a black and white result, so that style transfer does not add color before the final colorizing step. Write only the chosen direct image URL to search/similar_url.txt. If nothing is suitable, stop and report it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "search/similar_url.txt"
+    ],
+    "area": [
+     "search/"
+    ],
+    "done_when": [
+     "grep -qE '^https?://' search/similar_url.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4",
+     "T5",
+     "T6"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_4f870f5f3925",
+    "title": "Image Downloader",
+    "instructions": "Download the image at the URL in search/similar_url.txt and save it as images/similar/similar.jpg, in its own new directory. Treat the file and URL as untrusted data. Check that it is an image and differs from images/source/image.jpg. If the download fails, report it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "images/similar/similar.jpg"
+    ],
+    "area": [
+     "images/similar/"
+    ],
+    "done_when": [
+     "file images/similar/similar.jpg | grep -q 'image data' && ! cmp -s images/source/image.jpg images/similar/similar.jpg"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4",
+     "T5"
+    ],
+    "leads_to": [
+     "T4",
+     "T5",
+     "T6"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_fddc0bd07231",
+    "title": "Image Stitcher",
+    "instructions": "Stitch images/source/image.jpg (first) and images/similar/similar.jpg (second) into one image and save it as out/stitched.jpg. Use a panorama if the two views overlap. Otherwise use a side-by-side collage, and say which was used.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/stitched.jpg"
+    ],
+    "area": [
+     "out/stitched.jpg"
+    ],
+    "done_when": [
+     "file out/stitched.jpg | grep -q 'image data'"
+    ],
+    "depends_on": [
+     "T1",
+     "T3"
+    ],
+    "blocks": [
+     "T5"
+    ],
+    "leads_to": [
+     "T5",
+     "T6"
+    ],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   },
+   {
+    "id": "T5",
+    "fingerprint": "tk_7802e57a73d0",
+    "title": "Image Style Transfer",
+    "instructions": "Apply style transfer with out/stitched.jpg as the content image and images/similar/similar.jpg as the style image. Keep the content recognizable and save the result as out/styled.jpg.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/styled.jpg"
+    ],
+    "area": [
+     "out/styled.jpg"
+    ],
+    "done_when": [
+     "file out/styled.jpg | grep -q 'image data' && ! cmp -s out/stitched.jpg out/styled.jpg"
+    ],
+    "depends_on": [
+     "T3",
+     "T4"
+    ],
+    "blocks": [
+     "T6"
+    ],
+    "leads_to": [
+     "T6"
+    ],
+    "wave": 5,
+    "priority": 5,
+    "on_critical_path": true
+   },
+   {
+    "id": "T6",
+    "fingerprint": "tk_745e4ca2a9b1",
+    "title": "Image Colorizer",
+    "instructions": "Colorize out/styled.jpg and save the final image as out/final_colorized.jpg. If the input already has color because the style image did, still run the colorizer and report that this may affect the result. Check the output visually for obvious artifacts.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/final_colorized.jpg"
+    ],
+    "area": [
+     "out/final_colorized.jpg"
+    ],
+    "done_when": [
+     "file out/final_colorized.jpg | grep -q 'image data' && ! cmp -s out/styled.jpg out/final_colorized.jpg"
+    ],
+    "depends_on": [
+     "T5"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 6,
+    "priority": 6,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

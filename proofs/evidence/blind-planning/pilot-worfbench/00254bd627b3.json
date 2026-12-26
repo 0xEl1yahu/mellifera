@@ -1,0 +1,77 @@
+{
+ "id": "00254bd627b3",
+ "ok": true,
+ "cost_usd": 0.01407,
+ "seconds": 3.1,
+ "draft": {
+  "version": 1,
+  "plan": "Work out how many popsicle sticks Miss Davis has left after giving 15 to each of 10 groups from 170",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Calculate the remaining sticks"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Calculator",
+    "instructions": "Call Calculator(formula) once with the formula 170 - 15 * 10. Miss Davis starts with 170 popsicle sticks and gives 15 to each of 10 groups. Report the result as the number of sticks she has left.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "answer: popsicle sticks left"
+    ],
+    "area": [
+     "answer.txt"
+    ],
+    "done_when": [
+     "test \"$(cat answer.txt)\" -eq $((170 - 15 * 10))"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_8e087f69f03e",
+  "plan": "Work out how many popsicle sticks Miss Davis has left after giving 15 to each of 10 groups from 170",
+  "critical_path": [
+   "T1"
+  ],
+  "waves": [
+   [
+    "T1"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_b11884fb5d52",
+    "title": "Calculator",
+    "instructions": "Call Calculator(formula) once with the formula 170 - 15 * 10. Miss Davis starts with 170 popsicle sticks and gives 15 to each of 10 groups. Report the result as the number of sticks she has left.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "answer: popsicle sticks left"
+    ],
+    "area": [
+     "answer.txt"
+    ],
+    "done_when": [
+     "test \"$(cat answer.txt)\" -eq $((170 - 15 * 10))"
+    ],
+    "depends_on": [],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

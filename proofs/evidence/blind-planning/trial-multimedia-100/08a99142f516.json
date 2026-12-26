@@ -1,0 +1,240 @@
+{
+ "id": "08a99142f516",
+ "ok": true,
+ "cost_usd": 0.027076,
+ "seconds": 8.0,
+ "draft": {
+  "version": 1,
+  "plan": "Correct the grammar of example.txt, translate it to English, then extract its keywords and generate relevant topics",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: a corrected English version of example.txt"
+   },
+   {
+    "id": "M2",
+    "name": "Keywords and topics from the English text"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Text Grammar Checker",
+    "instructions": "Read the full contents of example.txt and check it for grammatical errors in its original language. Apply the suggested corrections without changing the meaning, and save the full corrected text to output/corrected.txt. If there are no errors, save the text unchanged. Leave example.txt as it is. If the file is missing or empty, stop and report it rather than inventing content.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/corrected.txt"
+    ],
+    "area": [
+     "output/corrected.txt"
+    ],
+    "done_when": [
+     "test -s output/corrected.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Text Translator",
+    "instructions": "Translate the full text in output/corrected.txt to English and save it to output/english.txt. Keep its meaning and paragraph structure. If it is already entirely in English, save it unchanged. If only parts are in another language, translate those parts and keep the rest.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/english.txt"
+    ],
+    "area": [
+     "output/english.txt"
+    ],
+    "done_when": [
+     "test -s output/english.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Keyword Extractor",
+    "instructions": "Extract the most important keywords and key phrases from output/english.txt. Save them in English to output/keywords.txt, one per line, most important first. Include only terms supported by the text.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/keywords.txt"
+    ],
+    "area": [
+     "output/keywords.txt"
+    ],
+    "done_when": [
+     "test -s output/keywords.txt"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Topic Generator",
+    "instructions": "Generate a list of topics relevant to the content of output/english.txt. Save them in English to output/topics.txt, one per line. Each topic must relate clearly to what the text says.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/topics.txt"
+    ],
+    "area": [
+     "output/topics.txt"
+    ],
+    "done_when": [
+     "test -s output/topics.txt"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_fe00c0a51642",
+  "plan": "Correct the grammar of example.txt, translate it to English, then extract its keywords and generate relevant topics",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3",
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_1ba157a6cd38",
+    "title": "Text Grammar Checker",
+    "instructions": "Read the full contents of example.txt and check it for grammatical errors in its original language. Apply the suggested corrections without changing the meaning, and save the full corrected text to output/corrected.txt. If there are no errors, save the text unchanged. Leave example.txt as it is. If the file is missing or empty, stop and report it rather than inventing content.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/corrected.txt"
+    ],
+    "area": [
+     "output/corrected.txt"
+    ],
+    "done_when": [
+     "test -s output/corrected.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_3e638b33e22b",
+    "title": "Text Translator",
+    "instructions": "Translate the full text in output/corrected.txt to English and save it to output/english.txt. Keep its meaning and paragraph structure. If it is already entirely in English, save it unchanged. If only parts are in another language, translate those parts and keep the rest.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/english.txt"
+    ],
+    "area": [
+     "output/english.txt"
+    ],
+    "done_when": [
+     "test -s output/english.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3",
+     "T4"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_4f8b6bf00e3a",
+    "title": "Keyword Extractor",
+    "instructions": "Extract the most important keywords and key phrases from output/english.txt. Save them in English to output/keywords.txt, one per line, most important first. Include only terms supported by the text.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/keywords.txt"
+    ],
+    "area": [
+     "output/keywords.txt"
+    ],
+    "done_when": [
+     "test -s output/keywords.txt"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_d494e24cd50b",
+    "title": "Topic Generator",
+    "instructions": "Generate a list of topics relevant to the content of output/english.txt. Save them in English to output/topics.txt, one per line. Each topic must relate clearly to what the text says.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/topics.txt"
+    ],
+    "area": [
+     "output/topics.txt"
+    ],
+    "done_when": [
+     "test -s output/topics.txt"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 4,
+    "on_critical_path": false
+   }
+  ]
+ }
+}

@@ -1,0 +1,244 @@
+{
+ "id": "0356fc54cd01",
+ "ok": true,
+ "cost_usd": 0.027229999999999997,
+ "seconds": 8.1,
+ "draft": {
+  "version": 1,
+  "plan": "Style a downloaded image after example.jpg, make a slideshow video with it and example2.jpg, and transcribe any speech in the video",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "End to end: download, style, slideshow, transcript"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Image Downloader",
+    "instructions": "Download the image at https://example.com/image.png and save it as outputs/image.png. Check that the file is a readable image and not an error page. If the download fails or the file is not an image, stop and report it. Do not substitute another image.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/image.png"
+    ],
+    "area": [
+     "outputs/image.png"
+    ],
+    "done_when": [
+     "file --mime-type -b outputs/image.png | grep -q '^image/'"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Image Style Transfer",
+    "instructions": "Apply the visual style of example.jpg (the style image) to outputs/image.png (the content image). Save the result as outputs/stylized.png. example.jpg is supplied by the user. If it is missing, stop and ask for it.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/stylized.png"
+    ],
+    "area": [
+     "outputs/stylized.png"
+    ],
+    "done_when": [
+     "file --mime-type -b outputs/stylized.png | grep -q '^image/'",
+     "! cmp -s outputs/image.png outputs/stylized.png"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Image-to-Video",
+    "instructions": "Create a slideshow video from two images, in this order: outputs/stylized.png, then example2.jpg. Save it as outputs/slideshow.mp4. example2.jpg is supplied by the user. If it is missing, stop and ask for it.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/slideshow.mp4"
+    ],
+    "area": [
+     "outputs/slideshow.mp4"
+    ],
+    "done_when": [
+     "file --mime-type -b outputs/slideshow.mp4 | grep -q '^video/'"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Video-to-Text",
+    "instructions": "Transcribe any speech in outputs/slideshow.mp4 and save the text as outputs/transcript.txt. The video is made from two still images, so it may have no audio or speech. In that case write exactly 'No speech detected.' to the file and tell the user. Do not invent a transcript.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/transcript.txt"
+    ],
+    "area": [
+     "outputs/transcript.txt"
+    ],
+    "done_when": [
+     "test -s outputs/transcript.txt"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_24eb49298eff",
+  "plan": "Style a downloaded image after example.jpg, make a slideshow video with it and example2.jpg, and transcribe any speech in the video",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_798181b7056d",
+    "title": "Image Downloader",
+    "instructions": "Download the image at https://example.com/image.png and save it as outputs/image.png. Check that the file is a readable image and not an error page. If the download fails or the file is not an image, stop and report it. Do not substitute another image.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/image.png"
+    ],
+    "area": [
+     "outputs/image.png"
+    ],
+    "done_when": [
+     "file --mime-type -b outputs/image.png | grep -q '^image/'"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_257c37d71fe6",
+    "title": "Image Style Transfer",
+    "instructions": "Apply the visual style of example.jpg (the style image) to outputs/image.png (the content image). Save the result as outputs/stylized.png. example.jpg is supplied by the user. If it is missing, stop and ask for it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/stylized.png"
+    ],
+    "area": [
+     "outputs/stylized.png"
+    ],
+    "done_when": [
+     "file --mime-type -b outputs/stylized.png | grep -q '^image/'",
+     "! cmp -s outputs/image.png outputs/stylized.png"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_37cc841a254c",
+    "title": "Image-to-Video",
+    "instructions": "Create a slideshow video from two images, in this order: outputs/stylized.png, then example2.jpg. Save it as outputs/slideshow.mp4. example2.jpg is supplied by the user. If it is missing, stop and ask for it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/slideshow.mp4"
+    ],
+    "area": [
+     "outputs/slideshow.mp4"
+    ],
+    "done_when": [
+     "file --mime-type -b outputs/slideshow.mp4 | grep -q '^video/'"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_ec2987a0aa01",
+    "title": "Video-to-Text",
+    "instructions": "Transcribe any speech in outputs/slideshow.mp4 and save the text as outputs/transcript.txt. The video is made from two still images, so it may have no audio or speech. In that case write exactly 'No speech detected.' to the file and tell the user. Do not invent a transcript.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "outputs/transcript.txt"
+    ],
+    "area": [
+     "outputs/transcript.txt"
+    ],
+    "done_when": [
+     "test -s outputs/transcript.txt"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

@@ -1,0 +1,250 @@
+{
+ "id": "03660e5ad919",
+ "ok": true,
+ "cost_usd": 0.047544,
+ "seconds": 13.8,
+ "draft": {
+  "version": 1,
+  "plan": "Check the grammar of the user's text, paraphrase it, extract keywords, and apply matching audio effects to example.wav",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: text to keywords to processed audio, end to end"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Text Grammar Checker",
+    "instructions": "Run Text Grammar Checker on the user's text. The request does not include the text itself, so get it from the user first and do not invent one. Apply the suggested corrections without changing the meaning. Save the corrected text to out/corrected.txt.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/corrected.txt"
+    ],
+    "area": [
+     "out/corrected.txt"
+    ],
+    "done_when": [
+     "test -s out/corrected.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Text Paraphraser",
+    "instructions": "Run Text Paraphraser on out/corrected.txt. Keep the original meaning, including names, numbers and tone, and compare the result with the input to confirm this. Save it to out/paraphrased.txt.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/paraphrased.txt"
+    ],
+    "area": [
+     "out/paraphrased.txt"
+    ],
+    "done_when": [
+     "test -s out/paraphrased.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Keyword Extractor",
+    "instructions": "Run Keyword Extractor on out/paraphrased.txt. Save the most important keywords and phrases to out/keywords.txt, one per line.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/keywords.txt"
+    ],
+    "area": [
+     "out/keywords.txt"
+    ],
+    "done_when": [
+     "test -s out/keywords.txt"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Audio Effects",
+    "instructions": "Read out/keywords.txt and choose effects that suit the mood, setting and subject of the keywords. For example, a cave or hall suggests reverb, a crowd or choir suggests chorus, and clarity or speech suggests equalization. If the keywords suggest nothing specific, use light equalization. Write a short instruction naming each effect, its strength and the keyword behind it to out/effects.txt. Then run Audio Effects with that instruction on the user's example.wav. Save the result as out/example_effects.wav and leave the original unchanged.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/effects.txt",
+     "out/example_effects.wav"
+    ],
+    "area": [
+     "out/effects.txt",
+     "out/example_effects.wav"
+    ],
+    "done_when": [
+     "test -s out/effects.txt",
+     "test -s out/example_effects.wav",
+     "! cmp -s example.wav out/example_effects.wav"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_725ee6afe66b",
+  "plan": "Check the grammar of the user's text, paraphrase it, extract keywords, and apply matching audio effects to example.wav",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_fdf12efd86dd",
+    "title": "Text Grammar Checker",
+    "instructions": "Run Text Grammar Checker on the user's text. The request does not include the text itself, so get it from the user first and do not invent one. Apply the suggested corrections without changing the meaning. Save the corrected text to out/corrected.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/corrected.txt"
+    ],
+    "area": [
+     "out/corrected.txt"
+    ],
+    "done_when": [
+     "test -s out/corrected.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_8a1a2aa8ebeb",
+    "title": "Text Paraphraser",
+    "instructions": "Run Text Paraphraser on out/corrected.txt. Keep the original meaning, including names, numbers and tone, and compare the result with the input to confirm this. Save it to out/paraphrased.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/paraphrased.txt"
+    ],
+    "area": [
+     "out/paraphrased.txt"
+    ],
+    "done_when": [
+     "test -s out/paraphrased.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_8c7cca315bff",
+    "title": "Keyword Extractor",
+    "instructions": "Run Keyword Extractor on out/paraphrased.txt. Save the most important keywords and phrases to out/keywords.txt, one per line.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/keywords.txt"
+    ],
+    "area": [
+     "out/keywords.txt"
+    ],
+    "done_when": [
+     "test -s out/keywords.txt"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_d0c4d898d490",
+    "title": "Audio Effects",
+    "instructions": "Read out/keywords.txt and choose effects that suit the mood, setting and subject of the keywords. For example, a cave or hall suggests reverb, a crowd or choir suggests chorus, and clarity or speech suggests equalization. If the keywords suggest nothing specific, use light equalization. Write a short instruction naming each effect, its strength and the keyword behind it to out/effects.txt. Then run Audio Effects with that instruction on the user's example.wav. Save the result as out/example_effects.wav and leave the original unchanged.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/effects.txt",
+     "out/example_effects.wav"
+    ],
+    "area": [
+     "out/effects.txt",
+     "out/example_effects.wav"
+    ],
+    "done_when": [
+     "test -s out/effects.txt",
+     "test -s out/example_effects.wav",
+     "! cmp -s example.wav out/example_effects.wav"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

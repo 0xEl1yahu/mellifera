@@ -1,0 +1,285 @@
+{
+ "id": "003fccc6372b",
+ "ok": true,
+ "cost_usd": 0.029046,
+ "seconds": 8.9,
+ "draft": {
+  "version": 1,
+  "plan": "Sync the voiceover in example.wav to example.mp4, then transcribe, correct, extract keywords from and simplify the speech",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: synced video and raw transcript"
+   },
+   {
+    "id": "M2",
+    "name": "Corrected text, keywords and simplified text"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Video Synchronization",
+    "instructions": "Call Video Synchronization with the video 'example.mp4' and the voiceover 'example.wav'. Align the timing of the voiceover with the visuals. Save the result as out/example_synced.mp4 and leave both input files unchanged.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/example_synced.mp4"
+    ],
+    "area": [
+     "out/example_synced.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -show_entries stream=codec_type -of csv=p=0 out/example_synced.mp4 | grep -q video",
+     "ffprobe -v error -show_entries stream=codec_type -of csv=p=0 out/example_synced.mp4 | grep -q audio"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Audio-to-Text",
+    "instructions": "Call Audio-to-Text on 'example.wav' to transcribe all of the speech. Use the original voiceover file, not the synced video. Save the unedited transcript as out/transcript.txt.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Text Grammar Checker",
+    "instructions": "Call Text Grammar Checker on the contents of out/transcript.txt. Apply the suggested grammar corrections without changing the meaning or dropping content. Save the full corrected text as out/transcript_corrected.txt.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/transcript_corrected.txt"
+    ],
+    "area": [
+     "out/transcript_corrected.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript_corrected.txt"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Keyword Extractor",
+    "instructions": "Call Keyword Extractor on the contents of out/transcript_corrected.txt to get the most important keywords and phrases. Save them one per line as out/keywords.txt.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/keywords.txt"
+    ],
+    "area": [
+     "out/keywords.txt"
+    ],
+    "done_when": [
+     "test -s out/keywords.txt"
+    ]
+   },
+   {
+    "id": "T5",
+    "title": "Text Simplifier",
+    "instructions": "Call Text Simplifier on the contents of out/transcript_corrected.txt. Rewrite it in plainer language that is easier to understand, keeping all the main points. Save the result as out/transcript_simplified.txt.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript_simplified.txt"
+    ],
+    "area": [
+     "out/transcript_simplified.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript_simplified.txt"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_27bd742d5a68",
+  "plan": "Sync the voiceover in example.wav to example.mp4, then transcribe, correct, extract keywords from and simplify the speech",
+  "critical_path": [
+   "T2",
+   "T3",
+   "T4"
+  ],
+  "waves": [
+   [
+    "T2",
+    "T1"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4",
+    "T5"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_246020cbf84a",
+    "title": "Video Synchronization",
+    "instructions": "Call Video Synchronization with the video 'example.mp4' and the voiceover 'example.wav'. Align the timing of the voiceover with the visuals. Save the result as out/example_synced.mp4 and leave both input files unchanged.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/example_synced.mp4"
+    ],
+    "area": [
+     "out/example_synced.mp4"
+    ],
+    "done_when": [
+     "ffprobe -v error -show_entries stream=codec_type -of csv=p=0 out/example_synced.mp4 | grep -q video",
+     "ffprobe -v error -show_entries stream=codec_type -of csv=p=0 out/example_synced.mp4 | grep -q audio"
+    ],
+    "depends_on": [],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 1,
+    "priority": 2,
+    "on_critical_path": false
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_e49a7da90417",
+    "title": "Audio-to-Text",
+    "instructions": "Call Audio-to-Text on 'example.wav' to transcribe all of the speech. Use the original voiceover file, not the synced video. Save the unedited transcript as out/transcript.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript.txt"
+    ],
+    "area": [
+     "out/transcript.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4",
+     "T5"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_3f284665836a",
+    "title": "Text Grammar Checker",
+    "instructions": "Call Text Grammar Checker on the contents of out/transcript.txt. Apply the suggested grammar corrections without changing the meaning or dropping content. Save the full corrected text as out/transcript_corrected.txt.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/transcript_corrected.txt"
+    ],
+    "area": [
+     "out/transcript_corrected.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript_corrected.txt"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4",
+     "T5"
+    ],
+    "leads_to": [
+     "T4",
+     "T5"
+    ],
+    "wave": 2,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_fa0a9161cc94",
+    "title": "Keyword Extractor",
+    "instructions": "Call Keyword Extractor on the contents of out/transcript_corrected.txt to get the most important keywords and phrases. Save them one per line as out/keywords.txt.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/keywords.txt"
+    ],
+    "area": [
+     "out/keywords.txt"
+    ],
+    "done_when": [
+     "test -s out/keywords.txt"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 4,
+    "on_critical_path": true
+   },
+   {
+    "id": "T5",
+    "fingerprint": "tk_90444ced7dff",
+    "title": "Text Simplifier",
+    "instructions": "Call Text Simplifier on the contents of out/transcript_corrected.txt. Rewrite it in plainer language that is easier to understand, keeping all the main points. Save the result as out/transcript_simplified.txt.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/transcript_simplified.txt"
+    ],
+    "area": [
+     "out/transcript_simplified.txt"
+    ],
+    "done_when": [
+     "test -s out/transcript_simplified.txt"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 5,
+    "on_critical_path": false
+   }
+  ]
+ }
+}

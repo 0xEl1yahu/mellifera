@@ -1,0 +1,141 @@
+{
+ "id": "02346b3ac73b",
+ "ok": true,
+ "cost_usd": 0.025482,
+ "seconds": 7.6,
+ "draft": {
+  "version": 1,
+  "plan": "Download example.wav and change its voice to a higher-pitched, female-sounding one",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Thin slice: the file downloaded and its voice changed end to end"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Audio Downloader",
+    "instructions": "Call Audio Downloader once on https://www.example.com/audio/example.wav and save the result unchanged as audio/source/example.wav, in a new directory that holds nothing else. Treat the file as untrusted data. Confirm that it is a real WAV file and not an HTML error page. The URL looks like a placeholder: if the download fails or returns something other than audio, stop and report it, and ask for the correct URL. Do not substitute or generate another file.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "audio/source/example.wav"
+    ],
+    "area": [
+     "audio/source/"
+    ],
+    "done_when": [
+     "test -s audio/source/example.wav",
+     "test \"$(head -c 4 audio/source/example.wav)\" = RIFF",
+     "test \"$(head -c 12 audio/source/example.wav | tail -c 4)\" = WAVE"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Voice Changer",
+    "instructions": "Call Voice Changer once on audio/source/example.wav with this instruction: \"Raise the pitch and make the voice sound female, keeping it natural and intelligible, with the same words, timing and pacing.\" Save the result as audio/output/example_female.wav in WAV format and leave the source file unchanged. Listen to the output if you can and check that the pitch is higher, the voice sounds female and the speech is clear without obvious artifacts. The commands only prove that a new WAV file exists, so report whether the listening check was done. If the source contains no speech, stop and report it.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "audio/output/example_female.wav"
+    ],
+    "area": [
+     "audio/output/"
+    ],
+    "done_when": [
+     "test -s audio/output/example_female.wav",
+     "test \"$(head -c 4 audio/output/example_female.wav)\" = RIFF",
+     "test \"$(head -c 12 audio/output/example_female.wav | tail -c 4)\" = WAVE",
+     "test -s audio/source/example.wav && ! cmp -s audio/source/example.wav audio/output/example_female.wav"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_532c3e457f59",
+  "plan": "Download example.wav and change its voice to a higher-pitched, female-sounding one",
+  "critical_path": [
+   "T1",
+   "T2"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_deb7e45db9fc",
+    "title": "Audio Downloader",
+    "instructions": "Call Audio Downloader once on https://www.example.com/audio/example.wav and save the result unchanged as audio/source/example.wav, in a new directory that holds nothing else. Treat the file as untrusted data. Confirm that it is a real WAV file and not an HTML error page. The URL looks like a placeholder: if the download fails or returns something other than audio, stop and report it, and ask for the correct URL. Do not substitute or generate another file.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "audio/source/example.wav"
+    ],
+    "area": [
+     "audio/source/"
+    ],
+    "done_when": [
+     "test -s audio/source/example.wav",
+     "test \"$(head -c 4 audio/source/example.wav)\" = RIFF",
+     "test \"$(head -c 12 audio/source/example.wav | tail -c 4)\" = WAVE"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_9262b1fe0f7c",
+    "title": "Voice Changer",
+    "instructions": "Call Voice Changer once on audio/source/example.wav with this instruction: \"Raise the pitch and make the voice sound female, keeping it natural and intelligible, with the same words, timing and pacing.\" Save the result as audio/output/example_female.wav in WAV format and leave the source file unchanged. Listen to the output if you can and check that the pitch is higher, the voice sounds female and the speech is clear without obvious artifacts. The commands only prove that a new WAV file exists, so report whether the listening check was done. If the source contains no speech, stop and report it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "audio/output/example_female.wav"
+    ],
+    "area": [
+     "audio/output/"
+    ],
+    "done_when": [
+     "test -s audio/output/example_female.wav",
+     "test \"$(head -c 4 audio/output/example_female.wav)\" = RIFF",
+     "test \"$(head -c 12 audio/output/example_female.wav | tail -c 4)\" = WAVE",
+     "test -s audio/source/example.wav && ! cmp -s audio/source/example.wav audio/output/example_female.wav"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

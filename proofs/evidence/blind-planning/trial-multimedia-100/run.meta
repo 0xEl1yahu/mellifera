@@ -1,0 +1,8 @@
+{
+ "set": "taskbench-multimedia",
+ "count": 100,
+ "skip": 12,
+ "model": "sonnet",
+ "mellifera": "mellifera 0.1.0+b28b4a64f6e0",
+ "guide_sha256": "9752979f298ae60580123ed40250a3d4fcac8752fbe7c1d11393e063f4cc7c87"
+}

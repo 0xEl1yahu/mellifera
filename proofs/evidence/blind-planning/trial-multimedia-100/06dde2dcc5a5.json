@@ -1,0 +1,186 @@
+{
+ "id": "06dde2dcc5a5",
+ "ok": true,
+ "cost_usd": 0.024714,
+ "seconds": 6.4,
+ "draft": {
+  "version": 1,
+  "plan": "Translate a French excerpt about the Eiffel Tower into English, summarize it, and find an image representing the summary",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "End to end: translation, summary and matching image"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Text Translator",
+    "instructions": "Translate this French text into English: 'La tour Eiffel est une tour de fer puddl\u00e9 de 324 m\u00e8tres de haut situ\u00e9e \u00e0 Paris. Son nom vient de l'ing\u00e9nieur Gustave Eiffel.' Keep the facts exact: puddled iron (wrought iron), 324 metres, Paris, and named after the engineer Gustave Eiffel. Save only the English translation to out/translation.txt.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/translation.txt"
+    ],
+    "area": [
+     "out/translation.txt"
+    ],
+    "done_when": [
+     "grep -qi 'iron' out/translation.txt && grep -q '324' out/translation.txt && grep -q 'Gustave Eiffel' out/translation.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Text Summarizer",
+    "instructions": "Summarize the English text in out/translation.txt, a short passage about the Eiffel Tower, into one sentence shorter than the original. Keep the main points, including the name 'Eiffel Tower' and its location, Paris. Save only the summary to out/summary.txt.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/summary.txt"
+    ],
+    "area": [
+     "out/summary.txt"
+    ],
+    "done_when": [
+     "grep -q 'Eiffel' out/summary.txt && grep -q 'Paris' out/summary.txt && test $(wc -c < out/summary.txt) -lt $(wc -c < out/translation.txt)"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Image Search",
+    "instructions": "Read the summary in out/summary.txt and search for an image that represents it, using a query based on its content (for example 'Eiffel Tower in Paris'). Pick one result that clearly shows the Eiffel Tower. Save only that image's URL to out/image_url.txt.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/image_url.txt"
+    ],
+    "area": [
+     "out/image_url.txt"
+    ],
+    "done_when": [
+     "grep -Eq '^https?://[^[:space:]]+$' out/image_url.txt"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_a6ce3813f14b",
+  "plan": "Translate a French excerpt about the Eiffel Tower into English, summarize it, and find an image representing the summary",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_6a992b1d7ede",
+    "title": "Text Translator",
+    "instructions": "Translate this French text into English: 'La tour Eiffel est une tour de fer puddl\u00e9 de 324 m\u00e8tres de haut situ\u00e9e \u00e0 Paris. Son nom vient de l'ing\u00e9nieur Gustave Eiffel.' Keep the facts exact: puddled iron (wrought iron), 324 metres, Paris, and named after the engineer Gustave Eiffel. Save only the English translation to out/translation.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/translation.txt"
+    ],
+    "area": [
+     "out/translation.txt"
+    ],
+    "done_when": [
+     "grep -qi 'iron' out/translation.txt && grep -q '324' out/translation.txt && grep -q 'Gustave Eiffel' out/translation.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_9679025a19a1",
+    "title": "Text Summarizer",
+    "instructions": "Summarize the English text in out/translation.txt, a short passage about the Eiffel Tower, into one sentence shorter than the original. Keep the main points, including the name 'Eiffel Tower' and its location, Paris. Save only the summary to out/summary.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/summary.txt"
+    ],
+    "area": [
+     "out/summary.txt"
+    ],
+    "done_when": [
+     "grep -q 'Eiffel' out/summary.txt && grep -q 'Paris' out/summary.txt && test $(wc -c < out/summary.txt) -lt $(wc -c < out/translation.txt)"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_11e24b8da8ba",
+    "title": "Image Search",
+    "instructions": "Read the summary in out/summary.txt and search for an image that represents it, using a query based on its content (for example 'Eiffel Tower in Paris'). Pick one result that clearly shows the Eiffel Tower. Save only that image's URL to out/image_url.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/image_url.txt"
+    ],
+    "area": [
+     "out/image_url.txt"
+    ],
+    "done_when": [
+     "grep -Eq '^https?://[^[:space:]]+$' out/image_url.txt"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

@@ -1,0 +1,186 @@
+{
+ "id": "0900bf033e96",
+ "ok": true,
+ "cost_usd": 0.025912000000000004,
+ "seconds": 8.0,
+ "draft": {
+  "version": 1,
+  "plan": "Combine two conference recordings into one audio file and write a text summary of what was said",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Combined recording, transcript and summary"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Audio Splicer",
+    "instructions": "Call Audio Splicer once to join example1.wav and example2.wav, in that order, into one file saved as output/combined.wav. Keep both recordings complete, with no trimming or overlap. Leave the originals unchanged.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/combined.wav"
+    ],
+    "area": [
+     "output/combined.wav"
+    ],
+    "done_when": [
+     "python3 -I -c \"import wave; d=lambda p:(lambda w:w.getnframes()/w.getframerate())(wave.open(p)); assert abs(d('output/combined.wav')-d('example1.wav')-d('example2.wav'))<1\""
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Audio-to-Text",
+    "instructions": "Call Audio-to-Text once on output/combined.wav and save the full transcript as output/transcript.txt. The audio is two online conference recordings joined end to end (example1.wav, then example2.wav). Keep the whole transcript, without summarizing or editing it. If the tool returns a partial result or an error, report it and do not fill in missing speech.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/transcript.txt"
+    ],
+    "area": [
+     "output/transcript.txt"
+    ],
+    "done_when": [
+     "test -s output/transcript.txt"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Text Summarizer",
+    "instructions": "Call Text Summarizer once on the full contents of output/transcript.txt and save the result as output/summary.txt. The transcript covers two online conference recordings. The summary should keep the main points, decisions and action items from both, and add nothing that is not in the transcript. If the transcript is in a language other than English, keep the summary in that language, since no translation was requested.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/summary.txt"
+    ],
+    "area": [
+     "output/summary.txt"
+    ],
+    "done_when": [
+     "test -s output/summary.txt && test $(wc -c < output/summary.txt) -lt $(wc -c < output/transcript.txt)"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_8fbd19157aa8",
+  "plan": "Combine two conference recordings into one audio file and write a text summary of what was said",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_cee0a1a3b608",
+    "title": "Audio Splicer",
+    "instructions": "Call Audio Splicer once to join example1.wav and example2.wav, in that order, into one file saved as output/combined.wav. Keep both recordings complete, with no trimming or overlap. Leave the originals unchanged.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/combined.wav"
+    ],
+    "area": [
+     "output/combined.wav"
+    ],
+    "done_when": [
+     "python3 -I -c \"import wave; d=lambda p:(lambda w:w.getnframes()/w.getframerate())(wave.open(p)); assert abs(d('output/combined.wav')-d('example1.wav')-d('example2.wav'))<1\""
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_4aebb9e135ff",
+    "title": "Audio-to-Text",
+    "instructions": "Call Audio-to-Text once on output/combined.wav and save the full transcript as output/transcript.txt. The audio is two online conference recordings joined end to end (example1.wav, then example2.wav). Keep the whole transcript, without summarizing or editing it. If the tool returns a partial result or an error, report it and do not fill in missing speech.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/transcript.txt"
+    ],
+    "area": [
+     "output/transcript.txt"
+    ],
+    "done_when": [
+     "test -s output/transcript.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_23f41b72f711",
+    "title": "Text Summarizer",
+    "instructions": "Call Text Summarizer once on the full contents of output/transcript.txt and save the result as output/summary.txt. The transcript covers two online conference recordings. The summary should keep the main points, decisions and action items from both, and add nothing that is not in the transcript. If the transcript is in a language other than English, keep the summary in that language, since no translation was requested.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/summary.txt"
+    ],
+    "area": [
+     "output/summary.txt"
+    ],
+    "done_when": [
+     "test -s output/summary.txt && test $(wc -c < output/summary.txt) -lt $(wc -c < output/transcript.txt)"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

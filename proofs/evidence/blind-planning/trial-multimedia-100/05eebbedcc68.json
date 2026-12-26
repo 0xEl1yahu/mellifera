@@ -1,0 +1,131 @@
+{
+ "id": "05eebbedcc68",
+ "ok": true,
+ "cost_usd": 0.022,
+ "seconds": 5.2,
+ "draft": {
+  "version": 1,
+  "plan": "Translate a French passage into English and rewrite it in simpler language",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Plain English version of the passage"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Text Translator",
+    "instructions": "Call the Text Translator tool to translate the French text below into English. Keep the full meaning, including the idiom 'appeler un chat un chat' (English equivalent: 'call a spade a spade'). Save the English translation to out/translation.txt.\n\nText: 'Le langage du pouvoir proc\u00e8de souvent par euph\u00e9mismes. Cela permet de dire les choses sans appeler un chat un chat, ou, plus pr\u00e9cis\u00e9ment, sans encourir le danger de les nommer avec des mots qui risquent de heurter le public.'",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/translation.txt"
+    ],
+    "area": [
+     "out/translation.txt"
+    ],
+    "done_when": [
+     "test -s out/translation.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Text Simplifier",
+    "instructions": "Call the Text Simplifier tool on the English translation in out/translation.txt. Rewrite it in short, everyday English, explaining 'euphemism' in plain words, without changing the meaning: people in power often use softer words so they can talk about things without naming them bluntly and risking upsetting the public. Save the result to out/simplified.txt, and give the user both the translation and the simplified version.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/simplified.txt"
+    ],
+    "area": [
+     "out/simplified.txt"
+    ],
+    "done_when": [
+     "test -s out/simplified.txt"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_9a757a1066a2",
+  "plan": "Translate a French passage into English and rewrite it in simpler language",
+  "critical_path": [
+   "T1",
+   "T2"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_36021794c7c4",
+    "title": "Text Translator",
+    "instructions": "Call the Text Translator tool to translate the French text below into English. Keep the full meaning, including the idiom 'appeler un chat un chat' (English equivalent: 'call a spade a spade'). Save the English translation to out/translation.txt.\n\nText: 'Le langage du pouvoir proc\u00e8de souvent par euph\u00e9mismes. Cela permet de dire les choses sans appeler un chat un chat, ou, plus pr\u00e9cis\u00e9ment, sans encourir le danger de les nommer avec des mots qui risquent de heurter le public.'",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/translation.txt"
+    ],
+    "area": [
+     "out/translation.txt"
+    ],
+    "done_when": [
+     "test -s out/translation.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_eb9542cc342c",
+    "title": "Text Simplifier",
+    "instructions": "Call the Text Simplifier tool on the English translation in out/translation.txt. Rewrite it in short, everyday English, explaining 'euphemism' in plain words, without changing the meaning: people in power often use softer words so they can talk about things without naming them bluntly and risking upsetting the public. Save the result to out/simplified.txt, and give the user both the translation and the simplified version.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/simplified.txt"
+    ],
+    "area": [
+     "out/simplified.txt"
+    ],
+    "done_when": [
+     "test -s out/simplified.txt"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

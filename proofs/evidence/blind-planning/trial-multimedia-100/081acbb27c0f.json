@@ -1,0 +1,137 @@
+{
+ "id": "081acbb27c0f",
+ "ok": true,
+ "cost_usd": 0.021207999999999998,
+ "seconds": 4.9,
+ "draft": {
+  "version": 1,
+  "plan": "Produce a short English summary of a French text",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "Translate the French text and summarize it in English"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Text Translator",
+    "instructions": "Call Text Translator to translate this French text into English: \"Le temps est agr\u00e9able aujourd'hui. J'aime le soleil et la brise l\u00e9g\u00e8re.\" Keep the full meaning and don't summarize at this step. Save only the English translation to out/translation.txt.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/translation.txt"
+    ],
+    "area": [
+     "out/translation.txt"
+    ],
+    "done_when": [
+     "test -s out/translation.txt",
+     "grep -qi 'sun' out/translation.txt",
+     "grep -qi 'breeze' out/translation.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Text Summarizer",
+    "instructions": "Call Text Summarizer on the English translation in out/translation.txt. Ask for one short English sentence, shorter than the translation, that keeps the main points: the weather is pleasant today, and the speaker enjoys the sun and light breeze. Save only the summary to out/summary.txt and give it to the user.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/summary.txt"
+    ],
+    "area": [
+     "out/summary.txt"
+    ],
+    "done_when": [
+     "test -s out/summary.txt",
+     "test $(wc -w < out/summary.txt) -lt $(wc -w < out/translation.txt)"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_6f1b17ea787b",
+  "plan": "Produce a short English summary of a French text",
+  "critical_path": [
+   "T1",
+   "T2"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_63c7b3862c38",
+    "title": "Text Translator",
+    "instructions": "Call Text Translator to translate this French text into English: \"Le temps est agr\u00e9able aujourd'hui. J'aime le soleil et la brise l\u00e9g\u00e8re.\" Keep the full meaning and don't summarize at this step. Save only the English translation to out/translation.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/translation.txt"
+    ],
+    "area": [
+     "out/translation.txt"
+    ],
+    "done_when": [
+     "test -s out/translation.txt",
+     "grep -qi 'sun' out/translation.txt",
+     "grep -qi 'breeze' out/translation.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_b586099239ee",
+    "title": "Text Summarizer",
+    "instructions": "Call Text Summarizer on the English translation in out/translation.txt. Ask for one short English sentence, shorter than the translation, that keeps the main points: the weather is pleasant today, and the speaker enjoys the sun and light breeze. Save only the summary to out/summary.txt and give it to the user.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/summary.txt"
+    ],
+    "area": [
+     "out/summary.txt"
+    ],
+    "done_when": [
+     "test -s out/summary.txt",
+     "test $(wc -w < out/summary.txt) -lt $(wc -w < out/translation.txt)"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   }
+  ]
+ }
+}

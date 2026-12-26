@@ -1,0 +1,124 @@
+{
+ "id": "03d93504a3bd",
+ "ok": true,
+ "cost_usd": 0.024454000000000004,
+ "seconds": 6.5,
+ "draft": {
+  "version": 1,
+  "plan": "Write a new version of the article on exercise and mental health, and find related videos",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "New version of the article"
+   },
+   {
+    "id": "M2",
+    "name": "Related videos"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "Article Spinner",
+    "instructions": "Call Article Spinner on the article below to produce a new version. Keep the meaning and main claims: exercise reduces stress, improves mood and cognitive function, can reduce symptoms of depression, anxiety and mood disorders, and benefits well-being in the short and long term. Do not add statistics, studies or stronger claims. Read the result, fix any awkward or inaccurate synonym substitutions, and save it to output/article.md.\n\nOriginal article:\n'Exercise is an important factor in maintaining good mental health. It helps reduce stress, improve mood, and even boost cognitive function. Studies have shown that regular physical activity can significantly reduce symptoms of depression, anxiety, and various mood disorders. By incorporating exercise into daily routines, people can experience increased overall mental well-being, both in the short-term and long-term.'",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/article.md"
+    ],
+    "area": [
+     "output/article.md"
+    ],
+    "done_when": [
+     "test -s output/article.md"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Video Search",
+    "instructions": "Call Video Search with the query 'benefits of exercise for mental health: stress, depression, anxiety, mood'. Pick 3 to 5 relevant videos, preferring those from health organisations, universities or qualified clinicians. Save them to output/videos.md, one per line as '- [title](URL): source, one sentence on why it is relevant'. Use only titles and URLs returned by the search. Do not download the videos.",
+    "depends_on": [],
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/videos.md"
+    ],
+    "area": [
+     "output/videos.md"
+    ],
+    "done_when": [
+     "test \"$(grep -cE '^- \\[.+\\]\\(https?://[^)]+\\)' output/videos.md)\" -ge 3"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_b47cdecb231f",
+  "plan": "Write a new version of the article on exercise and mental health, and find related videos",
+  "critical_path": [
+   "T1"
+  ],
+  "waves": [
+   [
+    "T1",
+    "T2"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_ba5fe7c8d23a",
+    "title": "Article Spinner",
+    "instructions": "Call Article Spinner on the article below to produce a new version. Keep the meaning and main claims: exercise reduces stress, improves mood and cognitive function, can reduce symptoms of depression, anxiety and mood disorders, and benefits well-being in the short and long term. Do not add statistics, studies or stronger claims. Read the result, fix any awkward or inaccurate synonym substitutions, and save it to output/article.md.\n\nOriginal article:\n'Exercise is an important factor in maintaining good mental health. It helps reduce stress, improve mood, and even boost cognitive function. Studies have shown that regular physical activity can significantly reduce symptoms of depression, anxiety, and various mood disorders. By incorporating exercise into daily routines, people can experience increased overall mental well-being, both in the short-term and long-term.'",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "output/article.md"
+    ],
+    "area": [
+     "output/article.md"
+    ],
+    "done_when": [
+     "test -s output/article.md"
+    ],
+    "depends_on": [],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_7b0ebfadd759",
+    "title": "Video Search",
+    "instructions": "Call Video Search with the query 'benefits of exercise for mental health: stress, depression, anxiety, mood'. Pick 3 to 5 relevant videos, preferring those from health organisations, universities or qualified clinicians. Save them to output/videos.md, one per line as '- [title](URL): source, one sentence on why it is relevant'. Use only titles and URLs returned by the search. Do not download the videos.",
+    "milestone": "M2",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "output/videos.md"
+    ],
+    "area": [
+     "output/videos.md"
+    ],
+    "done_when": [
+     "test \"$(grep -cE '^- \\[.+\\]\\(https?://[^)]+\\)' output/videos.md)\" -ge 3"
+    ],
+    "depends_on": [],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 1,
+    "priority": 2,
+    "on_critical_path": false
+   }
+  ]
+ }
+}

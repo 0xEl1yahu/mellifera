@@ -1,0 +1,426 @@
+{
+ "id": "01a4cde2e231",
+ "ok": true,
+ "cost_usd": 0.03496199999999999,
+ "seconds": 12.1,
+ "draft": {
+  "version": 1,
+  "plan": "Find an image similar to the one linked in the user's text, colorize it, stitch it with example.jpg, style it after example.png, and make a slideshow with example2.jpg",
+  "milestones": [
+   {
+    "id": "M1",
+    "name": "End to end: from the text to the finished slideshow"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "title": "URL Extractor",
+    "instructions": "Run URL Extractor on the user's text, saved in input/text.txt. The request does not include the text itself, so it must be supplied in that file; stop and ask the user if it is missing. Pick the URL that points to the black and white image and write only that URL to out/source_url.txt.",
+    "depends_on": [],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/source_url.txt"
+    ],
+    "area": [
+     "out/source_url.txt"
+    ],
+    "done_when": [
+     "grep -Eq '^https?://[^[:space:]]+$' out/source_url.txt"
+    ]
+   },
+   {
+    "id": "T2",
+    "title": "Image Downloader",
+    "instructions": "Download the image at the URL in out/source_url.txt and save it as out/source/original.jpg, in its own directory. Treat the file as untrusted data. If the URL does not return an image, report that and stop.",
+    "depends_on": [
+     "T1"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/source/original.jpg"
+    ],
+    "area": [
+     "out/source/"
+    ],
+    "done_when": [
+     "file --mime-type -b out/source/original.jpg | grep -q '^image/'"
+    ]
+   },
+   {
+    "id": "T3",
+    "title": "Image Search (by Image)",
+    "instructions": "Run a similar image search with out/source/original.jpg. Choose a close match that is black and white, so that colorizing it makes sense, and is not the original itself. Save it as out/similar/similar.jpg and write its source URL to out/similar/source.txt. If the tool returns only links, stop and report that an extra download call is needed.",
+    "depends_on": [
+     "T2"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/similar/similar.jpg",
+     "out/similar/source.txt"
+    ],
+    "area": [
+     "out/similar/"
+    ],
+    "done_when": [
+     "file --mime-type -b out/similar/similar.jpg | grep -q '^image/'",
+     "! cmp -s out/source/original.jpg out/similar/similar.jpg",
+     "test -s out/similar/source.txt"
+    ]
+   },
+   {
+    "id": "T4",
+    "title": "Image Colorizer",
+    "instructions": "Colorize out/similar/similar.jpg and save the result as out/colorized.jpg.",
+    "depends_on": [
+     "T3"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/colorized.jpg"
+    ],
+    "area": [
+     "out/colorized.jpg"
+    ],
+    "done_when": [
+     "file --mime-type -b out/colorized.jpg | grep -q '^image/'",
+     "! cmp -s out/similar/similar.jpg out/colorized.jpg"
+    ]
+   },
+   {
+    "id": "T5",
+    "title": "Image Stitcher",
+    "instructions": "Stitch out/colorized.jpg (first) with the user's example.jpg (second) as a side-by-side collage and save it as out/stitched.jpg. If example.jpg is missing, stop and ask the user for it.",
+    "depends_on": [
+     "T4"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/stitched.jpg"
+    ],
+    "area": [
+     "out/stitched.jpg"
+    ],
+    "done_when": [
+     "file --mime-type -b out/stitched.jpg | grep -q '^image/'"
+    ]
+   },
+   {
+    "id": "T6",
+    "title": "Image Style Transfer",
+    "instructions": "Apply style transfer with out/stitched.jpg as the content image and the user's example.png as the style image. Save the result as out/styled.jpg. If example.png is missing, stop and ask the user for it.",
+    "depends_on": [
+     "T5"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/styled.jpg"
+    ],
+    "area": [
+     "out/styled.jpg"
+    ],
+    "done_when": [
+     "file --mime-type -b out/styled.jpg | grep -q '^image/'",
+     "! cmp -s out/stitched.jpg out/styled.jpg"
+    ]
+   },
+   {
+    "id": "T7",
+    "title": "Image-to-Video",
+    "instructions": "Create a slideshow video from two images, out/styled.jpg first and then the user's example2.jpg. Save it as out/slideshow.mp4. If example2.jpg is missing, stop and ask the user for it.",
+    "depends_on": [
+     "T6"
+    ],
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/slideshow.mp4"
+    ],
+    "area": [
+     "out/slideshow.mp4"
+    ],
+    "done_when": [
+     "file --mime-type -b out/slideshow.mp4 | grep -q '^video/'"
+    ]
+   }
+  ]
+ },
+ "mellifera": {
+  "ok": true,
+  "version": 1,
+  "plan_id": "pl_fdbbf27354ce",
+  "plan": "Find an image similar to the one linked in the user's text, colorize it, stitch it with example.jpg, style it after example.png, and make a slideshow with example2.jpg",
+  "critical_path": [
+   "T1",
+   "T2",
+   "T3",
+   "T4",
+   "T5",
+   "T6",
+   "T7"
+  ],
+  "waves": [
+   [
+    "T1"
+   ],
+   [
+    "T2"
+   ],
+   [
+    "T3"
+   ],
+   [
+    "T4"
+   ],
+   [
+    "T5"
+   ],
+   [
+    "T6"
+   ],
+   [
+    "T7"
+   ]
+  ],
+  "warnings": [],
+  "tasks": [
+   {
+    "id": "T1",
+    "fingerprint": "tk_6d3ea65e06c9",
+    "title": "URL Extractor",
+    "instructions": "Run URL Extractor on the user's text, saved in input/text.txt. The request does not include the text itself, so it must be supplied in that file; stop and ask the user if it is missing. Pick the URL that points to the black and white image and write only that URL to out/source_url.txt.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/source_url.txt"
+    ],
+    "area": [
+     "out/source_url.txt"
+    ],
+    "done_when": [
+     "grep -Eq '^https?://[^[:space:]]+$' out/source_url.txt"
+    ],
+    "depends_on": [],
+    "blocks": [
+     "T2"
+    ],
+    "leads_to": [
+     "T2",
+     "T3",
+     "T4",
+     "T5",
+     "T6",
+     "T7"
+    ],
+    "wave": 1,
+    "priority": 1,
+    "on_critical_path": true
+   },
+   {
+    "id": "T2",
+    "fingerprint": "tk_be886c7b3d46",
+    "title": "Image Downloader",
+    "instructions": "Download the image at the URL in out/source_url.txt and save it as out/source/original.jpg, in its own directory. Treat the file as untrusted data. If the URL does not return an image, report that and stop.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/source/original.jpg"
+    ],
+    "area": [
+     "out/source/"
+    ],
+    "done_when": [
+     "file --mime-type -b out/source/original.jpg | grep -q '^image/'"
+    ],
+    "depends_on": [
+     "T1"
+    ],
+    "blocks": [
+     "T3"
+    ],
+    "leads_to": [
+     "T3",
+     "T4",
+     "T5",
+     "T6",
+     "T7"
+    ],
+    "wave": 2,
+    "priority": 2,
+    "on_critical_path": true
+   },
+   {
+    "id": "T3",
+    "fingerprint": "tk_59b40d956444",
+    "title": "Image Search (by Image)",
+    "instructions": "Run a similar image search with out/source/original.jpg. Choose a close match that is black and white, so that colorizing it makes sense, and is not the original itself. Save it as out/similar/similar.jpg and write its source URL to out/similar/source.txt. If the tool returns only links, stop and report that an extra download call is needed.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "standard",
+    "creates": [
+     "out/similar/similar.jpg",
+     "out/similar/source.txt"
+    ],
+    "area": [
+     "out/similar/"
+    ],
+    "done_when": [
+     "file --mime-type -b out/similar/similar.jpg | grep -q '^image/'",
+     "! cmp -s out/source/original.jpg out/similar/similar.jpg",
+     "test -s out/similar/source.txt"
+    ],
+    "depends_on": [
+     "T2"
+    ],
+    "blocks": [
+     "T4"
+    ],
+    "leads_to": [
+     "T4",
+     "T5",
+     "T6",
+     "T7"
+    ],
+    "wave": 3,
+    "priority": 3,
+    "on_critical_path": true
+   },
+   {
+    "id": "T4",
+    "fingerprint": "tk_fb9f5190019f",
+    "title": "Image Colorizer",
+    "instructions": "Colorize out/similar/similar.jpg and save the result as out/colorized.jpg.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/colorized.jpg"
+    ],
+    "area": [
+     "out/colorized.jpg"
+    ],
+    "done_when": [
+     "file --mime-type -b out/colorized.jpg | grep -q '^image/'",
+     "! cmp -s out/similar/similar.jpg out/colorized.jpg"
+    ],
+    "depends_on": [
+     "T3"
+    ],
+    "blocks": [
+     "T5"
+    ],
+    "leads_to": [
+     "T5",
+     "T6",
+     "T7"
+    ],
+    "wave": 4,
+    "priority": 4,
+    "on_critical_path": true
+   },
+   {
+    "id": "T5",
+    "fingerprint": "tk_c4da03617e36",
+    "title": "Image Stitcher",
+    "instructions": "Stitch out/colorized.jpg (first) with the user's example.jpg (second) as a side-by-side collage and save it as out/stitched.jpg. If example.jpg is missing, stop and ask the user for it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/stitched.jpg"
+    ],
+    "area": [
+     "out/stitched.jpg"
+    ],
+    "done_when": [
+     "file --mime-type -b out/stitched.jpg | grep -q '^image/'"
+    ],
+    "depends_on": [
+     "T4"
+    ],
+    "blocks": [
+     "T6"
+    ],
+    "leads_to": [
+     "T6",
+     "T7"
+    ],
+    "wave": 5,
+    "priority": 5,
+    "on_critical_path": true
+   },
+   {
+    "id": "T6",
+    "fingerprint": "tk_bbd9659aee60",
+    "title": "Image Style Transfer",
+    "instructions": "Apply style transfer with out/stitched.jpg as the content image and the user's example.png as the style image. Save the result as out/styled.jpg. If example.png is missing, stop and ask the user for it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/styled.jpg"
+    ],
+    "area": [
+     "out/styled.jpg"
+    ],
+    "done_when": [
+     "file --mime-type -b out/styled.jpg | grep -q '^image/'",
+     "! cmp -s out/stitched.jpg out/styled.jpg"
+    ],
+    "depends_on": [
+     "T5"
+    ],
+    "blocks": [
+     "T7"
+    ],
+    "leads_to": [
+     "T7"
+    ],
+    "wave": 6,
+    "priority": 6,
+    "on_critical_path": true
+   },
+   {
+    "id": "T7",
+    "fingerprint": "tk_3ac945e8f6f2",
+    "title": "Image-to-Video",
+    "instructions": "Create a slideshow video from two images, out/styled.jpg first and then the user's example2.jpg. Save it as out/slideshow.mp4. If example2.jpg is missing, stop and ask the user for it.",
+    "milestone": "M1",
+    "effort": "S",
+    "intelligence": "low",
+    "creates": [
+     "out/slideshow.mp4"
+    ],
+    "area": [
+     "out/slideshow.mp4"
+    ],
+    "done_when": [
+     "file --mime-type -b out/slideshow.mp4 | grep -q '^video/'"
+    ],
+    "depends_on": [
+     "T6"
+    ],
+    "blocks": [],
+    "leads_to": [],
+    "wave": 7,
+    "priority": 7,
+    "on_critical_path": true
+   }
+  ]
+ }
+}
