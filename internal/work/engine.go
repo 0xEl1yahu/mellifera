@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -17,8 +18,7 @@ import (
 // The ways running the graph worker can fail. Each comes wrapped in an
 // *EngineError; match them with errors.Is.
 var (
-	ErrEngineMissing  = errors.New("no Python interpreter for the graph worker")
-	ErrEngineVersion  = errors.New("the graph worker needs Python 3.13 or later")
+	ErrEngineMissing  = errors.New("no Rust graph worker")
 	ErrEngineFailed   = errors.New("the graph worker failed")
 	ErrEngineProtocol = errors.New("the graph worker broke its protocol")
 )
@@ -27,7 +27,7 @@ var (
 type EngineError struct {
 	Kind   error  // one of the ErrEngine values
 	Detail string // what happened, for people
-	Stderr string // what the interpreter wrote to stderr, if anything
+	Stderr string // what the worker wrote to stderr, if anything
 }
 
 func (e *EngineError) Error() string {
@@ -44,26 +44,35 @@ func engineErr(kind error, stderr, format string, a ...any) error {
 	return &EngineError{Kind: kind, Detail: fmt.Sprintf(format, a...), Stderr: stderr}
 }
 
-// EnginePythonEnv names the interpreter to run the worker with. Unset, it's
-// python3 on PATH.
-const EnginePythonEnv = "MELLIFERA_GRAPH_PYTHON"
+// EngineWorkerEnv points test binaries in temporary directories at the staged Rust executable.
+const EngineWorkerEnv = "MELLIFERA_GRAPH_RUST"
 
-// python finds the interpreter. Its version is the worker's to check: one
-// process per call, not two (the worker answers "python-version" when the
-// interpreter is too old).
-func python() (string, error) {
-	name := os.Getenv(EnginePythonEnv)
-	if name == "" {
-		name = "python3"
+// EngineExecutable resolves the worker beside this CLI. Never search the
+// working directory or PATH for a substitute.
+func EngineExecutable() (string, error) {
+	path := os.Getenv(EngineWorkerEnv)
+	if path == "" {
+		cli, err := os.Executable()
+		if err != nil {
+			return "", engineErr(ErrEngineMissing, "", "locating CLI: %v", err)
+		}
+		cli, err = filepath.EvalSymlinks(cli)
+		if err != nil {
+			return "", engineErr(ErrEngineMissing, "", "resolving CLI: %v", err)
+		}
+		path = filepath.Join(filepath.Dir(cli), "mellifera-graph")
 	}
-	py, err := exec.LookPath(name)
+	if !filepath.IsAbs(path) {
+		return "", engineErr(ErrEngineMissing, "", "%s must be an absolute path: %s", EngineWorkerEnv, path)
+	}
+	worker, err := exec.LookPath(path)
 	if err != nil {
-		return "", engineErr(ErrEngineMissing, "", "%s: %v", name, err)
+		return "", engineErr(ErrEngineMissing, "", "%s: %v", path, err)
 	}
-	return py, nil
+	return worker, nil
 }
 
-// The protocol, as docs/SPEC.md and the worker's docstring give it.
+// Protocol shared with internal/graph/rust.
 const protocol = 1
 
 type workerTask struct {
@@ -246,7 +255,7 @@ func request(g *graph.Graph, operation string, statuses map[string]string) worke
 // call runs the worker on one request and decodes its result into res,
 // whose JSON object must have exactly keys.
 func call(req workerRequest, res any, keys []string) error {
-	py, err := python()
+	program, err := EngineExecutable()
 	if err != nil {
 		return err
 	}
@@ -255,13 +264,11 @@ func call(req workerRequest, res any, keys []string) error {
 		return err
 	}
 	var stdout, stderr bytes.Buffer
-	// -S: the worker is standard library only, so site's start-up work is
-	// time spent for nothing.
-	cmd := exec.Command(py, "-I", "-B", "-S", "-c", graph.WorkerSource)
+	cmd := exec.Command(program)
 	cmd.Stdin = bytes.NewReader(body)
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
-		return engineErr(ErrEngineFailed, stderr.String(), "%s: %v", py, err)
+		return engineErr(ErrEngineFailed, stderr.String(), "%s: %v", program, err)
 	}
 	var resp workerResponse
 	if err := strict(stdout.Bytes(), &resp, nil); err != nil {
@@ -270,8 +277,6 @@ func call(req workerRequest, res any, keys []string) error {
 	switch {
 	case resp.Protocol != protocol:
 		return engineErr(ErrEngineProtocol, stderr.String(), "protocol %d, want %d", resp.Protocol, protocol)
-	case resp.Error != nil && resp.Error.Code == "python-version": // before it read the request
-		return engineErr(ErrEngineVersion, stderr.String(), "%s: %s", py, resp.Error.Message)
 	case resp.Operation == nil || *resp.Operation != req.Operation:
 		return engineErr(ErrEngineProtocol, stderr.String(), "operation not echoed")
 	case resp.Error != nil && resp.Result != nil:

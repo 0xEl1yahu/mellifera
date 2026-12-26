@@ -742,12 +742,20 @@ Found while slice 7 ran through Mellifera's own worktrees. Both are fixed:
 - `cmd/mellifera` is thin: it reads the arguments and input, calls the steps
   below, and writes the output. No logic lives here.
 - `internal/graph` is the core: `Load` parses and validates, checks for cycles,
-  and fixes identity; it does the area matching `start` and `land` use. It also
-  holds the embedded Python worker (`py/mellifera_graph.py`), which computes
-  everything in the table above and `next`'s `run`, `skip` and `done`. The
-  binary carries the worker and runs it with `python3` 3.13 or newer (or the
-  interpreter named by `MELLIFERA_GRAPH_PYTHON`). Go no longer has its own
-  scoring. Any engine failure, including a Python that is too old, exits 2.
+  and fixes identity. It also owns area matching for `start` and `land`.
+  Its `rust/` directory contains the `mellifera-graph` worker. Rust computes
+  ordering, direct links, descendants, priorities, waves, the critical path,
+  warnings and run evaluation. A task’s identity stays in Go.
+- The CLI and worker install together. `internal/work` resolves the worker
+  beside the actual CLI executable after following symlinks. Tests can set
+  `MELLIFERA_GRAPH_RUST` to an absolute executable path. Each command needing
+  computation sends one protocol-1 JSON request to one worker via stdin.
+  The worker returns one JSON response on stdout. Diagnostics go to stderr.
+  A missing executable, failed process or protocol violation exits the CLI
+  with code 2. There is no fallback. The worker runs offline.
+- Wave scheduling, readiness and Go claims use the same lexical path rule.
+  Clean slash-separated components before case folding, so `third/x/../a`
+  overlaps `third/a`. Match whole folder names and ignore blank entries.
 - `internal/render` holds the output JSON shapes (for `plan` and `next`) and the
   `--text` table.
 - `internal/work` holds everything that touches the repo: claims, worktrees,

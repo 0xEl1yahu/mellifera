@@ -41,37 +41,31 @@ Warnings
 
 ## Set it up
 
-You need [Go](https://go.dev/dl/) 1.27 or later. Mellifera uses only Go's standard library, so there's nothing else to install.
-
-Install the command:
-
-```bash
-go install github.com/0xEl1yahu/mellifera/cmd/mellifera@latest
-```
-
-Go puts it in `~/go/bin`. If your terminal can't find `mellifera` afterwards, add that folder to your PATH (for zsh; use `~/.bashrc` for bash), then open a new terminal:
-
-```bash
-echo 'export PATH="$HOME/go/bin:$PATH"' >> ~/.zshrc
-```
-
-Check it works:
-
-```bash
-mellifera version
-```
-
-Then give your agent the instructions. For Claude Code, clone the repo and run the install script. It copies the instructions to `~/.claude/skills/mellifera` and also runs `go install`, so it installs the command too and you can skip the `go install` step above:
+Build from a checkout with Git, Bash, [Go](https://go.dev/dl/) 1.27 or later and
+[Rust with Cargo](https://rustup.rs/). CI uses Rust 1.100.1. The installer
+builds the Go CLI and the Rust graph worker from the same checkout.
 
 ```bash
 git clone https://github.com/0xEl1yahu/mellifera.git
+cd mellifera
+scripts/install.sh
 ```
+
+For Claude Code, `scripts/install-skill.sh` installs both executables and the
+instructions in `~/.claude/skills/mellifera`. Running either installer again
+updates the executable pair. For other agents, see [Compatibility](#compatibility).
+
+The installer puts a link called `mellifera` in `GOBIN`, usually `~/go/bin`.
+Add that directory to your PATH. Keep the linked CLI together with its
+`mellifera-graph` sibling. A standalone `go install` only builds the CLI and
+leaves the worker missing. No language toolchain is needed at runtime.
+
+Check the installation from the checkout.
 
 ```bash
-mellifera/scripts/install-skill.sh
+mellifera version
+mellifera plan internal/graph/testdata/corpus/diamond.json
 ```
-
-Run the script again after pulling a new version. For other agents, see [Compatibility](#compatibility).
 
 Start a new agent session after installing, so it picks up the command and the instructions.
 
@@ -359,12 +353,12 @@ Each task has a title, instructions, the tasks it depends on, a milestone, a siz
 - **Agents:** any agent that can run a shell command can call Mellifera, and the output is plain JSON. The instructions name no particular agent and use no agent-only features.
   - **Claude Code:** tested. The install script sets it up.
   - **Codex, Antigravity and others:** expected to work, but not tested yet. Point the agent at `skills/mellifera/SKILL.md` as its instructions, or copy the file to wherever it reads skills from.
-- **Systems:** the command is plain Go, so it should build anywhere Go runs. It has only been tested on macOS (Apple silicon). The install script needs bash, so on Windows you'd copy the file by hand.
+- **Systems** — macOS and Linux are covered by CI. The paired installer needs Bash and symbolic links.
 
 ## Limits
 
 - **It can't judge the plan.** If the agent lists the wrong files in `area` or writes a check that proves nothing, Mellifera will accept it. It never judges the work beyond running each task's own `done_when`.
-- **It runs nothing but git and your checks.** It starts no agents and picks no models. The agent follows the instructions; if it ignores a step, Mellifera can't stop it. It can't stop an agent editing the main folder instead of its worktree: `start` and `land` refuse only when the main folder has uncommitted changes inside the task's area, and changes elsewhere go unseen. It can't stop an agent giving another's name with `--agent`, either. Claims stop accidents, not misuse. And it can do nothing about a harness that never calls `start` and `land`.
+- **It runs the graph worker, Git and your checks.** It starts no agents and picks no models. The agent follows the instructions; if it ignores a step, Mellifera can't stop it. It can't stop an agent editing the main folder instead of its worktree: `start` and `land` refuse only when the main folder has uncommitted changes inside the task's area, and changes elsewhere go unseen. It can't stop an agent giving another's name with `--agent`, either. Claims stop accidents, not misuse. And it can do nothing about a harness that never calls `start` and `land`.
 - **Records stay on your machine.** Claims, attempts and plan versions live in git references in your repo and are never pushed by Mellifera. A failing check's output is kept in them, and it can contain secrets. If you push them yourself, check what's in them first.
 - **Shared files are only as safe as `area`.** Tasks are kept apart by the paths they list, so overlap is avoided only if each task lists every path it will change.
 - **It isn't cheap to use on small jobs.** Each task gets its own subagent, which costs tokens. A one-part change doesn't need it.
@@ -374,8 +368,8 @@ Each task has a title, instructions, the tasks it depends on, a milestone, a siz
 
 Mellifera is a small project with no guaranteed support. To report a bug or ask a question, [open an issue](https://github.com/0xEl1yahu/mellifera/issues) with the command you ran and what it printed. Plans that gave a surprising order are especially useful.
 
-To work on it, read [`AGENTS.md`](AGENTS.md) for the rules and [`docs/SPEC.md`](docs/SPEC.md) for the design. Before a change, run:
+To work on it, read [`AGENTS.md`](AGENTS.md) for the rules and [`docs/SPEC.md`](docs/SPEC.md) for the design. [Worker build and test details](internal/graph/rust/README.md) include the benchmark commands. Run the full checks before submitting a change.
 
 ```bash
-gofmt -l . && go vet ./... && go test -race ./...
+scripts/check.sh
 ```

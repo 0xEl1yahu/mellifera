@@ -25,7 +25,7 @@ func readParity(t *testing.T, path string) string {
 	return string(b)
 }
 
-// TestCLIParity checks that the command line, which runs on the Python
+// TestCLIParity checks that the command line, which runs on the Rust
 // engine, prints exactly what the goldens (frozen from the Go engine) hold.
 func TestCLIParity(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join(parityCorpus, "*.json"))
